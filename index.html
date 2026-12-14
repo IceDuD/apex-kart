@@ -8,7 +8,7 @@
 <link rel="preload" href="assets/lang.js?v=2" as="script">
 <link rel="icon" href="assets/mark.svg">
 <link rel="preload" href="assets/coast.webp" as="image" fetchpriority="high">
-<link rel="stylesheet" href="assets/style.css?v=3"><link rel="stylesheet" href="assets/race.css?v=3">
+<link rel="stylesheet" href="assets/style.css?v=4"><link rel="stylesheet" href="assets/race.css?v=3">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -127,7 +127,11 @@
   <div><h2 data-en="Your turn at the wheel.">下一场，你来开。</h2><p data-en="Chase your best lap, take on four AI levels, or race a friend online.">单人刷圈，挑战四档 AI，或邀请好友联机。</p><button class="pill" id="enter"><span data-en="Enter Game">进入游戏 </span><svg class="ico"><use href="#next"/></svg></button></div>
  </section>
 </main>
-<footer class="wrap"><a class="brand" href="#overview" aria-label="APEX KART"><svg><use href="#logo"/></svg></a><span>© 2026 APEX KART</span><a href="#overview" data-en="Back to top ↑">回到顶部 ↑</a></footer>
+<footer class="wrap">
+ <a class="brand" href="#overview" aria-label="APEX KART"><svg><use href="#logo"/></svg></a>
+ <small>© 2026 IceDuD</small>
+ <a href="#overview" data-en="Back to top ↑">回到顶部 ↑</a>
+</footer>
 <dialog id="lobby">
  <form method="dialog"><button class="close round" aria-label="关闭" data-en-label="Close"><svg class="ico"><use href="#exit"/></svg></button></form>
  <div id="choices">
@@ -164,6 +168,7 @@
 <div id="race" hidden>
  <div id="raceSurface">
  <canvas id="track"></canvas><div class="vignette"></div>
+ <div class="makerMark" aria-hidden="true">IceDuD</div>
  <div id="hud">
   <div class="score"><div class="place"><span id="rank">1</span><span class="outOf">/ 2</span></div><strong class="modeName"></strong><div class="lap"><span data-en="Lap ">第 </span><span id="lap">1</span><span data-en=""> 圈</span><span class="lapTotal"> / 3</span></div><div id="personalBest"></div></div>
   <div class="timingHUD"><div id="timer">00:00.000</div><div id="sectorStrip"><i></i><i></i><i></i></div><div id="splitStatus"></div></div>

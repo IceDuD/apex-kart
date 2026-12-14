@@ -54,4 +54,8 @@
 
 在项目根目录运行 `npm test` 即可测试。自建房间服务请参阅[部署指南](./DEPLOY.md)。
 
-<p align="center"><sub>感谢 <a href="https://peerjs.com/">PeerJS</a> 社区。网页版双人联机使用 PeerJS 1.5.5。</sub></p>
+## 试玩与分享
+
+欢迎把[游戏链接](https://icedud.github.io/apex-kart/)发给朋友。个人试玩和好友私下开房都可以。项目代码公开可读，公开架设副本、再分发或商用需另行授权。详见[试玩许可](./LICENSE.md)。
+
+<p align="center"><sub>© 2026 IceDuD　·　网页版双人联机使用 <a href="https://github.com/peers/peerjs/blob/master/LICENSE">PeerJS 1.5.5</a>，感谢 PeerJS 社区。</sub></p>

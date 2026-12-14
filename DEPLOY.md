@@ -18,6 +18,8 @@
 
 ## 在服务器运行
 
+以下步骤供私人联机或已获授权的部署使用。面向公众提供游戏副本前，请先取得授权。详见[试玩许可](./LICENSE.md)。
+
 仓库根目录保留 `index.html` 和完整的 `assets/`。服务入口是 `assets/server.js`，与 `sim.js` 在同一级。使用仍受维护的 Node.js 版本，推荐 Node.js 24。项目只使用 Node.js 内置模块，无需安装额外依赖。
 
 1. 使用支持常驻 Node.js 进程和 WebSocket 的服务，启动命令为 `node assets/server.js`。服务默认监听 `0.0.0.0:8633`，也会读取平台提供的 `PORT` 和 `HOST`。
