@@ -154,7 +154,9 @@ function setMode(m){
 }
 $$('.modes button').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
 chooseMap(Sim.id);chooseLevel(level);setMode('solo');
-const keys=new Set(),touchKeys=new Set(),taps=new Set();
+const keys=new Set(),touchKeys=new Set(),taps=new Set(),pointers=new Map();
+const coarseInput=matchMedia('(pointer:coarse)');
+let autoGas=getPref('autoGas',1)===1, suspended=false;
 // Buffer distinct presses between animation frames without repeating a held key.
 let boostPresses=0;
 function queueTap(wasBoosting){
@@ -163,7 +165,12 @@ function queueTap(wasBoosting){
  if(!wasBoosting&&active('boost'))boostPresses=Math.min(Sim.boostCapacity,boostPresses+1)
 }
 const active=k=>taps.has(k)||touchKeys.has(k)||Bindings.active(k,keys);
-function controls(){return {gas:active('gas'),brake:active('brake'),steer:+active('right')-active('left'),drift:active('drift'),boost:active('boost'),reset:active('reset')}}
+function controls(){
+ const brake=active('brake'),reset=active('reset');
+ const auto=coarseInput.matches&&autoGas&&!paused&&!suspended&&!document.hidden&&cover.hidden;
+ const gas=coarseInput.matches?(active('gas')||auto)&&!brake&&!reset:active('gas');
+ return {gas,brake,steer:+active('right')-active('left'),drift:active('drift'),boost:active('boost'),reset}
+}
 const keyLabel=k=>Bindings.label(k);
 function updateKeysUI(){
  const [w,a,s,d,shift,space,r]=['gas','left','brake','right','drift','boost','reset'].map(keyLabel);
@@ -177,16 +184,24 @@ function updateKeysUI(){
 $$('[data-bind]').forEach(b=>b.onclick=()=>{clearControls();Bindings.open()});
 addEventListener('bindingschange',updateKeysUI);updateKeysUI();
 
-function clearControls(){boostPresses=0;taps.clear();keys.clear();touchKeys.clear();$$('.touch button').forEach(b=>b.classList.remove('down'))}
+function clearControls(){boostPresses=0;taps.clear();keys.clear();touchKeys.clear();pointers.clear();$$('.touch button').forEach(b=>b.classList.remove('down'))}
 let view,phase='',state,player=0,anim=0,last=0,acc=0,muted=false,socket=null,paused=false;
-let history=[],clock=0,lastPacket=0,lan='',timeoutId,lastSent=0,liveRoom='',endTimer=0;
+let sync=null,lastPacket=0,lan=[],timeoutId,lastSent=0,liveRoom='',endTimer=0;
 const served=location.protocol.startsWith('http');
 const direct=served && location.hostname.endsWith('.github.io');
-if(served&&!direct)fetch('/info').then(r=>r.json()).then(j=>{if(j.game==='apex-kart-race-v1')lan=j.urls[0]||''}).catch(()=>{});
+const loopback=/^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname);
+let localRoom=false;
+if(served&&!direct)fetch('/info').then(r=>r.json()).then(j=>{
+ if(j.game!=='apex-kart-race-v1')return;
+ localRoom=!j.public;lan=j.urls||[];
+ if(lobby.open)lobbyCopy();
+ if(liveRoom&&!player&&!$('#waiting').hidden)showInvitation()
+}).catch(()=>{});
 function send(msg){if(socket?.readyState===1)socket.send(JSON.stringify(msg))}
-function sendInput(){
- if(phase!=='online'||paused)return;
- send({type:'input',input:controls()});lastSent=performance.now()
+function sendInput(neutral=false){
+ if(phase!=='online'||(paused&&!neutral)||!sync)return;
+ lastSent=performance.now();
+ send(sync.input(neutral?{}:controls(),lastSent))
 }
 addEventListener('keydown',e=>{
  if(race.hidden||Bindings.isOpen())return;
@@ -205,16 +220,67 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{
  if(!race.hidden&&!Bindings.isOpen()&&keys.size&&Bindings.readEvent(e,keys,false))sendInput()
 },true);
-addEventListener('blur',()=>{clearControls();sendInput()});
+addEventListener('blur',()=>{suspended=true;clearControls();sendInput(true)});
+addEventListener('focus',()=>{suspended=false;sendInput()});
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden){clearControls();sendInput();if(practice()&&cover.hidden)pauseSolo();if(phase)sound.mute(true)}
- else {if(phase&&!paused)sound.mute(muted);last=performance.now()}
+ if(document.hidden){suspended=true;clearControls();sendInput(true);if(practice()&&cover.hidden)pauseSolo();if(phase)sound.mute(true)}
+ else {suspended=false;if(phase&&!paused)sound.mute(muted);last=performance.now();sendInput()}
 });
-$$('.touch button').forEach(b=>{
- b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);const wasBoosting=active('boost');touchKeys.add(b.dataset.key);queueTap(wasBoosting);b.classList.add('down');sendInput()};
- b.onlostpointercapture=()=>{touchKeys.delete(b.dataset.key);b.classList.remove('down');sendInput()};
- b.oncontextmenu=e=>e.preventDefault();
-});
+const pad=$('.touch'),pedal=$('.touch [data-key="gas"]'),autoButton=$('#autoGas');
+const padButtons=$$('.touch [data-key]');
+function throttleUI(){
+ autoButton.setAttribute('aria-pressed',String(autoGas));
+ autoButton.querySelector('span').textContent=autoGas?T('自动油门','Auto'):T('手动油门','Manual');
+ pedal.hidden=autoGas;
+}
+throttleUI();
+autoButton.onclick=()=>{
+ autoGas=!autoGas;keep('autoGas',+autoGas);
+ for(const [id,b] of pointers)if(b===pedal)pointers.delete(id);
+ throttleUI();readPad()
+};
+coarseInput.addEventListener?.('change',()=>{clearControls();sendInput()});
+// Scope long-press suppression to the race so invitations remain selectable.
+for(const name of ['contextmenu','selectstart','dragstart'])
+ race.addEventListener(name,e=>{if(cover.hidden)e.preventDefault()});
+pad.addEventListener('touchstart',e=>{
+ if(e.target.closest('[data-key]')&&e.cancelable)e.preventDefault()
+},{passive:false});
+function readPad(){
+ const wasBoosting=active('boost');
+ touchKeys.clear();
+ for(const button of pointers.values()){
+  const key=button.dataset.key;
+  if(key==='left'||key==='right')touchKeys.delete(key==='left'?'right':'left');
+  touchKeys.add(key)
+ }
+ for(const b of padButtons)b.classList.toggle('down',touchKeys.has(b.dataset.key));
+ queueTap(wasBoosting);sendInput()
+}
+function releasePad(e){
+ if(pointers.delete(e.pointerId))readPad()
+}
+for(const b of padButtons){
+ b.onpointerdown=e=>{
+  if(!cover.hidden||paused||e.button!==0)return;
+  e.preventDefault();suspended=false;
+  if(b.hasPointerCapture?.(e.pointerId)===false){
+   try{b.setPointerCapture(e.pointerId)}catch{}
+  }
+  pointers.set(e.pointerId,b);readPad()
+ };
+ b.onpointermove=e=>{
+  const key=pointers.get(e.pointerId)?.dataset.key;
+  if(key!=='left'&&key!=='right')return;
+  const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest('.wheelPad [data-key]');
+  if(hit&&hit.dataset.key!==key&&['left','right'].includes(hit.dataset.key)){
+   pointers.set(e.pointerId,hit);readPad()
+  }
+ };
+ b.onlostpointercapture=releasePad;
+}
+addEventListener('pointerup',releasePad,true);
+addEventListener('pointercancel',releasePad,true);
 
 function panel(name,message=''){
  for(const id of ['choices','waiting','joining'])$('#'+id).hidden=id!==name;
@@ -224,15 +290,35 @@ function panel(name,message=''){
 function disconnect(){
  clearTimeout(timeoutId);
  if(socket){const prev=socket;socket=null;prev.onclose=prev.onmessage=prev.onerror=prev.onopen=null;prev.close()}
- liveRoom=''
+ liveRoom='';sync=null
 }
-function openLobby(message=''){
- disconnect();panel('choices',message);showcaseTimes();
+function lobbyCopy(){
  $('#lobbyText').textContent=direct
   ? T('房主选赛道，好友通过链接加入。请保持页面在前台，只邀请信任的好友。','Pick a track and share your link with a trusted friend. Keep this tab active.')
+  : localRoom?T('局域网 · 房主保持启动窗口开启，好友用同一网络打开邀请链接。','LAN · Keep the server running. Friends on the same network can use your invite link.')
   : served?T('房主选择赛道。双方到齐后自动发车，比赛共 3 圈。','The host picks a track. The three-lap race starts when both drivers join.')
   : T('请打开在线版，或双击「启动游戏.cmd」进行局域网联机。','Open the web edition or run 启动游戏.cmd to host a LAN race.');
-
+}
+function openLobby(message=''){
+ disconnect();panel('choices',message);showcaseTimes();lobbyCopy()
+}
+function showInvitation(){
+ const pick=$('#lanAddress');
+ const urls=loopback&&lan.length?lan:[location.origin];
+ pick.hidden=urls.length<2;
+ pick.replaceChildren(...urls.map(url=>new Option(new URL(url).host,url)));
+ const update=()=>{
+  const invite=new URL(location.pathname,pick.value);
+  invite.searchParams.set('room',liveRoom);
+  $('#invite').value=invite.href
+ };
+ pick.onchange=update;update();
+ $('#waiting p').textContent=localRoom
+  ? T('把链接发给同一网络的好友。房主请保持启动窗口开启。','Share this link with someone on your network. Keep the server running.')
+  : T('把邀请链接发给好友。双方到齐后自动发车，请房主将游戏页面保持在前台。','Send the invite link to your friend. Keep the host tab active during the race.');
+ $('#info').textContent=loopback&&!lan.length
+  ? T('暂未找到局域网地址。当前链接只能在本机使用，请连接 Wi-Fi 后刷新。','Local device only. Connect to Wi-Fi and reload to share on LAN.')
+  : !pick.hidden?T('有多个网络，请选择和好友相同的网络地址。','Choose the address on the same network as your friend.'):''
 }
 on('#enter',()=>openLobby());on('#tryTime',()=>{setMode('trial');openLobby()});
 lobby.addEventListener('close',()=>{if(!phase){disconnect();sound.stop()}});
@@ -281,19 +367,15 @@ function connect(code){
    clearTimeout(timeoutId);chooseMap(msg.track??0);player=msg.index;liveRoom=msg.code;
    if(!player){
     panel('waiting');$('#roomCode').textContent=msg.code;
-    const base=/^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname)&&lan?lan:location.origin;
-    const invite=new URL(location.pathname,base);
-    invite.searchParams.set('room',msg.code);
-    $('#invite').value=invite.href;
-    if(base===location.origin&&/^(127\.0\.0\.1|localhost)$/.test(location.hostname))$('#info').textContent=T('未检测到局域网地址。可用本机第二个窗口加入。','No LAN address found. Join from another window on this device.')
+    showInvitation()
    }
   }
   if(msg.type==='start'){chooseMap(msg.track??0);setMode('online');start('online',msg.state)}
-  if(msg.type==='state'&&phase==='online'){
-   lastPacket=performance.now();history.push(msg.state);
-   if(history.length>9)history.shift()
+  if(msg.type==='state'&&phase==='online'&&sync){
+   const now=performance.now();
+   if(sync.accept(msg,now))lastPacket=now
   }
-  if(msg.type==='end'&&phase==='online'){state=msg.state;finish()}
+  if(msg.type==='end'&&phase==='online'){sync=null;state=msg.state;finish()}
   if(msg.type==='ready'){
    if(msg.ready[player]){$('#again').disabled=true;$('#again').textContent=T('等待好友准备…','Waiting for your friend…')}
    else $('#again').textContent=T('好友已就绪，开始再战','Friend ready · Rematch')
@@ -311,7 +393,7 @@ function prepare(){
 }
 function start(mode,s){
  if(!prepare())return;
- clearTimeout(endTimer);cancelAnimationFrame(anim);phase=mode;paused=false;clearControls();cover.hidden=true;
+ clearTimeout(endTimer);cancelAnimationFrame(anim);phase=mode;paused=false;suspended=document.hidden;clearControls();cover.hidden=true;
  if(lobby.open)lobby.close();
  race.hidden=false;$('#leave').blur();player=mode==='online'?player:0;
  const cinema=mode==='demo'||mode==='tour';
@@ -324,7 +406,8 @@ function start(mode,s){
  $('#shotTitle').textContent=courses[Sim.id][0]+(mode==='tour'?T(' · 赛道漫游',' · Track Tour'):T(' · 实机演示',' · Race Demo'));
  $('.lapTotal').hidden=mode==='trial';$('.place').hidden=mode==='trial';
  if(mode==='tour')for(let i=0;i<160;i++)autoDrive();
- history=[state];clock=state.time;lastPacket=performance.now();lastSent=0;acc=0;
+ lastPacket=performance.now();lastSent=0;acc=0;
+ sync=mode==='online'?new KartSync(Sim,player,state,lastPacket):null;
  view.reset();sound.start();sound.mute(muted);last=performance.now();
  loop(last)
 }
@@ -357,9 +440,9 @@ function pauseSolo(){
  modal(phase==='trial'?T('计时暂停','Time trial paused'):T('比赛暂停','Race paused'),courses[Sim.id][0]+'　·　'+(phase==='trial'?T('单人计时','Time Trial'):ai[level][0]+' AI')+'\n'+summary,T('继续驾驶','Resume'),pauseSolo)
 }
 function confirmLeave(){
- clearControls();sendInput();paused=true;modal(T('退出比赛？','Leave the race?'),T('联机比赛仍在进行，退出会关闭双方的房间。','The race is still running. Leaving closes the room for both drivers.'),T('继续比赛','Resume Race'),resumeOnline)
+ clearControls();sendInput(true);paused=true;modal(T('退出比赛？','Leave the race?'),T('联机比赛仍在进行，退出会关闭双方的房间。','The race is still running. Leaving closes the room for both drivers.'),T('继续比赛','Resume Race'),resumeOnline)
 }
-function resumeOnline(){paused=false;cover.hidden=true;sound.mute(muted)}
+function resumeOnline(){paused=false;cover.hidden=true;sound.mute(muted);sendInput()}
 function ahead(c,o){
  if(c.finish!==null||o.finish!==null)return o.finish===null||(c.finish!==null&&(c.finish<o.finish||(c.finish===o.finish&&player===0)));
  return c.progress>o.progress||(c.progress===o.progress&&player===0)
@@ -375,7 +458,6 @@ function finish(){
  endTimer=setTimeout(()=>sound.stop(),1200)
 }
 const setText=(e,t)=>{if(e.textContent!==String(t))e.textContent=t};
-const coarseInput=matchMedia('(pointer:coarse)');
 const nitroCells=$$('.tank').map(node=>({node,fill:node.firstElementChild,text:node.querySelector('em')}));
 const fuelLine=$('.fuelLine'), fuelLabel=$('#fuel'), boostInfo=$('#boostInfo'), boostKey=$('.touch [data-key="boost"]');
 function updateNitro(c){
@@ -398,7 +480,10 @@ function updateNitro(c){
 function updateHud(){
  const c=state.cars[player],o=state.cars[1-player],t=state.time,trial=phase==='trial';
  chronos.update(state);
- if(o)setText($('#rank'),ahead(c,o)?1:2);
+ if(o){
+  const ranked=sync?.snapshot.cars||state.cars;
+  setText($('#rank'),ahead(ranked[player],ranked[1-player])?1:2)
+ }
  setText($('#lap'),c.lap);
  const elapsed=c.startTime===null?0:t-c.startTime;
  const lapClock=elapsed-c.lapTimes.reduce((a,b)=>a+b,0);
@@ -439,30 +524,17 @@ function updateHud(){
 }
 function autoDrive(){Sim.step(state,[Sim.bot(state,0,2),Sim.bot(state,1,2)])}
 
-// Interpolate two authoritative snapshots. No position or finish time is accepted from clients.
-function onlineState(now,dt){
+// Replay controls on the last accepted state instead of waiting another frame buffer.
+function onlineState(now){
  if(now-lastSent>45)sendInput();
- const latest=history[history.length-1];
- if(!latest)return;
- clock+=dt;
- const target=latest.time-.047;
- if(Math.abs(clock-target)>.105)clock=target;
- else clock+=(target-clock)*Math.min(1,dt*9);
- while(history.length>2&&history[1].time<=clock)history.shift();
- const a=history[0],b=history[1]||a,alpha=Math.min(1,Math.max(0,(clock-a.time)/(b.time-a.time||1)));
- state={time:a.time+(b.time-a.time)*alpha,cars:a.cars.map((k,i)=>{
-  const m=b.cars[i],r={...(alpha<1?k:m)};
-  for(const key of ['x','z','vx','vz','yaw','progress','roll','drift','offset'])r[key]=k[key]+(m[key]-k[key])*alpha;
-  const yaw=m.angle-k.angle;r.angle=k.angle+Math.atan2(Math.sin(yaw),Math.cos(yaw))*alpha;
-  return r
- })};
+ if(sync)state=sync.sample(performance.now())
 }
 function loop(now){
  if(!phase)return;
  const dt=Math.min(.12,Math.max(0,(now-last)/1000));last=now;
  if(phase==='online'){
   if(now-lastPacket>9000)return networkError(T('网络中断，未收到赛道数据。','Connection lost. No race data received.'));
-  onlineState(now,dt);
+  onlineState(now);
  }else{
   acc+=dt;
   while(acc>=1/60){

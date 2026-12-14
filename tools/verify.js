@@ -77,7 +77,7 @@ const watchdog=setTimeout(()=>{console.error('Timed out');process.exit(1)},10000
   const lan=boot({}),pub=boot({PUBLIC_ORIGIN:origin+'/'}),prod=boot({NODE_ENV:'production'});
   assert.throws(()=>boot({PUBLIC_ORIGIN:origin+'/wrong-path'}));
   const files=['index.html',...[
-    'mark.svg','style.css','race.css','app.js','lang.js','peer.js','match.js','bindings.js','island.js','karts.js','render.js',
+    'mark.svg','style.css','race.css','app.js','lang.js','peer.js','match.js','netplay.js','bindings.js','island.js','karts.js','render.js',
     'rivals.js','road.js','sim.js','sound.js','timing.js','worlds.js','alpine.webp','canyon.webp',
     'circuit.webp','coast.webp','dusk.webp','neon.webp','sunset.webp'
   ].map(f=>'assets/'+f)];

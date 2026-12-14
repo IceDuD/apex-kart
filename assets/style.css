@@ -53,9 +53,22 @@ dialog::backdrop,#cover{background:#08112088;backdrop-filter:blur(16px)}.close{p
 .pad{padding:28px 32px 22px;text-align:center}.pad h3{font-size:28px;letter-spacing:-.04em;line-height:1.24;margin:4px 0 12px}.pad p,#info{font-size:14px;color:#707079;margin-bottom:22px;white-space:pre-line}
 .action{width:100%;height:48px;font-weight:550;border-radius:30px;display:block;background:#ececf1;margin-top:12px}.action:hover{filter:brightness(.94)}.primary{background:var(--blue);color:white}.ghost{font-size:15px;color:#1768ce;background:transparent;margin-top:6px}.ghost:hover{background:#f1f5fa}
 button:disabled{opacity:.55;cursor:default}
-.pad input{width:100%;border:1px solid #c5c6cc;border-radius:15px;background:#fafafc;text-align:center;height:44px;font-size:14px;outline-color:#0e78ea}
+#lanAddress{width:100%;border:1px solid #c5c6cc;border-radius:13px;background:#fafafc;color:#34343b;padding:9px 14px;margin:0 0 10px;font:inherit;font-size:14px}.pad input{width:100%;border:1px solid #c5c6cc;border-radius:15px;background:#fafafc;text-align:center;height:44px;font-size:14px;outline-color:#0e78ea}
 .pad #code,#roomCode{font:700 36px/1.4 "Segoe UI",sans-serif;letter-spacing:.17em;text-indent:.17em;height:70px;display:block;margin-bottom:18px;font-variant-numeric:tabular-nums}#roomCode{color:#151515;font-size:42px}
 #info{padding-inline:25px;text-align:center;color:#a82f1b}#info:empty{display:none}body:has(dialog[open]),body:has(#race:not([hidden])){overflow:hidden}
+#lanGuide{margin-top:8px;border:0;font-size:14px;line-height:1.55;color:#414149;scroll-margin-bottom:12px}
+#lanGuide summary{justify-content:center;gap:8px;padding:12px 0;min-height:44px;font-size:14px;font-weight:500;color:#06c}
+#lanGuide summary:after{width:6px;height:6px;margin:0 0 3px;border-color:currentColor;border-width:1.5px}
+#lanGuide[open] summary:after{margin:4px 0 0}
+#lanGuide .ico{width:18px;height:18px}
+#lanGuide ol{padding:0 0 0 1.5em;margin:2px 0 0}
+#lanGuide li+li{margin-top:7px}
+#lanGuide li::marker{font-weight:600;color:var(--ink)}
+#lanGuide :is(code,a){white-space:nowrap}
+#lanGuide code{font-size:.94em;color:var(--ink)}
+#lanGuide a{color:#06c;text-decoration:underline;text-underline-offset:3px}
+#lanGuide p{font-size:13px;margin:10px 0 0;color:#62626b}
+@media(max-width:680px),(max-height:540px){#lanGuide{margin-top:3px;font-size:13px}#lanGuide summary{padding:8px 0;font-size:13px}}
 #race{position:fixed;inset:0;z-index:10;color:#fff;background:#131525;user-select:none;touch-action:none;overflow:hidden}
 #track,.vignette,#cover,#hud{position:absolute;inset:0;width:100%;height:100%}.vignette{pointer-events:none;box-shadow:inset 0 0 140px #0003;background:linear-gradient(#00102d3d,transparent 24%,transparent 65%,#05112547)}
 #toolbar{position:absolute;top:4%;right:3%;gap:10px}#toolbar .round{width:42px;height:42px;background:#0d12245e;box-shadow:inset 0 0 0 1px #ffffff55}#toolbar .round:hover{background:#121220a6}

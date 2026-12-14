@@ -59,7 +59,7 @@ function invitations() {
 // Only browser resources in the game distribution are public. Extra files in
 // the project or assets directory are never implicitly downloadable.
 const staticFiles = new Set(['index.html', ...[
-  'mark.svg','style.css','race.css','app.js','lang.js','peer.js','match.js','bindings.js','island.js',
+  'mark.svg','style.css','race.css','app.js','lang.js','peer.js','match.js','netplay.js','bindings.js','island.js',
   'karts.js','render.js','rivals.js','road.js','sim.js','sound.js','timing.js','worlds.js',
   'alpine.webp','canyon.webp','circuit.webp','coast.webp','dusk.webp','neon.webp','sunset.webp'
 ].map(name => 'assets/' + name)]);
@@ -228,6 +228,7 @@ function start(room) {
   room.elapsed = 0;
   room.step = 0;
   for (const p of room.players) {
+    p.seq = 0;
     p.input = neutral();
     p.tapReset = false;
     p.boostPresses = 0;
@@ -261,6 +262,10 @@ function handle(peer, msg, now) {
   }
   if (room.phase === 'race' && msg.type === 'input' && msg.input) {
     const i = msg.input;
+    if (Number.isSafeInteger(msg.seq) && msg.seq > 0) {
+      if (msg.seq <= peer.seq) return;
+      peer.seq = msg.seq;
+    }
     if (now - peer.lastInput > INPUT_TIMEOUT) {
       peer.boostPresses = 0;
       peer.tapReset = false;
@@ -311,7 +316,7 @@ setInterval(() => {
         state.cars.some(c => c.finish != null && state.time - c.finish >= 20)) {
       room.phase = 'end';
       broadcast(room,{type:'end',state});
-    } else if (update) broadcast(room,{type:'state',state});
+    } else if (update) broadcast(room,{type:'state',state,ack:room.players.map(p=>p.seq)});
   }
 },8).unref();
 setInterval(() => {

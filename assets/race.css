@@ -207,3 +207,74 @@ html:lang(en) #race .modeName{white-space:nowrap}
  .controlsPane{padding:12px 16px}
  .setupActions .langToggle,.setupActions .keyLink{font-size:12px}
 }
+
+/* Thumb controls are confined to the race. Keep the menus and invite field selectable. */
+#race :is(#track,#hud,#toolbar),#hud *,#toolbar *{
+ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+}
+#race .touch,#race .touch *{touch-action:none;-webkit-user-drag:none}
+#race .touch button{appearance:none;-webkit-appearance:none;pointer-events:auto;display:flex;justify-content:center;align-items:center;
+ font:700 13px/1.05 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;
+ background:linear-gradient(155deg,#34466194,#0d162dbf);border:1px solid #ffffff80;
+ color:white;box-shadow:0 4px 14px #00153530,inset 0 1px 1px #fff4;
+ text-shadow:0 1px 4px #0006;transition:background .08s,box-shadow .08s,transform .08s}
+#race .touch button>*{pointer-events:none}
+#race .touch svg{display:block;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:2.5;fill:none}
+@media(pointer:coarse){
+ #race{--sideL:max(4vw,calc(env(safe-area-inset-left,0px) + 8px));--sideR:max(4vw,calc(env(safe-area-inset-right,0px) + 8px));
+  --padBottom:max(5vh,calc(env(safe-area-inset-bottom,0px) + 5px));
+  --steer:clamp(62px,min(10.4vw,22vh),110px);--drift:clamp(74px,min(11vw,24vh),116px);
+  --pedal:clamp(52px,min(7.6vw,16vh),82px);--gap:clamp(7px,1.1vw,13px)}
+ #race #toolbar{right:var(--sideR)}
+ #race .score,#race #map{left:var(--sideL)}
+ #race #map{bottom:calc(var(--padBottom) + var(--steer)*.92 + 52px);width:clamp(54px,17vh,108px)}
+ #race .speed{right:var(--sideR);bottom:calc(var(--padBottom) + var(--pedal)*2 + var(--gap) + 12px)}
+ #race .touch{inset:auto var(--sideR) var(--padBottom) var(--sideL);align-items:end;pointer-events:none}
+ #race .touch>div{position:relative;pointer-events:none;gap:var(--gap)}
+ #race .wheelPad>button{width:var(--steer);height:calc(var(--steer)*.92);border-radius:36%}
+ #race .wheelPad>button svg{width:48%;height:48%;stroke-width:5}
+ #race .driveOptions{display:flex;position:absolute;bottom:calc(100% + var(--gap));left:0;gap:7px}
+ #race .driveOptions button{gap:5px;height:35px;border-radius:20px;width:auto;min-width:59px;white-space:nowrap;
+   padding:0 11px;font-size:12px;font-weight:600;background:#0a172ca6;border-color:#fff5}
+ #race .driveOptions svg{width:16px;height:16px}
+ #race #autoGas i{width:8px;height:8px;background:#c0c8cf;border-radius:50%}
+ #race #autoGas[aria-pressed=true] i{background:#6affb9;box-shadow:0 0 7px #50ffa285}
+ #race #autoGas[aria-pressed=true]{border-color:#93ffce99}
+ #race .pedalPad{width:calc(var(--drift) + var(--pedal) + var(--gap));height:calc(var(--pedal)*2 + var(--gap))}
+ #race .pedalPad button{position:absolute;bottom:0;left:0;width:var(--pedal);height:var(--pedal);flex-direction:column;
+   border-radius:50%;gap:2px;font-size:clamp(11px,3vh,15px)}
+ #race .pedalPad svg{width:42%;height:42%}
+ #race .pedalPad [data-key=drift]{right:0;left:auto;height:var(--drift);width:var(--drift);font-size:clamp(15px,4.1vh,21px);gap:3px;
+   border:2px solid #fffe;background:linear-gradient(150deg,#537bb5ab,#101f42cc);
+   box-shadow:inset 0 0 0 4px #ffffff29,0 3px 20px #05173757}
+ #race .pedalPad [data-key=drift] svg{width:50%;height:40%}
+ #race .pedalPad [data-key=boost]{bottom:calc(var(--pedal) + var(--gap));left:calc(var(--pedal)*.27);color:#abf5ff;border-color:#87edffce;background:#002e4f9c}
+ #race .pedalPad [data-key=gas]{right:0;left:auto;bottom:calc(var(--drift) + var(--gap));color:#b4ffda;border-color:#8df9bf}
+ #race .pedalPad:has([data-key=gas]:not([hidden])) [data-key=boost]{left:0}
+ #race #hud:has([data-key=gas]:not([hidden])) .speed{bottom:calc(var(--padBottom) + var(--drift) + var(--pedal) + var(--gap) + 9px)}
+ #race .pedalPad [data-key=boost].ready{background:#59ebffed;color:#002646;border-color:white;text-shadow:none;box-shadow:0 0 18px #3de2ff8c,inset 0 0 0 3px #ffffff59}
+ #race .touch button[data-key].down{transform:scale(.94);background:#1979e8e6;color:white;box-shadow:0 0 12px #53d1ff77,inset 0 0 0 3px #fffa}
+ #race .touch button[data-key=brake].down{background:#df403fe8}
+ #race .touch button[data-key=boost].down{background:#00a5ceea}
+}
+@media(pointer:coarse) and (orientation:portrait){
+ #race{--sideL:3vw;--sideR:3vw;--steer:min(20vw,108px);--drift:min(23vw,116px);--pedal:min(16vw,80px);
+   --padBottom:max(5vh,calc(env(safe-area-inset-bottom,0px) + 10px))}
+ #race .driveOptions{gap:4px}
+ #race .driveOptions button{font-size:clamp(11px,3vw,13px);padding:0 8px;min-width:0;gap:4px}
+ #race .pedalPad button{font-size:min(3vw,14px)}
+ #race .pedalPad [data-key=drift]{font-size:min(4.2vw,20px)}
+ #race #map{width:min(19vw,94px);bottom:calc(var(--padBottom) + var(--steer) + 54px)}
+ #race .speed{min-width:min(40vw,156px)}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:335px){
+ #race{--steer:clamp(50px,20vh,65px);--pedal:clamp(42px,16vh,52px);--drift:clamp(58px,22.5vh,72px);--gap:6px;--padBottom:max(9px,env(safe-area-inset-bottom,0px))}
+ #race .driveOptions button{font-size:11px;height:29px;padding:0 8px}
+ #race #map{bottom:calc(var(--padBottom) + var(--steer) + 36px);width:14vh}
+ #race .speed b,#race .score #rank{font-size:29px}
+ #race #toolbar{top:2%}
+ #race .speed .fuelLine{font-size:10px}
+ #race .speed .tank{height:17px}
+ #race .score{gap:2px}
+ #race .score #personalBest{font-size:9px}
+}

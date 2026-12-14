@@ -35,16 +35,22 @@ For a first run, choose **Azure Coast → Race AI → Rookie**. Hold drift throu
 | <kbd>W</kbd> / <kbd>↑</kbd>　<kbd>S</kbd> / <kbd>↓</kbd> | Accelerate and brake. Keep braking after you stop to reverse. |
 | <kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd> | Steer. Hold <kbd>Shift</kbd> while turning to drift and charge nitro. |
 | <kbd>Space</kbd> | Spend one charge for a 1.85-second boost. Store up to two and press again to extend the boost. |
-| <kbd>R</kbd> | Reset the kart. The lap still counts toward the race but cannot set a personal best. |
+| <kbd>R</kbd> | Reset the kart. In multiplayer, the clock keeps running and lap and sector times remain valid. In Race AI and Time Trial, a reset lap cannot set a best time. |
 | <kbd>Esc</kbd> | Pause a solo run or open the exit prompt in multiplayer. |
 
-Remap the keys or use multi-touch controls in landscape on mobile. Your browser saves your language, controls and personal bests for each circuit. Switching browsers or site addresses may give you a separate set of records.
+**Mobile controls** — Play in landscape. Steer with your left thumb and use your right for drift, nitro and braking. Auto throttle is on by default. Pressing the brake cuts the throttle. Keep holding after you stop to reverse, then release to accelerate again. Tap **Auto** during a race to switch to manual throttle. Your browser remembers your choice, and keyboard controls stay the same.
+
+You can remap the keys. Your browser saves your language, controls and personal bests for each circuit. Switching browsers or site addresses may give you a separate set of records.
 
 ## Racing with a friend
 
 **Online** — PeerJS Cloud handles signaling, then the browsers connect directly over WebRTC. The host’s browser runs the race simulation for both drivers, so keep its game tab in the foreground. The game captures no audio or video. A direct connection may reveal your public IP addresses to each other. Share invites only with people you trust.
 
-**Local network** — If your network blocks direct connections and both devices can reach each other on the same LAN, the host can use Node.js 22.6 or later. Run `npm start` in the project root, open the address printed in the terminal and create a room there. Send the new invite link to your friend. Keep the terminal open to run the local WebSocket server.
+**Local network** — If both devices can reach each other on the same Wi-Fi, a LAN race keeps traffic local and can reduce the impact of an unstable internet connection. Only the host needs to download the game.
+
+1. The host installs [Node.js](https://nodejs.org/) 22.6 or later, [downloads the ZIP](https://github.com/IceDuD/apex-kart/archive/refs/heads/main.zip) and extracts it. On Windows, double-click `启动游戏.cmd`. Alternatively, run `npm start` in the project root. Leave the terminal open.
+2. On the local page opened by the launcher or listed in the terminal, select **Multiplayer → Create Room** and send your friend the invite link.
+3. Your friend opens the link in a browser and selects **Join Race**. They can also open the LAN address marked **同网联机** in the host’s terminal and enter the six-digit code. LAN and public rooms use separate codes.
 
 Run `npm test` from the project root. For self-hosted rooms, see the [deployment guide (Chinese)](./DEPLOY.md).
 

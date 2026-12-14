@@ -36,17 +36,60 @@
     if (typeof data !== 'string' || data.length > 12000) return null;
     try { return JSON.parse(data) } catch { return null }
   }
+  const physics = ['x','z','vx','vz','yaw','angle','roll','progress','offset','drift',
+    'charge','boost','lap','impact','hitX','hitZ','steer','stuck','startTime','recovery'];
+  const switches = ['invalid','gas','brake','boostHeld','resetHeld'];
+  const records = [['lapTimes',3],['invalidLaps',3],['splits',9]];
+  const validAck = a => Array.isArray(a) && a.length === 2 && a.every(n => Number.isSafeInteger(n) && n >= 0);
   function validState(s) {
     const number = v => Number.isFinite(v) && Math.abs(v) < 1e7;
-    return s && number(s.time) && Array.isArray(s.cars) && s.cars.length === 2 &&
-      s.cars.every(c => c && ['x','z','vx','vz','yaw','angle','roll','progress','offset','drift',
-        'charge','boost','lap','impact','hitX','hitZ','steer','stuck','startTime'].every(k => number(c[k])) &&
-        (c.finish === null || number(c.finish)) &&
-        ['lapTimes','invalidLaps','splits'].every(k => Array.isArray(c[k]) && c[k].length <= 12 && c[k].every(number)));
+    return s?.mode === 'online' && number(s.time) && Array.isArray(s.cars) && s.cars.length === 2 &&
+      s.cars.every(c => c && physics.every(k => number(c[k])) &&
+        switches.every(k => typeof c[k] === 'boolean') &&
+        (c.finish === null || (number(c.finish) && c.finish >= 0)) &&
+        records.every(([k,max]) => Array.isArray(c[k]) && c[k].length <= max && c[k].every(number)));
+  }
+
+  // Each snapshot is independent. 432–672 bytes, including both karts, their
+  // acknowledged inputs and all sector times. Preserve the exact JS doubles.
+  function encodeFrame(round, {state,ack}) {
+    const values = [round, state.time, ...ack];
+    for (const car of state.cars) {
+      for (const key of physics) values.push(car[key]);
+      values.push(car.finish ?? -1, switches.reduce((mask,k,i) => mask | (+car[k] << i),0));
+      for (const [key] of records) values.push(car[key].length,...car[key]);
+    }
+    const data = new DataView(new ArrayBuffer(values.length*8));
+    values.forEach((v,i) => data.setFloat64(i*8,v));
+    return data.buffer;
+  }
+  function decodeFrame(buffer) {
+    if (!(buffer instanceof ArrayBuffer) || buffer.byteLength < 432 || buffer.byteLength > 672 || buffer.byteLength % 8) return;
+    const data = new DataView(buffer);
+    let pos = 0;
+    const read = () => pos < data.byteLength ? data.getFloat64((pos+=8)-8) : NaN;
+    const round = read(), time = read(), ack = [read(),read()], cars = [];
+    for (let i=0; i<2; i++) {
+      const car = {};
+      for (const key of physics) car[key] = read();
+      const finish = read(), mask = read();
+      if (!Number.isInteger(mask) || mask < 0 || mask >= (1 << switches.length)) return;
+      car.finish = finish === -1 ? null : finish;
+      switches.forEach((k,j) => car[k] = !!(mask & (1 << j)));
+      for (const [key,max] of records) {
+        const length = read();
+        if (!Number.isInteger(length) || length < 0 || length > max) return;
+        car[key] = Array.from({length},read);
+      }
+      cars.push(car);
+    }
+    if (pos === data.byteLength && validAck(ack)) return {round,ack,state:{mode:'online',time,cars}};
   }
 
   class KartPeer {
     readyState = 0;
+    round = 0;
+    fastUntil = 0;
     constructor() {
       queueMicrotask(() => {
         if (this.readyState !== 0) return;
@@ -106,12 +149,56 @@
         if (peer === this.peer && this.registered && !this.connected) this.fail(unavailable());
       });
     }
+    // Both ends opt in over the original ordered connection. The separate
+    // stream only carries replaceable host snapshots, never inputs or results.
+    openFrames(channel) {
+      let fast;
+      try {
+        fast = channel.peerConnection?.createDataChannel('kart-frames-v1',
+          {id:23,negotiated:true,ordered:false,maxRetransmits:0});
+        if (!fast) return false;
+        fast.binaryType = 'arraybuffer';
+      } catch { return false }
+      this.fast = fast;
+      fast.onclose = fast.onerror = () => {
+        if (fast === this.fast) this.closeFrames();
+      };
+      if (!this.host) {
+        fast.onopen = () => this.confirmFrames();
+        fast.onmessage = e => {
+          if (this.fast !== fast || !this.started) return;
+          const frame = decodeFrame(e.data);
+          if (frame && this.snapshot(frame) && performance.now() - this.lastConfirmation >= 180)
+            this.confirmFrames();
+        };
+      }
+      return true;
+    }
+    closeFrames() {
+      const fast = this.fast;
+      this.fast = null;
+      this.fastUntil = 0;
+      fast?.close();
+    }
+    confirmFrames() {
+      if (!this.started || this.fast?.readyState !== 'open') return;
+      this.lastConfirmation = performance.now();
+      this.transmit({type:'frames',round:this.round});
+    }
+    snapshot({round=0,state,ack}) {
+      if (!this.started || round !== this.round || !validState(state) ||
+          state.time <= this.latest || (ack !== undefined && !validAck(ack))) return false;
+      this.latest = state.time;
+      this.dispatch({type:'state',track:this.track,state,ack});
+      return true;
+    }
     listen(channel) {
       if (!channel) return this.fail(lost());
       this.channel = channel;
       const ended = () => {
         if (this.channel !== channel) return;
         clearTimeout(this.pending);
+        this.closeFrames();
         this.channel = null;
         if (this.connected) this.dispatch({type:'left'});
         else if (!this.host) this.fail(lost());
@@ -123,20 +210,38 @@
         if (this.channel !== channel) return;
         const msg = unpack(data);
         if (!msg) return;
-        if (this.host) return this.match?.receive(1,msg);
+        if (this.host) {
+          // A short lease also handles a stream that stays open but stops
+          // delivering. No confirmations means automatic reliable fallback.
+          if (msg.type === 'frames' && this.fast && msg.round === this.round)
+            this.fastUntil = performance.now() + 650;
+          if (msg.type === 'input' || msg.type === 'rematch') this.match?.receive(1,msg);
+          return;
+        }
         if (msg.type === 'full') return this.fail(t('房间已满，请加入其他房间。','Room full. Try another room.'));
         if (msg.type === 'room' && msg.code === this.room && [0,1,2,3].includes(msg.track) && !this.joined) {
           this.joined = true;
           this.track = msg.track;
+          if (msg.frames === 1) this.openFrames(channel);
           return this.dispatch({type:'room',index:1,code:this.room,track:this.track});
         }
         if (!this.joined) return;
         if (msg.type === 'ready' && Array.isArray(msg.ready) && msg.ready.length === 2)
           this.dispatch({type:'ready',ready:msg.ready.map(Boolean)});
-        if (['start','state','end'].includes(msg.type) && validState(msg.state)) {
-          if (!this.started && msg.type !== 'start') return;
-          if (msg.type === 'start') { this.started = true; clearTimeout(this.pending) }
-          if (msg.type === 'end') this.started = false;
+        if (msg.type === 'state') return this.snapshot(msg);
+        if ((msg.type === 'start' || msg.type === 'end') && validState(msg.state)) {
+          if (msg.type === 'start') {
+            if (this.started || (msg.round !== undefined &&
+                (!Number.isSafeInteger(msg.round) || msg.round <= this.round))) return;
+            this.round = msg.round ?? 0;
+            this.started = true;
+            this.latest = msg.state.time;
+            clearTimeout(this.pending);
+            this.confirmFrames();
+          } else {
+            if (!this.started || (msg.round ?? 0) !== this.round) return;
+            this.started = false;
+          }
           this.dispatch({type:msg.type,track:this.track,state:msg.state});
         }
       });
@@ -145,7 +250,8 @@
         this.connected = true;
         if (!this.host) return;
         clearTimeout(this.pending);
-        this.transmit({type:'room',index:1,code:this.room,track:this.track});
+        const frames = this.openFrames(channel) ? 1 : 0;
+        this.transmit({type:'room',index:1,code:this.room,track:this.track,frames});
         if (this.readyState !== 1) return;
         this.match = new KartMatch(this.track, msg => {
           this.transmit(msg);
@@ -157,8 +263,17 @@
     transmit(msg) {
       const channel = this.channel;
       if (!channel?.open) return;
-      // Don't let stale position packets queue up behind a slow connection.
-      if (msg.type === 'state' && channel.dataChannel?.bufferedAmount > 65536) return;
+      if (msg.type === 'start') { this.round++; this.fastUntil = 0 }
+      if (msg.type === 'state') {
+        const fast = this.fast;
+        if (fast?.readyState === 'open' && performance.now() < this.fastUntil && validAck(msg.ack)) {
+          if (fast.bufferedAmount > 1024) return;
+          try { fast.send(encodeFrame(this.round,msg)); return }
+          catch { this.closeFrames() }
+        }
+        if (channel.dataChannel?.bufferedAmount > 3072) return;
+      }
+      if (msg.state) msg = {...msg,round:this.round};
       try { channel.send(JSON.stringify(msg)) } catch { this.fail(lost()) }
     }
     send(str) {
@@ -171,6 +286,7 @@
     close() {
       this.readyState = 3;
       clearTimeout(this.pending);
+      this.closeFrames();
       this.match?.stop();
       const peer = this.peer;
       this.channel = this.peer = this.match = null;

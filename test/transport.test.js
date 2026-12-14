@@ -1,0 +1,115 @@
+'use strict';
+const {test}=require('node:test');
+const {EventEmitter} = require('node:events');
+const assert = require('node:assert/strict');
+const sim = require('../assets/sim');
+globalThis.window = globalThis;
+globalThis.kartT = s=>s;
+let now = 0;
+globalThis.performance = {now(){return now}};
+require('../assets/peer');
+let match;
+globalThis.KartMatch = class {
+  constructor(track,emit){this.emit=emit;this.track=track;this.packets=[];match=this}
+  start(){this.emit({type:'start',track:this.track,state:sim.create('online')})}
+  receive(seat,msg){this.packets.push([seat,msg])}
+  stop(){}
+};
+async function setup(fallback) {
+  const host = new KartPeer(),guest = new KartPeer();
+  host.room=guest.room='233456';
+  host.host=true;guest.host=false;host.track=1;
+  const reliable=[],binary=[],read=[];
+  guest.onmessage=e=>read.push(JSON.parse(e.data));
+  await Promise.resolve();
+  const links=[new EventEmitter(),new EventEmitter()], dcs=[];
+  for(const [i,c] of links.entries()){
+    c.open=true;c.dataChannel={bufferedAmount:0};
+    c.send=s=>{let msg=JSON.parse(s);reliable.push(msg);
+      if(fallback==='legacy' && !i) {delete msg.frames;delete msg.round;delete msg.ack;}
+      links[1-i].emit('data',JSON.stringify(msg))};
+    if(fallback!=='none'&&!(fallback==='one'&&i))c.peerConnection={createDataChannel(name,opts){
+      assert.deepEqual(opts,{id:23,ordered:false,negotiated:true,maxRetransmits:0});
+      if(fallback==='error')throw new Error();
+      const dc=dcs[i]={readyState:'open',bufferedAmount:0,send(data){binary.push(data)},close(){this.readyState='closed';this.onclose()}};
+      return dc;
+    }};
+  }
+  guest.listen(links[1]);host.listen(links[0]);links[1].emit('open');links[0].emit('open');
+  assert.equal(read.at(-1).type,'start');
+  return {read,host,guest,reliable,links,binary,dcs,match};
+}
+const send=(match,state,n)=>match.emit({type:'state',state,ack:[2*n,n]});
+async function basic() {
+  const {read,host,guest,reliable,links,binary,dcs,match}=await setup();
+  const s=sim.create('online'), input={gas:true,reset:true};
+  const deliver=(data=binary.at(-1))=>dcs[1].onmessage({data});
+  guest.send(JSON.stringify({type:'input',input,seq:13}));
+  assert.deepEqual(match.packets,[[1,{type:'input',input,seq:13}]]);
+  let totals=0,bytes=0,plain=0;
+  for(let n=1;n<9400;n++){
+    const karts=s.cars.map((_,i)=>sim.bot(s,i,2));
+    sim.step(s,karts);
+    if(n%2)continue;
+    now+=33;
+    send(match,s,n);assert.equal(binary.length,n/2);
+    if(n%8===0)continue;
+    deliver();
+    const last=read.at(-1);
+    assert.deepEqual(last.state,JSON.parse(JSON.stringify(s)));
+    assert.deepEqual(last.ack,[2*n,n]);totals++;bytes+=binary.at(-1).byteLength;plain+=JSON.stringify({type:'state',state:s,ack:[2*n,n]}).length;
+    let count=read.length;
+    if(n>=6){deliver(binary.at(-2));deliver();assert.equal(read.length,count)}
+    if(s.cars.every(c=>c.finish!==null))break;
+  }
+  console.log({completedLaps:s.cars.map(c=>c.lapTimes.length),totals,bytes,plain,saved:1-bytes/plain});
+  assert.ok(s.cars.every(c=>c.finish!==null));
+  let count=read.length;
+  for(const v of [NaN,-1,1.5,Infinity,Number.MAX_VALUE]){
+    const bad=binary.at(-1).slice(0);const d=new DataView(bad);
+    d.setFloat64(8,s.time+10);
+    d.setFloat64(16,v);deliver(bad);assert.equal(read.length,count)
+  }
+  for(let i=0;i<700;i++) {deliver(new ArrayBuffer(i));assert.equal(read.length,count)}
+  guest.send(JSON.stringify({type:'state',state:s}));
+  assert.equal(match.packets.length,1);
+  match.emit({type:'end',state:s});
+  assert.equal(read.at(-1).type,'end');
+  match.start();
+  assert.equal(read.at(-1).type,'start');
+  deliver();
+  assert.equal(read.at(-1).type,'start','no previous round messages');
+  const s2=sim.create('online');
+  s2.time=1;send(match,s2,1);deliver();assert.equal(read.at(-1).state.time,1);
+  let nf=binary.length;dcs[0].bufferedAmount=99999;
+  s2.time=2;send(match,s2,2);assert.equal(binary.length,nf);
+  dcs[0].bufferedAmount=0;
+  now+=700;s2.time=3;send(match,s2,3);
+  assert.equal(binary.length,nf);
+  assert.equal(read.at(-1).state.time,3);
+  assert.equal(reliable.at(-1).type,'state');
+  dcs[0].onerror();s2.time=4;send(match,s2,4);
+  assert.equal(read.at(-1).state.time,4);
+  links[0].dataChannel.bufferedAmount=99999;
+  s2.time=5;send(match,s2,5);assert.equal(read.at(-1).state.time,4);
+  match.emit({type:'end',state:s2});assert.equal(read.at(-1).type,'end');
+  host.close();guest.close();
+}
+async function others(){
+  for(const fallback of ['none','one','error','legacy']) {
+    const {read,host,guest,binary,match}=await setup(fallback);
+    const s=sim.create('online');s.time=1;
+    send(match,s,3);
+    assert.equal(binary.length,0);assert.equal(read.at(-1).state.time,1);
+    assert.deepEqual(read.at(-1).ack,fallback==='legacy'?undefined:[6,3]);
+    if(fallback!=='legacy'){
+      s.time=2;match.emit({type:'state',state:s,ack:[1,-1]});
+      assert.equal(read.at(-1).state.time,1);
+    }
+    match.emit({type:'end',state:s});assert.equal(read.at(-1).type,'end');
+    match.start();assert.equal(read.at(-1).type,'start');
+    host.close();guest.close();
+  }
+}
+test('packet loss, round separation, timing fidelity and fallback under congestion', basic);
+test('legacy peers and browsers without a second channel', others);

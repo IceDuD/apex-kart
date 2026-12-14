@@ -160,12 +160,13 @@
   function create(mode='pve') {
     return {mode,time:-3,cars:mode==='trial'?[car(0,true)]:[car(0),car(1)]};
   }
-  function resetCar(c,other,i) {
+  function resetCar(c,other,i,mode) {
     let o=!other?0:i?2:-2, p=at(c.progress,o);
     if(other && hypot(p.x-other.x,p.z-other.z)<3.5) {
       o=-o; p=at(c.progress,o);
     }
-    if(c.startTime!==null && c.finish===null && !c.invalid) {
+    // PvP recovery costs speed, not a lap. Keep the exact distance, gates and race clock.
+    if(mode!=='online' && c.startTime!==null && c.finish===null && !c.invalid) {
       c.invalid=true;
       c.invalidLaps.push(c.lap);
     }
@@ -390,7 +391,7 @@
     const controls=cars.map((c,i)=>c.finish!==null?basicBot(state,i):inputs?.[i]||{});
     for(let i=0;i<cars.length;i++) {
       const c=cars[i];
-      if(controls[i].reset && !c.resetHeld) resetCar(c,cars[1-i],i);
+      if(controls[i].reset && !c.resetHeld) resetCar(c,cars[1-i],i,state.mode);
       c.resetHeld=!!controls[i].reset;
       // Spend one whole tank per press. Count edges once per input tick, not
       // once per physics substep. Drivers that send only a held state (e.g.

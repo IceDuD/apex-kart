@@ -26,7 +26,12 @@
   root.classList.remove('language-pending');
 
   const $ = selector => document.querySelector(selector);
-  const modes = ['solo', 'trial', 'online', 'join'];
+  const guide = $('#lanGuide');
+  guide.hidden = !url.hostname.endsWith('.github.io');
+  guide.addEventListener('toggle', () => {
+    if (guide.open) guide.scrollIntoView({block: 'nearest', behavior: 'instant'});
+  });
+  const modes = ['solo', 'trial', 'online', 'join', 'lan'];
   // The setup is a one-shot hint, not a command to enter a race or host a room.
   const restore = url.searchParams.get('setup');
   if (modes.includes(restore)) {
@@ -35,9 +40,10 @@
     document.addEventListener('DOMContentLoaded', () => {
       if ($('#lobby').open) return;
       $('#enter').click();
-      const mode = restore === 'join' ? 'online' : restore;
+      const mode = restore === 'join' || restore === 'lan' ? 'online' : restore;
       $('.modes [data-mode="' + mode + '"]').click();
       if (restore === 'join') $('#join').click();
+      if (restore === 'lan' && !guide.hidden) guide.open = true;
     }, { once: true });
   }
   function switchLanguage() {
@@ -52,7 +58,8 @@
         if (/^[0-9]{6}$/.test(code)) next.searchParams.set('room', code);
         else next.searchParams.set('setup', 'join');
       } else if (!$('#choices').hidden) {
-        next.searchParams.set('setup', $('.modes [aria-pressed="true"]')?.dataset.mode || 'solo');
+        const mode = $('.modes [aria-pressed="true"]')?.dataset.mode || 'solo';
+        next.searchParams.set('setup', mode === 'online' && guide.open ? 'lan' : mode);
       }
     }
     location.replace(next.href);

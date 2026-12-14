@@ -7,7 +7,7 @@
     gas:false, brake:false, steer:0, drift:false, boost:false, reset:false, boostPresses:0
   });
   const seat = now => ({
-    input:neutral(), last:now, presses:0, resetTap:false, window:now, count:0
+    input:neutral(), last:now, presses:0, resetTap:false, window:now, count:0, seq:0
   });
   const copy = typeof structuredClone === 'function'
     ? state => structuredClone(state)
@@ -60,6 +60,10 @@
       const p = this.#players[index], now = performance.now();
       if (now - p.window >= 1000) { p.window = now; p.count = 0; }
       if (++p.count > 320) return;
+      if (Number.isSafeInteger(msg.seq) && msg.seq > 0) {
+        if (msg.seq <= p.seq) return;
+        p.seq = msg.seq;
+      }
       if (now - p.last > INPUT_TIMEOUT) {
         p.presses = 0;
         p.resetTap = false;
@@ -108,7 +112,7 @@
         }
       }
       // Coalesce late frames instead of sending a burst after a busy render.
-      if (publish) this.#emit({type:'state', state:copy(state)});
+      if (publish) this.#emit({type:'state', state:copy(state), ack:this.#players.map(p=>p.seq)});
     }
 
     stop() {

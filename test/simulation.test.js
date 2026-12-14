@@ -2,6 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const Sim = require('../assets/sim.js');
+require('../assets/timing.js');
 const dt = 1 / 60;
 
 function close(actual, expected) {
@@ -88,7 +89,58 @@ test('trial timing starts at the stripe, ignores recrossings and flags resets', 
   assert.deepEqual(c.invalidLaps, [1]);
 });
 
+test('a PvE reset still excludes the lap from best times', () => {
+  const state = Sim.create('pve');
+  state.time = 1;
+  Sim.step(state, [{ reset: true }, {}]);
+  assert.equal(state.cars[0].invalid, true);
+  assert.deepEqual(state.cars[0].invalidLaps, [1]);
+  assert.deepEqual(state.cars[1].invalidLaps, []);
+});
+
 for (const [id, name] of ['Coast', 'Canyon', 'Alpine', 'City'].entries()) {
+  test(`${name}: both PvP drivers keep timing, gates and valid results after recovery`, () => {
+    const sim = Sim.forTrack(id), state = sim.create('online');
+    // Recover after launch, before S1 on lap two, after S2 on lap three and just before finish.
+    const resets = [0.1, sim.length + sim.cuts[0] - 1.2, 2 * sim.length + sim.cuts[1] + 0.5, 3 * sim.length - 1.2];
+    const next = [0, 0];
+    while (state.time < 240 && state.cars.some(c => c.finish === null)) {
+      const before = state.time;
+      const inputs = state.cars.map((c, i) =>
+        next[i] < resets.length && c.progress >= resets[next[i]] ? { reset: true } : sim.bot(state, i, 2));
+      const recovering = state.cars.map((c, i) => inputs[i].reset ? structuredClone(c) : null);
+      sim.step(state, inputs);
+      recovering.forEach((prev, i) => {
+        if (!prev) return;
+        next[i]++;
+        const c = state.cars[i];
+        close(state.time, before + dt);
+        close(c.progress, prev.progress);
+        close(Math.hypot(c.vx, c.vz), 0);
+        assert.equal(c.startTime, 0);
+        assert.equal(c.finish, null);
+        assert.equal(c.lap, prev.lap);
+        assert.deepEqual(c.splits, prev.splits);
+        assert.deepEqual(c.lapTimes, prev.lapTimes);
+        assert.equal(c.invalid, false);
+      });
+    }
+    state.cars.forEach((c, i) => {
+      assert.equal(next[i], resets.length);
+      assert.deepEqual(c.invalidLaps, []);
+      assert.equal(c.lapTimes.length, 3);
+      assert.equal(c.splits.length, 9);
+      assert.ok(c.splits.every(time => time > 0));
+      assert.ok(Number.isFinite(c.finish));
+      close(c.splits.reduce((sum, t) => sum + t, 0), c.finish);
+      close(c.lapTimes.reduce((sum, t) => sum + t, 0), c.finish);
+      const clock = new globalThis.RaceTiming.Clock(id, false, i);
+      clock.update(state);
+      close(clock.pb, Math.min(...c.lapTimes));
+      assert.ok(clock.rows.flat().every(e => e.tone !== 'invalid'));
+    });
+  });
+
   test(`${name}: closed loop, ordered sectors, four progressively faster rivals`, () => {
     const sim = Sim.forTrack(id);
     assert.equal(sim.id, id);
