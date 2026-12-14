@@ -19,7 +19,7 @@ if(!reduced){
   e.target.animate([{opacity:0,translate:'0 30px'},{opacity:1,translate:'0 0'}],{duration:720,easing:'cubic-bezier(.2,.78,.23,1)'});
   reveal.unobserve(e.target)
  }),{threshold:.09});
- $$('.copy,.sectionTitle,.vista,.guide h2,.guideBody,.finish>div').forEach(e=>reveal.observe(e));
+ $$('.copy,.sectionTitle,.vista,.phoneRim,.guide h2,.guideBody,.finish>div').forEach(e=>reveal.observe(e));
 }
 on('.prev',()=>show(scene-1));on('.next',()=>show(scene+1));
 $$('.dots button').forEach((e,i)=>e.onclick=()=>show(i));
@@ -32,6 +32,25 @@ function navigation(){
  anchors.forEach(a=>a.classList.toggle('active',a===cur&&pos<$('#start').offsetTop))
 }
 addEventListener('scroll',navigation,{passive:true});navigation();
+// Match the touch targets in the 844 x 390 race capture. These controls
+// explain the layout without starting a WebGL view or changing race inputs.
+const phoneScreen=$('.phoneScreen'),phoneKeys=$$('.phoneKeys button');
+phoneScreen.querySelector('img').src='assets/phone-'+window.kartLang+'.webp';
+function explainPad(key){
+ phoneKeys.forEach(b=>b.setAttribute('aria-pressed',b.dataset.pad===key));
+ $$('.phoneScreen button').forEach(b=>b.classList.toggle('lit',b.dataset.pad===key));
+ $$('.phoneTip').forEach(p=>p.hidden=p.dataset.for!==key)
+}
+phoneKeys.forEach(b=>{
+ const spot=b.cloneNode(false);
+ spot.tabIndex=-1;
+ spot.removeAttribute('aria-pressed');
+ spot.setAttribute('aria-label',b.textContent);
+ spot.removeAttribute('data-en');
+ phoneScreen.append(spot);
+ spot.onclick=b.onclick=()=>explainPad(b.dataset.pad)
+});
+explainPad('steer');
 const groups=$$('.features details');
 function updateKeys(i){$$('kbd').forEach(e=>e.classList.toggle('on',+e.dataset.group===i))}
 groups.forEach((g,i)=>g.addEventListener('toggle',()=>{
@@ -156,7 +175,7 @@ $$('.modes button').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
 chooseMap(Sim.id);chooseLevel(level);setMode('solo');
 const keys=new Set(),touchKeys=new Set(),taps=new Set(),pointers=new Map();
 const coarseInput=matchMedia('(pointer:coarse)');
-let autoGas=getPref('autoGas',1)===1, suspended=false;
+let suspended=false;
 // Buffer distinct presses between animation frames without repeating a held key.
 let boostPresses=0;
 function queueTap(wasBoosting){
@@ -167,7 +186,7 @@ function queueTap(wasBoosting){
 const active=k=>taps.has(k)||touchKeys.has(k)||Bindings.active(k,keys);
 function controls(){
  const brake=active('brake'),reset=active('reset');
- const auto=coarseInput.matches&&autoGas&&!paused&&!suspended&&!document.hidden&&cover.hidden;
+ const auto=coarseInput.matches&&Bindings.autoGas()&&!paused&&!suspended&&!document.hidden&&cover.hidden;
  const gas=coarseInput.matches?(active('gas')||auto)&&!brake&&!reset:active('gas');
  return {gas,brake,steer:+active('right')-active('left'),drift:active('drift'),boost:active('boost'),reset}
 }
@@ -178,11 +197,19 @@ function updateKeysUI(){
  $('#steeringText').textContent=T('按住 '+w+' 加速，用 '+a+' / '+d+' 转向。按住 '+s+' 刹车，停稳后继续按可倒车。','Hold '+w+' to accelerate. Steer with '+a+' / '+d+'. Hold '+s+' to brake, then keep holding to reverse.');
  $('#driftText').textContent=T('转向时按住 '+shift+' 漂移，松开方向键收住车尾。氮气最多存两格，按一次 '+space+' 用一格。加速中漂移照样蓄能，还能再按一次续喷。','Hold '+shift+' while turning to drift. Release steering to straighten up. Store two nitro charges. Press '+space+' to use one, drift to recharge, or press again to extend your boost.');
  $('#resetKey').textContent=r;
+ if(coarseInput.matches){
+  $('#steeringText').textContent=Bindings.autoGas()
+   ?T('发车后自动加速。左手按箭头转向，右手按住刹车减速，停稳后继续按可倒车。','Acceleration is automatic. Use the arrows to steer and hold Brake to slow down. Keep holding to reverse.')
+   :T('右手按住油门加速，左手按箭头转向。按住刹车减速，停稳后继续按可倒车。','Hold Gas with your right thumb and steer with your left. Hold Brake to slow down, then keep holding to reverse.');
+  $('#driftText').textContent=T('转向时按住漂移，出弯松开方向键。每点一次氮气消耗一格，加速中也能漂移蓄能，再点一次就能续喷。','Hold Drift as you steer. Release the arrow to straighten up. Tap Nitro to use one tank. Drift to recharge during a boost, or tap again to extend it.');
+  $('#resetKey').textContent=T('左侧按钮','Reset')
+ }
  $('#hint').textContent=T(w+' 加速　 '+s+' 刹车　 '+a+' / '+d+' 转向　 '+shift+' 漂移　 '+space+' 氮气　 '+r+T(' 回正',' to reset'),w+' Gas　'+s+' Brake　'+a+' / '+d+' Steer　'+shift+' Drift　'+space+' Boost　'+r+' Reset')
 
 }
 $$('[data-bind]').forEach(b=>b.onclick=()=>{clearControls();Bindings.open()});
 addEventListener('bindingschange',updateKeysUI);updateKeysUI();
+coarseInput.addEventListener?.('change',updateKeysUI);
 
 function clearControls(){boostPresses=0;taps.clear();keys.clear();touchKeys.clear();pointers.clear();$$('.touch button').forEach(b=>b.classList.remove('down'))}
 let view,phase='',state,player=0,anim=0,last=0,acc=0,muted=false,socket=null,paused=false;
@@ -226,19 +253,11 @@ document.addEventListener('visibilitychange',()=>{
  if(document.hidden){suspended=true;clearControls();sendInput(true);if(practice()&&cover.hidden)pauseSolo();if(phase)sound.mute(true)}
  else {suspended=false;if(phase&&!paused)sound.mute(muted);last=performance.now();sendInput()}
 });
-const pad=$('.touch'),pedal=$('.touch [data-key="gas"]'),autoButton=$('#autoGas');
+const pad=$('.touch'),pedal=$('.touch [data-key="gas"]');
 const padButtons=$$('.touch [data-key]');
-function throttleUI(){
- autoButton.setAttribute('aria-pressed',String(autoGas));
- autoButton.querySelector('span').textContent=autoGas?T('自动油门','Auto'):T('手动油门','Manual');
- pedal.hidden=autoGas;
-}
-throttleUI();
-autoButton.onclick=()=>{
- autoGas=!autoGas;keep('autoGas',+autoGas);
- for(const [id,b] of pointers)if(b===pedal)pointers.delete(id);
- throttleUI();readPad()
-};
+function updatePedal(){pedal.hidden=Bindings.autoGas()}
+updatePedal();
+addEventListener('bindingschange',updatePedal);
 coarseInput.addEventListener?.('change',()=>{clearControls();sendInput()});
 // Scope long-press suppression to the race so invitations remain selectable.
 for(const name of ['contextmenu','selectstart','dragstart'])
@@ -387,6 +406,55 @@ if(served&&/^\d{6}$/.test(invited)){
  setMode('online');panel('joining');$('#code').value=invited;
  const cleanURL=new URL(location.href);cleanURL.searchParams.delete('room');window.history.replaceState(null,'',cleanURL)
 }
+// The CSS race surface is always landscape. A native lock also lets the
+// device place its system UI on the long edge when the browser allows it.
+let landscapeSession=0, lockSession=0;
+function releaseLock(){
+ if(!lockSession)return;
+ lockSession=0;
+ try{screen.orientation?.unlock?.()}catch{}
+}
+async function lockRace(session){
+ const orientation=screen.orientation;
+ if(!orientation?.lock || !coarseInput.matches || !session ||
+    race.hidden || session!==landscapeSession || lockSession===session)return;
+ lockSession=session;
+ try{
+  await orientation.lock('landscape');
+  if(!lockSession)orientation.unlock?.()
+ }catch{
+  if(lockSession===session)lockSession=0
+ }
+}
+async function enterLandscape(){
+ const session=++landscapeSession;
+ if(!coarseInput.matches || !screen.orientation?.lock)return;
+ if(!document.fullscreenElement && document.fullscreenEnabled && race.requestFullscreen &&
+    navigator.userActivation?.isActive!==false){
+  try{await race.requestFullscreen()}catch{}
+ }
+ if(session!==landscapeSession || race.hidden){
+  if(race.hidden && document.fullscreenElement===race)document.exitFullscreen().catch(()=>{});
+  return
+ }
+ lockRace(session)
+}
+function leaveLandscape(){
+ ++landscapeSession;
+ releaseLock();
+ if(document.fullscreenElement===race)document.exitFullscreen().catch(()=>{})
+}
+document.addEventListener('fullscreenchange',()=>{
+ if(document.fullscreenElement===race)lockRace(landscapeSession);
+ else releaseLock()
+});
+// Cancel old contacts when the device actually changes axes. Don't reset the
+// camera, clock or connection, or discard active input when browser bars move.
+const portrait=matchMedia('(orientation: portrait)');
+portrait.addEventListener?.('change',()=>{
+ if(race.hidden||!coarseInput.matches)return;
+ clearControls();sendInput()
+});
 function prepare(){
  try{if(view)view.select(Sim);else view=new RaceView($('#track'),false,Sim);return true}
  catch(e){console.error(e);openLobby(T('无法启动 3D 画面，请用 Chrome 或 Edge 开启图形加速后重试。','WebGL 2 is unavailable. Enable graphics acceleration in Chrome or Edge and try again.'));return false}
@@ -395,7 +463,10 @@ function start(mode,s){
  if(!prepare())return;
  clearTimeout(endTimer);cancelAnimationFrame(anim);phase=mode;paused=false;suspended=document.hidden;clearControls();cover.hidden=true;
  if(lobby.open)lobby.close();
- race.hidden=false;$('#leave').blur();player=mode==='online'?player:0;
+ const entering=race.hidden;
+ race.hidden=false;
+ if(entering)enterLandscape();
+ $('#leave').blur();player=mode==='online'?player:0;
  const cinema=mode==='demo'||mode==='tour';
  $('#hud').hidden=cinema;$('#cinema').hidden=!cinema;
  state=s||Sim.create(mode==='trial'?'trial':'pve');if(cinema)state.time=0;
@@ -413,7 +484,7 @@ function start(mode,s){
 }
 function stop(toLobby=false){
  phase='';disconnect();cancelAnimationFrame(anim);clearTimeout(endTimer);
- if(document.fullscreenElement===race)document.exitFullscreen().catch(()=>{});
+ leaveLandscape();
  sound.stop();clearControls();race.hidden=true;cover.hidden=true;paintStudio();showcaseTimes();
  if(toLobby)openLobby()
 }
@@ -421,7 +492,7 @@ on('#solo',()=>start('solo'));on('#trial',()=>start('trial'));on('.watch',()=>st
 on('#mute',()=>{
  muted=!muted;sound.mute(muted);$('#mute use').setAttribute('href',muted?'#silent':'#sound');$('#mute').setAttribute('aria-label',muted?T('开启声音','Unmute'):T('关闭声音','Mute'))
 });
-if(!race.requestFullscreen)$('#full').hidden=true;
+if(!race.requestFullscreen||document.fullscreenEnabled===false)$('#full').hidden=true;
 on('#full',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await race.requestFullscreen()}catch{$('#full').hidden=true}});
 on('#leave',()=>{if(phase==='online')confirmLeave();else if(practice())pauseSolo();else stop()});
 const practice=()=>phase==='trial'||phase==='solo';

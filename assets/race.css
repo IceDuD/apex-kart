@@ -208,6 +208,71 @@ html:lang(en) #race .modeName{white-space:nowrap}
  .setupActions .langToggle,.setupActions .keyLink{font-size:12px}
 }
 
+/* Rotate the whole playing surface together. The WebGL projection reads its
+   untransformed client size so the scene, HUD and hit targets stay aligned. */
+#raceSurface{position:absolute;inset:0;overflow:hidden}
+@media(pointer:coarse){
+ #race{
+  container-type:size;
+  --race-vw:1vmax;--race-vh:1vmin;
+  --inset-left:env(safe-area-inset-left,0px);--inset-right:env(safe-area-inset-right,0px);
+  --inset-bottom:env(safe-area-inset-bottom,0px);--inset-top:env(safe-area-inset-top,0px)
+ }
+ @supports(width:1dvmin){#race{--race-vw:1dvmax;--race-vh:1dvmin}}
+ #race #toolbar{top:max(3%,var(--inset-top))}
+ #race #cover{grid-template-rows:minmax(0,1fr);padding:6px var(--sideR) 6px var(--sideL)}
+ #race #cover .pad{width:min(510px,98%);max-height:100%;overscroll-behavior:contain;touch-action:pan-y}
+ #race .chrono{max-height:calc(26 * var(--race-vh))}
+}
+@media(pointer:coarse) and (orientation:portrait){
+ #race{
+  --inset-left:env(safe-area-inset-top,0px);--inset-right:env(safe-area-inset-bottom,0px);
+  --inset-bottom:env(safe-area-inset-left,0px);--inset-top:env(safe-area-inset-right,0px)
+ }
+ #raceSurface{
+  inset:0 auto auto 100%;width:100vh;height:100vw;width:100dvh;height:100dvw;
+  transform-origin:0 0;transform:rotate(90deg)
+ }
+ @supports(width:1cqh){#raceSurface{width:100cqh;height:100cqw}}
+ body:has(#race:not([hidden])) #bindingPanel[open]{
+  position:fixed;inset:50% auto auto 50%;margin:0;transform:translate(-50%,-50%) rotate(90deg);
+  width:min(450px,90vh);max-width:90vh;max-height:94vw
+ }
+ #race #cinema{left:var(--sideL);right:var(--sideR)}
+}
+@media(pointer:coarse) and (max-height:540px), (pointer:coarse) and (max-width:540px){
+ #race .timingHUD{top:3%;min-width:min(216px,42%);padding:6px 10px;border-radius:14px}
+ #race #timer{font-size:16px}
+ #race #sectorStrip{margin-top:4px}
+ #race #sectorStrip i{font-size:10px;border-width:3px}
+ #race #splitStatus{font-size:11px;padding:4px 10px;max-width:none}
+ #race #count{top:40%;font-size:55px}
+ #race #alert{top:max(80px,24%);font-size:11px;padding:4px 12px;max-width:60%}
+ #race .score{gap:4px}
+ #race .score #rank,#race .speed b{font-size:37px}
+ #race .score .modeName{font-size:11px;padding:3px 8px}
+ #race .score #personalBest{font-size:10px}
+ #race .lap{font-size:13px}
+ #race .outOf{font-size:17px}
+ #race .speed{min-width:124px}
+ html:lang(en) #race .speed{min-width:145px}
+ #race .speed i,#race .speed span{font-size:11px}
+ #race .meter{gap:4px;margin:4px 1px}
+ #race .tank{height:21px;border-radius:5px}
+ #race .tank span{gap:2px}
+ #race .tank svg{height:12px;width:10px}
+ #race .fuelLine{font-size:11px;line-height:15px}
+ #race #toolbar{gap:6px}
+ #race #toolbar .round{width:34px;height:34px}
+ #race #cover .pad{padding:12px 18px}
+ #race #cover h3{font-size:21px;margin:0 0 5px}
+ #race #times{margin-bottom:8px}
+ #race #lapSheet{margin-bottom:8px}
+ #race #cover .action{height:38px;margin-top:2px}
+ #race #cover .subactions{margin-top:7px}
+ #race .chrono td,#race .chrono th{padding-block:6px}
+}
+
 /* Thumb controls are confined to the race. Keep the menus and invite field selectable. */
 #race :is(#track,#hud,#toolbar),#hud *,#toolbar *{
  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
@@ -221,13 +286,13 @@ html:lang(en) #race .modeName{white-space:nowrap}
 #race .touch button>*{pointer-events:none}
 #race .touch svg{display:block;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:2.5;fill:none}
 @media(pointer:coarse){
- #race{--sideL:max(4vw,calc(env(safe-area-inset-left,0px) + 8px));--sideR:max(4vw,calc(env(safe-area-inset-right,0px) + 8px));
-  --padBottom:max(5vh,calc(env(safe-area-inset-bottom,0px) + 5px));
-  --steer:clamp(62px,min(10.4vw,22vh),110px);--drift:clamp(74px,min(11vw,24vh),116px);
-  --pedal:clamp(52px,min(7.6vw,16vh),82px);--gap:clamp(7px,1.1vw,13px)}
+ #race{--sideL:max(calc(4 * var(--race-vw)),calc(var(--inset-left) + 8px));--sideR:max(calc(4 * var(--race-vw)),calc(var(--inset-right) + 8px));
+  --padBottom:max(calc(5 * var(--race-vh)),calc(var(--inset-bottom) + 5px));
+  --steer:clamp(62px,min(calc(10.4 * var(--race-vw)),calc(22 * var(--race-vh))),110px);--drift:clamp(74px,min(calc(11 * var(--race-vw)),calc(24 * var(--race-vh))),116px);
+  --pedal:clamp(52px,min(calc(7.6 * var(--race-vw)),calc(16 * var(--race-vh))),82px);--gap:clamp(7px,calc(1.1 * var(--race-vw)),13px)}
  #race #toolbar{right:var(--sideR)}
  #race .score,#race #map{left:var(--sideL)}
- #race #map{bottom:calc(var(--padBottom) + var(--steer)*.92 + 52px);width:clamp(54px,17vh,108px)}
+ #race #map{bottom:calc(var(--padBottom) + var(--steer)*.92 + 52px);width:clamp(54px,calc(17 * var(--race-vh)),108px)}
  #race .speed{right:var(--sideR);bottom:calc(var(--padBottom) + var(--pedal)*2 + var(--gap) + 12px)}
  #race .touch{inset:auto var(--sideR) var(--padBottom) var(--sideL);align-items:end;pointer-events:none}
  #race .touch>div{position:relative;pointer-events:none;gap:var(--gap)}
@@ -237,14 +302,11 @@ html:lang(en) #race .modeName{white-space:nowrap}
  #race .driveOptions button{gap:5px;height:35px;border-radius:20px;width:auto;min-width:59px;white-space:nowrap;
    padding:0 11px;font-size:12px;font-weight:600;background:#0a172ca6;border-color:#fff5}
  #race .driveOptions svg{width:16px;height:16px}
- #race #autoGas i{width:8px;height:8px;background:#c0c8cf;border-radius:50%}
- #race #autoGas[aria-pressed=true] i{background:#6affb9;box-shadow:0 0 7px #50ffa285}
- #race #autoGas[aria-pressed=true]{border-color:#93ffce99}
  #race .pedalPad{width:calc(var(--drift) + var(--pedal) + var(--gap));height:calc(var(--pedal)*2 + var(--gap))}
  #race .pedalPad button{position:absolute;bottom:0;left:0;width:var(--pedal);height:var(--pedal);flex-direction:column;
-   border-radius:50%;gap:2px;font-size:clamp(11px,3vh,15px)}
+   border-radius:50%;gap:2px;font-size:clamp(11px,calc(3 * var(--race-vh)),15px)}
  #race .pedalPad svg{width:42%;height:42%}
- #race .pedalPad [data-key=drift]{right:0;left:auto;height:var(--drift);width:var(--drift);font-size:clamp(15px,4.1vh,21px);gap:3px;
+ #race .pedalPad [data-key=drift]{right:0;left:auto;height:var(--drift);width:var(--drift);font-size:clamp(15px,calc(4.1 * var(--race-vh)),21px);gap:3px;
    border:2px solid #fffe;background:linear-gradient(150deg,#537bb5ab,#101f42cc);
    box-shadow:inset 0 0 0 4px #ffffff29,0 3px 20px #05173757}
  #race .pedalPad [data-key=drift] svg{width:50%;height:40%}
@@ -257,24 +319,26 @@ html:lang(en) #race .modeName{white-space:nowrap}
  #race .touch button[data-key=brake].down{background:#df403fe8}
  #race .touch button[data-key=boost].down{background:#00a5ceea}
 }
-@media(pointer:coarse) and (orientation:portrait){
- #race{--sideL:3vw;--sideR:3vw;--steer:min(20vw,108px);--drift:min(23vw,116px);--pedal:min(16vw,80px);
-   --padBottom:max(5vh,calc(env(safe-area-inset-bottom,0px) + 10px))}
- #race .driveOptions{gap:4px}
- #race .driveOptions button{font-size:clamp(11px,3vw,13px);padding:0 8px;min-width:0;gap:4px}
- #race .pedalPad button{font-size:min(3vw,14px)}
- #race .pedalPad [data-key=drift]{font-size:min(4.2vw,20px)}
- #race #map{width:min(19vw,94px);bottom:calc(var(--padBottom) + var(--steer) + 54px)}
- #race .speed{min-width:min(40vw,156px)}
-}
-@media(pointer:coarse) and (orientation:landscape) and (max-height:335px){
- #race{--steer:clamp(50px,20vh,65px);--pedal:clamp(42px,16vh,52px);--drift:clamp(58px,22.5vh,72px);--gap:6px;--padBottom:max(9px,env(safe-area-inset-bottom,0px))}
+@media(pointer:coarse) and (max-height:335px), (pointer:coarse) and (max-width:335px){
+ #race{--steer:clamp(50px,calc(20 * var(--race-vh)),65px);--pedal:clamp(42px,calc(16 * var(--race-vh)),52px);--drift:clamp(58px,calc(22.5 * var(--race-vh)),72px);--gap:6px;--padBottom:max(9px,var(--inset-bottom))}
  #race .driveOptions button{font-size:11px;height:29px;padding:0 8px}
- #race #map{bottom:calc(var(--padBottom) + var(--steer) + 36px);width:14vh}
+ #race #map{bottom:calc(var(--padBottom) + var(--steer) + 36px);width:calc(14 * var(--race-vh))}
  #race .speed b,#race .score #rank{font-size:29px}
  #race #toolbar{top:2%}
  #race .speed .fuelLine{font-size:10px}
  #race .speed .tank{height:17px}
  #race .score{gap:2px}
  #race .score #personalBest{font-size:9px}
+}
+
+/* Keep the setup controls easy to tap on short screens as well. */
+@media(pointer:coarse){
+ #lobby .setupActions .keyLink,#lobby .setupActions .langToggle{min-height:36px}
+ #lobby .setupActions .keyLink{border:0;position:relative}
+ #lobby .setupActions .keyLink:before{content:"";position:absolute;top:26%;bottom:26%;left:0;width:1px;background:#dedee4}
+ #lobby .modes button,#lobby .levels button{min-height:36px}
+}
+@media(max-width:380px) and (max-height:600px) and (orientation:portrait){
+ #lobby .lobbyPhoto{height:90px;padding-block:10px}
+ #lobby .controlsPane{padding-block:12px}
 }

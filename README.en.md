@@ -38,7 +38,7 @@ For a first run, choose **Azure Coast → Race AI → Rookie**. Hold drift throu
 | <kbd>R</kbd> | Reset the kart. In multiplayer, the clock keeps running and lap and sector times remain valid. In Race AI and Time Trial, a reset lap cannot set a best time. |
 | <kbd>Esc</kbd> | Pause a solo run or open the exit prompt in multiplayer. |
 
-**Mobile controls** — Play in landscape. Steer with your left thumb and use your right for drift, nitro and braking. Auto throttle is on by default. Pressing the brake cuts the throttle. Keep holding after you stop to reverse, then release to accelerate again. Tap **Auto** during a race to switch to manual throttle. Your browser remembers your choice, and keyboard controls stay the same.
+**Mobile controls** — Races open in landscape. Steer with your left thumb and use your right for drift, nitro and braking. Auto throttle is on by default. Pressing the brake cuts the throttle. Keep holding after you stop to reverse, then release to accelerate again. Turn off **Auto throttle** in **Key bindings** to show the gas pedal. Your browser remembers your choice, and keyboard controls stay the same.
 
 You can remap the keys. Your browser saves your language, controls and personal bests for each circuit. Switching browsers or site addresses may give you a separate set of records.
 

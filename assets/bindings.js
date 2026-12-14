@@ -2,6 +2,12 @@
 (() => {
 'use strict';
 const storageKey='apex-kart.controls.v1';
+const throttleKey='apex.autoGas';
+const touch=window.matchMedia?.('(pointer:coarse)');
+function loadThrottle(){
+  try{return localStorage.getItem(throttleKey)!=='0'}catch{return true}
+}
+let autoGas=loadThrottle(),sessionThrottle=false;
 const t=window.kartT||((zh,en)=>window.kartLang==='en'?en:zh);
 const names={
   gas:t('加速','Accelerate'),brake:t('刹车 / 倒车','Brake / reverse'),
@@ -117,6 +123,15 @@ style.textContent=`
 #bindPrompt[data-tone=active]{color:#0067d6}
 #bindPrompt[data-tone=error]{color:#ac381f}
 #bindingPanel .bindList{overflow-y:auto;overscroll-behavior:contain;padding:0 27px 4px}
+#bindingPanel .bindThrottle{display:none}
+@media(pointer:coarse){
+ #bindingPanel .bindThrottle{display:flex;align-items:center;justify-content:space-between;min-height:48px;border-bottom:1px solid #ebebef;font-size:15px;font-weight:550;cursor:pointer;touch-action:manipulation}
+ #bindThrottle{appearance:none;-webkit-appearance:none;width:44px;height:26px;padding:3px;box-sizing:border-box;border:none;border-radius:20px;background:#c6c7cc;margin:0;transition:background .15s}
+ #bindThrottle:checked{background:#0672e8}
+ #bindThrottle:before{content:"";display:block;width:20px;height:20px;border-radius:50%;background:white;box-shadow:0 1px 3px #0003;transition:transform .15s}
+ #bindThrottle:checked:before{transform:translateX(18px)}
+ #bindThrottle:focus-visible{outline:2px solid #0074ed;outline-offset:3px}
+}
 #bindingPanel .bindLine{display:grid;grid-template-columns:1fr 27% 27%;align-items:center;gap:12px;height:52px;font-weight:550;font-size:15px;border-bottom:1px solid #ebebef}
 #bindingPanel .bindLine:last-child{border:0}
 #bindingPanel .bindHead{position:sticky;top:0;z-index:1;height:30px;color:#73737b;background:#fff;font-size:12px;font-weight:500}
@@ -161,6 +176,7 @@ panel.innerHTML=`
     <p id="bindPrompt" role="status" aria-live="polite"></p>
   </div>
   <div class="bindList">
+    <label class="bindThrottle">${t('自动油门','Auto throttle')}<input id="bindThrottle" type="checkbox" role="switch"></label>
     <div class="bindLine bindHead" aria-hidden="true"><span>${t('操作','Action')}</span><span>${t('主键','Primary')}</span><span>${t('备用键','Alternate')}</span></div>
     ${actions.map(action=>`<div class="bindLine"><span>${names[action]}</span>
       ${[0,1].map(slot=>`<button type="button" class="bindKey" data-action="${action}" data-slot="${slot}"></button>`).join('')}
@@ -169,6 +185,8 @@ panel.innerHTML=`
   <div class="bindFoot"><button id="bindDefaults" type="button">${t('恢复默认','Restore defaults')}</button><button id="bindSave" type="button">${t('保存设置','Save')}</button></div>`;
 document.body.append(panel);
 const prompt=panel.querySelector('#bindPrompt');
+const throttle=panel.querySelector('#bindThrottle');
+throttle.onchange=()=>{if(armed)disarm()};
 const buttons=Array.from(panel.querySelectorAll('.bindKey'));
 const slotName=button=>names[button.dataset.action]+(+button.dataset.slot?t('备用键',' (alternate)'):t('主键',' (primary)'));
 const value=button=>draft[button.dataset.action][+button.dataset.slot];
@@ -218,6 +236,7 @@ for(const b of buttons)b.onclick=()=>{
 panel.querySelector('.bindX').onclick=()=>panel.close();
 panel.querySelector('#bindDefaults').onclick=()=>{
   draft=defaults();
+  throttle.checked=true;
   disarm(t('已恢复默认键位。点击「保存设置」生效。','Defaults restored. Select Save to apply them.'));
 };
 panel.querySelector('#bindSave').onclick=()=>{
@@ -225,6 +244,11 @@ panel.querySelector('#bindSave').onclick=()=>{
   assigned=new Set(Object.values(saved).flat().filter(Boolean));
   let retained=true;
   try{localStorage.setItem(storageKey,JSON.stringify(saved))}catch{retained=false}
+  if(touch?.matches){
+    autoGas=throttle.checked;
+    try{localStorage.setItem(throttleKey,autoGas?'1':'0');sessionThrottle=false}
+    catch{retained=false;sessionThrottle=true}
+  }
   window.dispatchEvent(new Event('bindingschange'));
   if(retained)panel.close();
   else{
@@ -268,11 +292,14 @@ globalThis.Bindings={
   open(){
     if(panel.open)return;
     draft=copyMap();
+    if(!sessionThrottle)autoGas=loadThrottle();
+    throttle.checked=autoGas;
     disarm();
     panel.showModal();
     panel.querySelector('.bindList').scrollTop=0;
   },
   isOpen:()=>panel.open,
+  autoGas:()=>autoGas,
   accepts:code=>assigned.has(canonical(code)),
   readEvent,
   active:(action,keys)=>!!saved[action]?.some(code=>code&&held(keys,code)),

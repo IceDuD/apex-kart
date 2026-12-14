@@ -8,7 +8,7 @@
 <link rel="preload" href="assets/lang.js?v=2" as="script">
 <link rel="icon" href="assets/mark.svg">
 <link rel="preload" href="assets/coast.webp" as="image" fetchpriority="high">
-<link rel="stylesheet" href="assets/style.css?v=2"><link rel="stylesheet" href="assets/race.css?v=2">
+<link rel="stylesheet" href="assets/style.css?v=3"><link rel="stylesheet" href="assets/race.css?v=3">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -41,14 +41,16 @@
 <header>
  <div class="nav">
   <a href="#overview" class="brand" aria-label="APEX KART 首页" data-en-label="APEX KART home"><svg><use href="#logo"/></svg></a>
-  <nav><a href="#overview" class="active" data-en="Overview">概览</a><a href="#karts" data-en="Karts">赛车</a><a href="#circuit" data-en="Tracks">赛道</a><a href="#timing" data-en="Timing">分段计时</a><a href="#guide" data-en="Driving Guide">驾驶指南</a></nav>
+  <nav><a href="#overview" class="active" data-en="Overview">概览</a><a href="#karts" data-en="Karts">赛车</a><a href="#circuit" data-en="Tracks">赛道</a><a href="#timing" data-en="Timing">分段计时</a><a href="#mobile" data-en="Mobile">手机操控</a><a href="#guide" data-en="Driving Guide">驾驶指南</a></nav>
   <div class="navActions"><button type="button" class="langToggle" aria-label="切换至英文" data-en-label="Switch to Chinese"><svg class="ico" aria-hidden="true"><use href="#globe"/></svg><span lang="en" data-en="中文">English</span></button><a href="#start" class="launch"><span data-en="Enter Game">进入游戏 </span><svg class="ico"><use href="#down"/></svg></a></div>
  </div>
 </header>
 <main>
  <section id="overview" class="hero" data-scene="0" aria-label="APEX KART 竞速画廊" data-en-label="APEX KART gallery">
   <div class="art"><img class="live" src="assets/coast.webp" fetchpriority="high" alt="红色赛车漂过海岸公路，蓝色赛车紧随其后" data-en-alt="A red kart drifts along the coast with a blue kart close behind"><img src="assets/sunset.webp" alt="蓝色赛车在夕阳中开启加速" data-en-alt="A blue kart boosts into the sunset"><img src="assets/dusk.webp" alt="两辆卡丁车在夜色下并肩冲刺" data-en-alt="Two karts race side by side at night"></div>
-  <div class="heroTitle"><h1><svg role="img" aria-label="APEX KART"><use href="#logo"/></svg></h1><p data-en="Two drivers. One finish line.">双人在线竞速，弯道见。</p></div>
+  <div class="heroTitle"><h1><svg role="img" aria-label="APEX KART"><use href="#logo"/></svg></h1><p data-en="Two drivers. One finish line.">双人在线竞速，弯道见。</p>
+   <a class="phoneJump" href="#mobile"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="3"/><path d="M5 10v4"/></svg><span data-en="Explore touch controls">看看手机操控</span><svg class="ico" aria-hidden="true"><use href="#next"/></svg></a>
+  </div>
   <div class="heroBar">
    <button class="watch"><span class="round"><svg class="ico"><use href="#play"/></svg></span><span data-en="Watch Gameplay">观看实机演示</span></button>
    <div class="dots" aria-label="切换画面" data-en-label="Choose a slide"><button aria-label="晴空海岸" data-en-label="Sunny coast" aria-pressed="true"></button><button aria-label="落日追逐" data-en-label="Sunset chase" aria-pressed="false"></button><button aria-label="夜幕对决" data-en-label="Night race" aria-pressed="false"></button></div>
@@ -84,13 +86,39 @@
    </div>
   </div>
  </section>
+ <section id="mobile" aria-labelledby="phoneTitle">
+  <div class="wrap">
+   <strong class="eyebrow" data-en="Mobile controls">手机操控</strong>
+   <h2 id="phoneTitle" data-en="Two thumbs. Full speed.">横过来，开一圈。</h2>
+   <p class="phoneIntro"><span data-en="Race in landscape with auto acceleration.">横屏开跑，默认自动加速。</span> <span data-en="Tap a control to see how it works.">轻点画面里的按键，查看操作技巧。</span></p>
+  </div>
+  <div class="phoneRim">
+   <div class="phoneScreen">
+    <img loading="lazy" decoding="async" width="844" height="390" alt="手机横屏比赛画面，左侧是方向键和回正，右侧是漂移、氮气和刹车" data-en-alt="Landscape race with steering and reset on the left, drift, nitro and brake on the right">
+   </div>
+  </div>
+  <div class="phoneKeys" role="group" aria-label="查看手机按键用法" data-en-label="Explore touch controls">
+   <button type="button" data-pad="steer" aria-pressed="true" data-en="Steer">转向</button>
+   <button type="button" data-pad="drift" aria-pressed="false" data-en="Drift">漂移</button>
+   <button type="button" data-pad="boost" aria-pressed="false" data-en="Nitro">氮气</button>
+   <button type="button" data-pad="brake" aria-pressed="false" data-en="Brake">刹车</button>
+   <button type="button" data-pad="reset" aria-pressed="false" data-en="Reset">回正</button>
+  </div>
+  <div class="phoneHints wrap" aria-live="polite" aria-atomic="true">
+   <p class="phoneTip" data-for="steer" data-en="Hold an arrow with your left thumb. Slide to the other arrow to switch direction.">左手按住箭头转向。连续弯道，拇指不抬起就能滑到另一侧。</p>
+   <p class="phoneTip" data-for="drift" data-en="Steer into a corner and hold Drift with your right thumb. Release the arrow to straighten up." hidden>入弯时左手转向，右手按住漂移。出弯松开方向键，车头就会回正。</p>
+   <p class="phoneTip" data-for="boost" data-en="Drift to fill up to two tanks. Tap Nitro on the way out of a turn and tap again to extend the boost." hidden>漂移最多攒两格氮气。出弯点一下加速，再点一次就能续喷。</p>
+   <p class="phoneTip" data-for="brake" data-en="Hold Brake to slow down. Keep holding to reverse, or release to resume auto acceleration." hidden>按住刹车减速，停稳后继续按就能倒车。开启自动油门时，松手就会加速。</p>
+   <p class="phoneTip" data-for="reset" data-en="Stuck? Tap Reset to get back on track. In multiplayer the clock keeps running and your lap still counts." hidden>卡住时轻点回正，重新对准赛道。双人对战中计时继续，成绩依然有效。</p>
+  </div>
+ </section>
  <section id="guide" class="wrap guide">
   <strong class="eyebrow" data-en="Driving Guide">驾驶指南</strong><h2 data-en="Own every corner.">掌控每一个弯。</h2>
   <div class="guideBody">
    <div class="features">
     <details open><summary data-en="Start and steer">起步与转向</summary><p id="steeringText"></p></details>
     <details><summary data-en="Drift and boost">漂移与氮气</summary><p id="driftText"></p></details>
-    <details><summary data-en="Recover after a hit">碰撞与回正</summary><p><span data-en="The angle and speed of a hit determine how far you bounce or spin. Ease off the throttle and steer back into line. If you get stuck, press ">碰撞角度和相对速度会影响反弹与车身旋转。擦碰后松开油门，顺着赛道修正方向。卡住时按 </span><span id="resetKey"></span><span data-en=" to reset. In multiplayer the clock keeps running and your splits and lap time still count. In time trials and AI races, a reset lap can’t set a best time."> 回正。双人联机时计时继续，本圈和分段成绩依然有效。单人计时和人机对战中，回正后本圈不计入最佳成绩。</span></p></details>
+    <details><summary data-en="Recover after a hit">碰撞与回正</summary><p><span data-en="The angle and speed of a hit determine how far you bounce or spin. Slow down and steer back into line. If you get stuck, press ">碰撞角度和相对速度会影响反弹与车身旋转。擦碰后减速，顺着赛道修正方向。卡住时按 </span><span id="resetKey"></span><span data-en=" to reset. In multiplayer the clock keeps running and your splits and lap time still count. In time trials and AI races, a reset lap can’t set a best time."> 回正。双人联机时计时继续，本圈和分段成绩依然有效。单人计时和人机对战中，回正后本圈不计入最佳成绩。</span></p></details>
    <details><summary data-en="Read your splits">计时与刷紫</summary><p data-en="Purple means the fastest sector of the session. Green marks a new personal best for this session. Yellow means you didn’t improve. In a time trial, purple also takes your best sectors saved in this browser into account.">紫色代表本场最快分段，绿色代表刷新本场个人最佳，黄色代表未提升。单人计时赛会把这条赛道在当前浏览器保存的历史最快分段也算入紫色目标。</p></details></div>
    <div class="keyPanel"><div class="keyset"><div><kbd data-group="0">W</kbd></div><div><kbd data-group="0">A</kbd><kbd data-group="0">S</kbd><kbd data-group="0">D</kbd></div><div><kbd data-group="1">Shift</kbd><kbd data-group="1" data-en="Space">空格</kbd><kbd data-group="2">R</kbd></div></div><button class="keyLink" data-bind><span data-en="Customize Controls">自定义键位 </span><svg class="ico"><use href="#next"/></svg></button></div>
   </div>
@@ -134,6 +162,7 @@
  <div id="info" role="status"></div>
 </dialog>
 <div id="race" hidden>
+ <div id="raceSurface">
  <canvas id="track"></canvas><div class="vignette"></div>
  <div id="hud">
   <div class="score"><div class="place"><span id="rank">1</span><span class="outOf">/ 2</span></div><strong class="modeName"></strong><div class="lap"><span data-en="Lap ">第 </span><span id="lap">1</span><span data-en=""> 圈</span><span class="lapTotal"> / 3</span></div><div id="personalBest"></div></div>
@@ -149,7 +178,6 @@
    <div class="wheelPad">
     <div class="driveOptions">
      <button data-key="reset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg><span data-en="Reset">回正</span></button>
-     <button id="autoGas" aria-pressed="true" aria-label="自动油门" data-en-label="Auto throttle"><i></i><span>自动油门</span></button>
     </div>
     <button data-key="left" aria-label="左转" data-en-label="Steer left"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M23 7 12 18l11 11"/></svg></button>
     <button data-key="right" aria-label="右转" data-en-label="Steer right"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="m13 7 11 11-11 11"/></svg></button>
@@ -165,7 +193,8 @@
  <div id="cinema" hidden><strong id="shotTitle"></strong><button class="pill" id="demoPlay"><span data-en="Enter Game">进入游戏 </span><svg class="ico"><use href="#next"/></svg></button></div>
  <div id="toolbar"><button class="round" id="mute" aria-label="关闭声音" data-en-label="Mute"><svg class="ico"><use href="#sound"/></svg></button><button class="round" id="full" aria-label="切换全屏" data-en-label="Toggle full screen"><svg class="ico"><use href="#expand"/></svg></button><button class="round" id="leave" aria-label="退出" data-en-label="Pause or exit"><svg class="ico"><use href="#exit"/></svg></button></div>
  <div id="cover" hidden><div class="pad"><h3 id="result"></h3><p id="times"></p><div id="lapSheet"></div><button class="primary action" id="again" data-en="Race Again">再来一局</button><div class="subactions"><button id="restart" data-en="Restart">重新开始</button><button data-bind data-en="Controls">键位设置</button></div><button class="action ghost" id="exitGame" data-en="Back to Lobby">返回大厅</button></div></div>
+ </div>
 </div>
 <script src="assets/lang.js?v=2"></script>
-<script src="assets/rivals.js"></script><script src="assets/sim.js?v=2"></script><script src="assets/karts.js"></script><script src="assets/island.js"></script><script src="assets/road.js"></script><script src="assets/render.js"></script><script src="assets/sound.js"></script><script src="assets/worlds.js"></script><script src="assets/bindings.js"></script><script src="assets/timing.js"></script><script src="assets/match.js?v=2"></script><script src="assets/netplay.js?v=2"></script><script src="assets/peer.js?v=2"></script><script src="assets/app.js?v=2"></script>
+<script src="assets/rivals.js"></script><script src="assets/sim.js?v=2"></script><script src="assets/karts.js"></script><script src="assets/island.js"></script><script src="assets/road.js"></script><script src="assets/render.js"></script><script src="assets/sound.js"></script><script src="assets/worlds.js"></script><script src="assets/bindings.js?v=3"></script><script src="assets/timing.js"></script><script src="assets/match.js?v=2"></script><script src="assets/netplay.js?v=2"></script><script src="assets/peer.js?v=2"></script><script src="assets/app.js?v=3"></script>
 </body></html>
