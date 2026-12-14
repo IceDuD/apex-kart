@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN" class="language-pending">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>APEX KART · 双人卡丁车竞速</title>
+<meta name="theme-color" content="#ffffff">
+<link rel="preload" href="assets/lang.js" as="script">
+<link rel="icon" href="assets/mark.svg">
+<link rel="preload" href="assets/coast.webp" as="image" fetchpriority="high">
+<link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/race.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+ <symbol id="logo" preserveAspectRatio="none" viewBox="0 0 1192 110">
+  <g transform="translate(29 3) skewX(-15)" fill="currentColor" fill-rule="evenodd">
+   <path id="la" d="M0 104 39 9Q43 0 54 0H103L145 104H104L98 87H46L39 104ZM57 60H88L74 21Z"/>
+   <path d="M151 104V0H244Q274 0 274 25V50Q274 76 244 76H189V104ZM189 50H227Q236 50 236 42V34Q236 26 227 26H189Z"/>
+   <path d="M284 104V0H398V26H322V39H390V64H322V78H398V104Z"/>
+   <path d="M402 104 449 51 405 0H452L475 30 499 0H544L500 50 546 104H499L474 72 449 104Z"/>
+  </g>
+  <g transform="translate(29 3) skewX(-15) translate(606)" fill="currentColor" fill-rule="evenodd">
+   <path d="M0 0H38V38H53L91 0H140L88 50 142 104H91L53 65H38V104H0Z"/>
+   <use href="#la" x="150"/>
+   <path transform="translate(20)" d="M282 104V0H375Q404 0 404 24V39Q404 55 387 60Q402 63 402 78V104H363V83Q363 74 352 74H320V104ZM320 48H356Q366 48 366 40V34Q366 26 356 26H320Z"/>
+   <path transform="translate(21)" d="M412 0H532V29H491V104H453V29H412Z"/>
+  </g>
+ </symbol>
+ <symbol id="flag" viewBox="0 0 36 26"><path fill="currentColor" d="M8 1h9l-3 8H5zm15 0h9l-3 8h-9zM14 9h7l-3 8h-7zM2 17h9l-3 8H0zm16 0h9l-3 8h-9z"/></symbol>
+ <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+ <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v17m-7-7 7 7 7-7"/></symbol>
+ <symbol id="play" viewBox="0 0 24 24"><path d="M6 4.8q0-2 1.8-1l12.1 7.1q1.7 1.1 0 2.2L7.8 20.2Q6 21.2 6 19.2Z" fill="currentColor" stroke="none"/></symbol>
+ <symbol id="exit" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+ <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9H3ZM16.5 8.7a5 5 0 0 1 0 6.6M19 5a10 10 0 0 1 0 14"/></symbol>
+ <symbol id="silent" viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9H3Zm13.5.5 5 5m0-5-5 5"/></symbol>
+ <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.25"/><ellipse cx="12" cy="12" rx="4.2" ry="9.25"/><path d="M2.8 12h18.4"/></symbol>
+ <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+ </defs>
+</svg>
+<header>
+ <div class="nav">
+  <a href="#overview" class="brand" aria-label="APEX KART 首页" data-en-label="APEX KART home"><svg><use href="#logo"/></svg></a>
+  <nav><a href="#overview" class="active" data-en="Overview">概览</a><a href="#karts" data-en="Karts">赛车</a><a href="#circuit" data-en="Tracks">赛道</a><a href="#timing" data-en="Timing">分段计时</a><a href="#guide" data-en="Driving Guide">驾驶指南</a></nav>
+  <div class="navActions"><button type="button" class="langToggle" aria-label="切换至英文" data-en-label="Switch to Chinese"><svg class="ico" aria-hidden="true"><use href="#globe"/></svg><span lang="en" data-en="中文">English</span></button><a href="#start" class="launch"><span data-en="Enter Game">进入游戏 </span><svg class="ico"><use href="#down"/></svg></a></div>
+ </div>
+</header>
+<main>
+ <section id="overview" class="hero" data-scene="0" aria-label="APEX KART 竞速画廊" data-en-label="APEX KART gallery">
+  <div class="art"><img class="live" src="assets/coast.webp" fetchpriority="high" alt="红色赛车漂过海岸公路，蓝色赛车紧随其后" data-en-alt="A red kart drifts along the coast with a blue kart close behind"><img src="assets/sunset.webp" alt="蓝色赛车在夕阳中开启加速" data-en-alt="A blue kart boosts into the sunset"><img src="assets/dusk.webp" alt="两辆卡丁车在夜色下并肩冲刺" data-en-alt="Two karts race side by side at night"></div>
+  <div class="heroTitle"><h1><svg role="img" aria-label="APEX KART"><use href="#logo"/></svg></h1><p data-en="Two drivers. One finish line.">双人在线竞速，弯道见。</p></div>
+  <div class="heroBar">
+   <button class="watch"><span class="round"><svg class="ico"><use href="#play"/></svg></span><span data-en="Watch Gameplay">观看实机演示</span></button>
+   <div class="dots" aria-label="切换画面" data-en-label="Choose a slide"><button aria-label="晴空海岸" data-en-label="Sunny coast" aria-pressed="true"></button><button aria-label="落日追逐" data-en-label="Sunset chase" aria-pressed="false"></button><button aria-label="夜幕对决" data-en-label="Night race" aria-pressed="false"></button></div>
+   <div class="arrows"><button class="round prev" aria-label="上一张" data-en-label="Previous slide"><svg class="ico"><use href="#next"/></svg></button><button class="round next" aria-label="下一张" data-en-label="Next slide"><svg class="ico"><use href="#next"/></svg></button></div>
+  </div>
+ </section>
+ <section id="karts" class="wrap garage">
+  <div class="copy"><strong class="eyebrow" data-en="Karts">赛车</strong><h2><span data-en="Two colors.">两种车色。</span><br><span data-en="One setup.">同一起点。</span></h2>
+  <p data-en="Flame Red or Ocean Blue. Both karts have the same power and grip. It all comes down to how you take the corners.">赤焰红，或是深海蓝。相同的动力和抓地力，差距留给每一次入弯。</p>
+  <div class="colors"><button aria-label="赤焰红" data-en-label="Flame Red" aria-pressed="true"></button><button aria-label="深海蓝" data-en-label="Ocean Blue" aria-pressed="false"></button><b id="paint" data-en="01　Flame Red">01　赤焰红</b></div>
+  </div>
+  <div class="studio"><span class="number">01</span><canvas id="model3d" aria-label="拖动旋转 3D 赛车" data-en-label="Drag or use the left and right arrows to rotate the kart" tabindex="0"></canvas><span class="rotate" data-en="↔　Drag to rotate">↔　拖动旋转赛车</span></div>
+ </section>
+ <section id="circuit" class="route">
+  <div class="wrap"><div class="sectionTitle"><div><strong class="eyebrow" data-en="Tracks">赛道</strong><h2 id="trackTitle" data-en="Azure Coast.">蔚蓝海岸。</h2></div><p id="trackStory"></p></div>
+   <div class="switcher" aria-label="选择赛道" data-en-label="Choose a track"></div>
+   <div class="vista"><img src="assets/circuit.webp" alt="蔚蓝海岸赛道实景" data-en-alt="Azure Coast gameplay"><div class="stats"><div><b id="distance">960</b><span data-en=" m / lap"> 米 / 圈</span></div><div><b id="grade" data-en="Easy">入门</b></div></div><svg class="circuitMap" viewBox="-25 -175 267 351" aria-label="赛道平面图" data-en-label="Track layout"><path/><circle cx="0" cy="0" r="13"/></svg>
+   <button class="pill tour"><svg class="ico"><use href="#play"/></svg><span data-en="Track Tour">赛道漫游</span></button></div>
+  </div>
+ </section>
+ <section id="timing">
+  <div class="wrap lapFeature">
+   <div><strong class="eyebrow" data-en="Time Trial">单人计时赛</strong><h2><span data-en="Three sectors.">这一圈，</span><br><span data-en="Go for purple.">争取全紫。</span></h2>
+   <p data-en="The track is yours for as many laps as you like. Check your split at each gate. Add your three best sectors together to see how fast your perfect lap could be.">独享赛道，不限圈数。每圈拆成三段，过门就能看到快慢。把三个最快分段加起来，看看离理想圈速还差多少。</p>
+   <button id="tryTime"><span data-en="Start Time Trial">挑战计时赛 </span><svg class="ico"><use href="#next"/></svg></button>
+   </div>
+   <div class="instrument">
+    <div class="insTitle"><span id="timingTitle"></span><span id="sample" data-en="Sample lap">示例圈速</span></div>
+    <div class="digits" id="pbLap"></div>
+    <div id="pbSegments"></div>
+    <div class="insFoot"><span data-en="Optimal lap">理论最快圈</span><b id="optimalTime"></b></div>
+    <div class="legend"><span data-en="Fastest">全场最快</span><span data-en="Personal best">个人最佳</span><span data-en="No gain">未提升</span></div>
+   </div>
+  </div>
+ </section>
+ <section id="guide" class="wrap guide">
+  <strong class="eyebrow" data-en="Driving Guide">驾驶指南</strong><h2 data-en="Own every corner.">掌控每一个弯。</h2>
+  <div class="guideBody">
+   <div class="features">
+    <details open><summary data-en="Start and steer">起步与转向</summary><p id="steeringText"></p></details>
+    <details><summary data-en="Drift and boost">漂移与氮气</summary><p id="driftText"></p></details>
+    <details><summary data-en="Recover after a hit">碰撞与回正</summary><p><span data-en="The angle and speed of a hit determine how far you bounce or spin. Ease off the throttle and steer back into line. If you get stuck, press ">碰撞角度和相对速度会影响反弹与车身旋转。擦碰后松开油门，顺着赛道修正方向。卡住时按 </span><span id="resetKey"></span><span data-en=" to reset your kart. That lap won’t count toward your best time."> 回正，本圈不计入最佳成绩。</span></p></details>
+   <details><summary data-en="Read your splits">计时与刷紫</summary><p data-en="Purple means the fastest sector of the session. Green marks a new personal best for this session. Yellow means you didn’t improve. In a time trial, purple also takes your best sectors saved in this browser into account.">紫色代表本场最快分段，绿色代表刷新本场个人最佳，黄色代表未提升。单人计时赛会把这条赛道在当前浏览器保存的历史最快分段也算入紫色目标。</p></details></div>
+   <div class="keyPanel"><div class="keyset"><div><kbd data-group="0">W</kbd></div><div><kbd data-group="0">A</kbd><kbd data-group="0">S</kbd><kbd data-group="0">D</kbd></div><div><kbd data-group="1">Shift</kbd><kbd data-group="1" data-en="Space">空格</kbd><kbd data-group="2">R</kbd></div></div><button class="keyLink" data-bind><span data-en="Customize Controls">自定义键位 </span><svg class="ico"><use href="#next"/></svg></button></div>
+  </div>
+ </section>
+ <section id="start" class="finish">
+  <div><h2 data-en="Your turn at the wheel.">下一场，你来开。</h2><p data-en="Chase your best lap, take on four AI levels, or race a friend online.">单人刷圈，挑战四档 AI，或邀请好友联机。</p><button class="pill" id="enter"><span data-en="Enter Game">进入游戏 </span><svg class="ico"><use href="#next"/></svg></button></div>
+ </section>
+</main>
+<footer class="wrap"><a class="brand" href="#overview" aria-label="APEX KART"><svg><use href="#logo"/></svg></a><span>© 2026 APEX KART</span><a href="#overview" data-en="Back to top ↑">回到顶部 ↑</a></footer>
+<dialog id="lobby">
+ <form method="dialog"><button class="close round" aria-label="关闭" data-en-label="Close"><svg class="ico"><use href="#exit"/></svg></button></form>
+ <div id="choices">
+  <div class="lobbyPhoto"><img alt="" id="lobbyImage"><div><span id="lobbyMeta"></span><b id="lobbyName"></b></div></div>
+  <div class="controlsPane">
+   <div class="readyTitle"><h3 data-en="Race Setup">准备发车</h3><div class="setupActions"><button type="button" class="langToggle" aria-label="切换至英文" data-en-label="Switch to Chinese"><svg class="ico" aria-hidden="true"><use href="#globe"/></svg><span lang="en" data-en="中文">English</span></button><button class="keyLink" data-bind data-en="Controls">键位设置</button></div></div>
+   <div class="routePicker" aria-label="选择赛道" data-en-label="Choose a track"></div>
+   <div class="modes"><button id="pve" data-mode="solo" data-en="Race AI">人机对战</button><button id="timed" data-mode="trial" data-en="Time Trial">单人计时</button><button id="multi" data-mode="online" data-en="Multiplayer">双人联机</button></div>
+   <section data-show="solo"><div class="levels" aria-label="AI 强度" data-en-label="AI difficulty"></div><p id="levelDescription"></p><button class="action primary" id="solo" data-en="Start Race">开始比赛</button></section>
+   <section data-show="trial" hidden><div id="trialBest"></div><p id="trialCopy" data-en="Cross the line to start the clock. Drive as many laps as you like. Resetting invalidates the current lap.">驶过起点开始计时。不限圈数，回正会让本圈失效。</p><button class="action primary" id="trial" data-en="Start Time Trial">开始计时赛</button></section>
+   <section data-show="online" hidden><p id="lobbyText"></p><button class="action primary" id="create" data-en="Create Room">创建双人房间</button><button class="action" id="join" data-en="Enter Room Code">输入房间号</button></section>
+  </div>
+ </div>
+ <div id="joining" class="pad" hidden><button type="button" class="langToggle" aria-label="切换至英文" data-en-label="Switch to Chinese"><svg class="ico" aria-hidden="true"><use href="#globe"/></svg><span lang="en" data-en="中文">English</span></button><h3 data-en="Join Room">加入房间</h3><p data-en="Enter the 6-digit code your friend shared.">请输入好友分享的 6 位房间号。</p>
+  <form id="joinForm"><input id="code" aria-label="6 位房间号" data-en-label="6-digit room code" inputmode="numeric" maxlength="6" required autocomplete="off" pattern="[0-9]{6}" placeholder="000000"><button class="action primary" data-en="Join Race">加入比赛</button></form>
+  <button class="action ghost back" data-en="Back">返回</button>
+ </div>
+ <div id="waiting" class="pad" hidden><h3 data-en="Waiting for a friend">等待好友加入</h3><p data-en="Send the invite link to your friend. The race starts as soon as they join. As host, keep this tab in the foreground.">把邀请链接发给好友。双方到齐后自动发车，请房主将游戏页面保持在前台。</p><output id="roomCode"></output><input id="invite" readonly aria-label="邀请链接" data-en-label="Invite link"><button class="action primary" id="copy" data-en="Copy Invite Link">复制邀请链接</button><button class="action ghost back" data-en="Cancel">取消等待</button></div>
+ <div id="info" role="status"></div>
+</dialog>
+<div id="race" hidden>
+ <canvas id="track"></canvas><div class="vignette"></div>
+ <div id="hud">
+  <div class="score"><div class="place"><span id="rank">1</span><span class="outOf">/ 2</span></div><strong class="modeName"></strong><div class="lap"><span data-en="Lap ">第 </span><span id="lap">1</span><span data-en=""> 圈</span><span class="lapTotal"> / 3</span></div><div id="personalBest"></div></div>
+  <div class="timingHUD"><div id="timer">00:00.000</div><div id="sectorStrip"><i></i><i></i><i></i></div><div id="splitStatus"></div></div>
+  <svg id="map" viewBox="-30 -180 270 360"><path/><circle r="11"/><circle r="11"/></svg>
+  <div class="speed"><b id="speed">0</b> <i>KM/H</i>
+    <div class="meter" role="group" aria-label="氮气储备" data-en-label="Nitro tanks"><div class="tank"><div></div><span><svg viewBox="0 0 16 20" aria-hidden="true"><path d="M9 1h6L9.1 8.5H14L3 19l2.6-8H1z"/></svg><em>0%</em></span></div><div class="tank"><div></div><span><svg viewBox="0 0 16 20" aria-hidden="true"><path d="M9 1h6L9.1 8.5H14L3 19l2.6-8H1z"/></svg><em>0%</em></span></div></div>
+    <div class="fuelLine"><span id="fuel" data-en="Nitro ×0">氮气 ×0</span><span id="boostInfo"></span></div>
+   </div>
+  <div id="count"></div><div id="alert"></div>
+  <div id="hint"></div>
+  <div class="touch"><div><button data-key="left" aria-label="左转" data-en-label="Steer left">‹</button><button data-key="right" aria-label="右转" data-en-label="Steer right">›</button><button data-key="reset" data-en="Reset">回正</button></div><div><button data-key="boost" data-en="Nitro">氮气</button><button data-key="drift" data-en="Drift">漂移</button><button data-key="brake" data-en="Brake">刹车</button><button data-key="gas" data-en="Gas">油门</button></div></div>
+ </div>
+ <div id="cinema" hidden><strong id="shotTitle"></strong><button class="pill" id="demoPlay"><span data-en="Enter Game">进入游戏 </span><svg class="ico"><use href="#next"/></svg></button></div>
+ <div id="toolbar"><button class="round" id="mute" aria-label="关闭声音" data-en-label="Mute"><svg class="ico"><use href="#sound"/></svg></button><button class="round" id="full" aria-label="切换全屏" data-en-label="Toggle full screen"><svg class="ico"><use href="#expand"/></svg></button><button class="round" id="leave" aria-label="退出" data-en-label="Pause or exit"><svg class="ico"><use href="#exit"/></svg></button></div>
+ <div id="cover" hidden><div class="pad"><h3 id="result"></h3><p id="times"></p><div id="lapSheet"></div><button class="primary action" id="again" data-en="Race Again">再来一局</button><div class="subactions"><button id="restart" data-en="Restart">重新开始</button><button data-bind data-en="Controls">键位设置</button></div><button class="action ghost" id="exitGame" data-en="Back to Lobby">返回大厅</button></div></div>
+</div>
+<script src="assets/lang.js"></script>
+<script src="assets/rivals.js"></script><script src="assets/sim.js"></script><script src="assets/karts.js"></script><script src="assets/island.js"></script><script src="assets/road.js"></script><script src="assets/render.js"></script><script src="assets/sound.js"></script><script src="assets/worlds.js"></script><script src="assets/bindings.js"></script><script src="assets/timing.js"></script><script src="assets/match.js"></script><script src="assets/peer.js"></script><script src="assets/app.js"></script>
+</body></html>

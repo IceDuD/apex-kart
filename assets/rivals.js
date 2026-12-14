@@ -1,0 +1,123 @@
+/* One control interface for all opponents. They only send the same six inputs
+   a human driver can send; all tyre forces and collisions stay in sim.js. */
+(() => {
+  'use strict';
+  const {abs,min,max,sin,cos,hypot,atan2,sqrt,sign,round,floor}=Math;
+  const clamp=(v,a,b)=>max(a,min(b,v));
+  const wrap=t=>atan2(sin(t),cos(t));
+  const cache=new WeakMap();
+  const profiles=[
+    {pace:24,corner:14,line:.12,look:.61,drift:2,boost:0},
+    {pace:31,corner:23,line:.44,look:.55,drift:.48,boost:.007},
+    {pace:36,corner:31,line:.74,look:.54,drift:.30,boost:.013},
+    {pace:49,corner:59,line:1,look:.73,drift:.18,boost:.042},
+  ];
+
+  // Fit a flexible closed racing line. The first differences shorten the path
+  // while the second differences penalise abrupt curvature at turn entries.
+  function plan(sim){
+    const N=round(sim.length/5), step=sim.length/N, limit=4.43;
+    const points=Array.from({length:N},(_,j)=>{
+      const p=sim.at(j*step);
+      return {x:p.x,z:p.z,dx:-cos(p.angle),dz:sin(p.angle),o:0};
+    });
+    const get=j=>points[(j%N+N)%N];
+    const w=400/(step*step);
+    for(let k=0;k<430;k++) for(let i=0;i<N;i++){
+      const j=k%2?i:N-1-i, p=points[j], a=get(j-2), b=get(j-1), c=get(j+1), d=get(j+2);
+      const dx=b.x+c.x-2*p.x, dz=b.z+c.z-2*p.z;
+      const gx=dx+w*(4*dx+2*p.x-a.x-d.x);
+      const gz=dz+w*(4*dz+2*p.z-a.z-d.z);
+      const m=clamp(p.o+1.48*(p.dx*gx+p.dz*gz)/(2+6*w),-limit,limit)-p.o;
+      p.o+=m;p.x+=p.dx*m;p.z+=p.dz*m;
+    }
+    // Four-point interpolation keeps steer changes continuous at sample boundaries.
+    function lane(s){
+      const t=s/step,j=floor(t),f=t-j;
+      const a=get(j-1).o,b=get(j).o,c=get(j+1).o,d=get(j+2).o;
+      return b+.5*f*((c-a)+f*(2*a-5*b+4*c-d+f*(3*(b-c)+d-a)));
+    }
+    const curves=Array.from({length:N},(_,j)=>{
+      const a=sim.at((j-1)*step), b=sim.at((j+1)*step);
+      return wrap(b.angle-a.angle)/(2*step);
+    });
+    function bend(s){return curves[(round(s/step)%N+N)%N];}
+    const info={lane,bend};
+    cache.set(sim,info);
+    return info;
+  }
+
+  // Predict the other kart's lateral displacement before committing to a pass.
+  // Preserve the chosen side when the two are alongside, including at lap wrap.
+  function passing(sim,c,r,target,index,v){
+    if(!r || r.finish!==null) return target;
+    const gap=r.progress-c.progress;
+    const lead=gap-round(gap/sim.length)*sim.length;
+    if(lead < -5 || lead>67) return target;
+    const dir=sim.at(r.progress).angle;
+    const approach=v-r.vx*sin(dir)-r.vz*cos(dir);
+    const oncoming=approach>v+3;
+    const reach=oncoming?clamp(18+approach*.94,22,67):clamp(9+approach*.98,8,40);
+    const close=clamp((reach-lead)/max(4,reach*.55),0,1)*clamp((lead+5)/3,0,1);
+    if(close===0) return target;
+    const lateral=-r.vx*cos(dir)+r.vz*sin(dir);
+    // A spun-out, wrong-way kart can close the gap at twice normal speed.
+    // Estimate its lane at the meeting point, and commit earlier in that case.
+    const travel=oncoming ? clamp(lateral*clamp(lead/approach,.12,.65),-3.5,3.5)
+                          : clamp(.29*lateral,-.9,.9);
+    const next=clamp(r.offset+travel,-5.8,5.8);
+    const diff=c.offset-next;
+    let side=abs(diff)>.75?sign(diff):sign(target-next)||sign(-next)||(index?1:-1);
+    if(abs(next+side*2.76)>5.42 && lead>3) side=-side;
+    const safe=next+side*(oncoming?3.30:2.72);
+    return target+close*(side>0?max(0,safe-target):min(0,safe-target));
+  }
+
+  function rivalInput(sim,state,index,level=1){
+    const spec=profiles[level]||profiles[1],c=state.cars[index];
+    const info=cache.get(sim)||plan(sim),s=c.progress,v=hypot(c.vx,c.vz);
+    const ahead=6+spec.look*v;
+    let lane=spec.line*info.lane(s+ahead);
+    if(level===0)lane+=.87*sin(s*.042+index);
+    lane=clamp(passing(sim,c,state.cars[1-index],lane,index,v),-5.23,5.23);
+    const to=sim.at(s+ahead,lane),bearing=atan2(to.x-c.x,to.z-c.z);
+    const err=wrap(bearing-c.angle);
+    const rate=max(.79,1.47*Math.tanh(v/8)/(1+.0105*v));
+    const slip=abs(c.drift),grip=10.8-7.95*slip;
+    const k=info.bend(s+ahead*.4);
+    // The nose leads the tyre velocity when the rear slides. Anticipate that
+    // angle using the oncoming bend instead of chasing the centre of the road.
+    const angle=err+(level===3?.99:.86)*clamp(k*v/grip,-.28,.28);
+    const steer=clamp(-angle*2*max(9,v)/(ahead*rate*(1+.52*slip)),-1,1);
+    // A spin has very little turning room. Slow down first, then drive out
+    // toward the open side rather than scrubbing backwards along the rail.
+    const back=wrap(c.angle-sim.at(s).angle);
+    if(abs(back)>1.53) return {
+      gas:v<8,brake:v>9.5,steer:abs(back)>2.7&&abs(c.offset)>2?sign(c.offset):sign(back),
+      drift:false,boost:false,reset:c.stuck>2&&!c.resetHeld
+    };
+    // Sample the next approach and brake to a speed reachable before each apex.
+    // Stay on the throttle during nitro, unless the next bend requires braking.
+    let speed=spec.pace+(c.boost>0?8:0), bend=0;
+    for(let j=0;j<=9;j++){
+      const dist=j*8,b=abs(info.bend(s+dist));
+      bend=max(bend,b);
+      speed=min(speed,sqrt(spec.corner/max(.001,b)+max(0,dist-8)*35));
+    }
+    if(abs(err)>.72 || c.impact>.35) speed=min(speed,19);
+    const brake=v>speed+2.5;
+    // Harvest into the second cell even while the first is firing. Give the
+    // trigger a clean release and reassess the next bend before spending it.
+    const reset=c.stuck>2&&!c.resetHeld;
+    const full=c.charge>=(sim.boostCapacity||2);
+    const ready=c.charge>=1 && c.boost<=0 && !c.boostHeld && !reset && !brake;
+    // The fastest driver can charge on long sweepers. Save a second shot
+    // until the previous speed surge has subsided, or a clear straight opens.
+    const spend=level!==3 || v<35.7 || (full && bend<.005);
+    return {gas:v<speed,brake,steer,reset,
+      drift:abs(steer)>spec.drift && v>16 && !brake && abs(err)<.72 && (!full || abs(steer)>.82),
+      boost:ready && spend && bend<spec.boost && abs(err)<.37 && abs(c.offset)<5.3};
+  }
+  globalThis.rivalInput=rivalInput;
+  if(typeof module!=='undefined'&&module.exports)module.exports=rivalInput;
+})();

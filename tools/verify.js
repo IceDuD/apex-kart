@@ -1,0 +1,117 @@
+'use strict';
+// Node 22.6+ offline check. No listeners, external network requests or fixture writes.
+const fs = require('node:fs');
+const path = require('node:path');
+const http = require('node:http');
+const {duplexPair} = require('node:stream');
+const {compileFunction} = require('node:vm');
+const {createRequire} = require('node:module');
+const assert = require('node:assert/strict');
+const root = path.resolve(process.argv[2] || path.join(__dirname,'..'));
+const dir = path.join(root,'assets');
+const source = process.argv[3] ? path.resolve(process.argv[3]) : path.join(dir,'server.js');
+const entry = compileFunction(fs.readFileSync(source,'utf8'),['require','__dirname','process','setInterval','console'],{filename:source});
+const gameRequire = createRequire(path.join(dir,'server.js'));
+const local = '127.0.0.1:8633';
+const domain = 'race.example.test';
+const origin = 'https://' + domain;
+
+// Execute the candidate as if it were in the distribution's assets directory.
+function boot(env) {
+  let host;
+  const services = {
+    'node:http':{...http,createServer(handler){
+      host = http.createServer(handler);
+      host.listen = (_port,_host,ready) => ready();
+      return host;
+    }},
+    'node:os':{networkInterfaces:()=>({WLAN:[{family:'IPv4',address:'192.168.7.25'}]})}
+  };
+  entry(name=>services[name]||gameRequire(name),dir,{env,argv:[]},()=>({unref(){}}),{log(){}});
+  return host;
+}
+function request(host, url, options = {}) {
+  const {ws, origin:from, addr='127.0.0.1', method='GET', headers={}} = options;
+  const agent = new http.Agent();
+  agent.createConnection = () => {
+    const [client,server] = duplexPair();
+    for(const socket of [client,server]){
+      socket.setTimeout = socket.setNoDelay = socket.setKeepAlive = socket.ref = socket.unref = () => socket;
+      socket.remoteAddress = addr;
+    }
+    process.nextTick(()=>{host.emit('connection',server);client.emit('connect')});
+    return client;
+  };
+  const h = {Host:local, ...headers};
+  if (from) h.Origin=from;
+  if (ws) Object.assign(h, {Connection:'Upgrade', Upgrade:'websocket',
+    'Sec-WebSocket-Version':'13','Sec-WebSocket-Key':'dGhlIHNhbXBsZSBub25jZQ=='});
+  return new Promise((resolve,reject)=>{
+    const r = http.request({agent,path:url,method,headers:h});
+    r.on('upgrade',(res,socket)=>{
+      socket.end();
+      resolve({status:res.statusCode,headers:res.headers});
+    });
+    r.on('response',res=>{
+      const body=[];
+      res.on('data',c=>body.push(c));
+      res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body:Buffer.concat(body)}));
+    });
+    r.on('error',reject);
+    r.end();
+  });
+}
+async function info(host,opts){
+  const r=await request(host,'/info',opts);
+  assert.equal(r.status,200);
+  assert.equal(r.headers['cache-control'],'no-store');
+  return JSON.parse(r.body);
+}
+async function upgrade(host,from,headers,expected){
+  const r=await request(host,'/ws',{ws:true,origin:from,headers});
+  assert.equal(r.status,expected,'WS '+JSON.stringify({from,headers}));
+  if(expected===101)assert.equal(r.headers['sec-websocket-accept'],'s3pPLMBiTxaQ9kYGzzhZRbK+xOo=');
+}
+const watchdog=setTimeout(()=>{console.error('Timed out');process.exit(1)},10000);
+(async()=>{
+  const lan=boot({}),pub=boot({PUBLIC_ORIGIN:origin+'/'}),prod=boot({NODE_ENV:'production'});
+  assert.throws(()=>boot({PUBLIC_ORIGIN:origin+'/wrong-path'}));
+  const files=['index.html',...[
+    'mark.svg','style.css','race.css','app.js','lang.js','peer.js','match.js','bindings.js','island.js','karts.js','render.js',
+    'rivals.js','road.js','sim.js','sound.js','timing.js','worlds.js','alpine.webp','canyon.webp',
+    'circuit.webp','coast.webp','dusk.webp','neon.webp','sunset.webp'
+  ].map(f=>'assets/'+f)];
+  for (const name of files){
+    const r=await request(pub,'/'+name);
+    assert.equal(r.status,200,name);
+    assert.deepEqual(r.body,fs.readFileSync(path.join(root,name)));
+  }
+  const page=await request(pub,'/?room=123456');
+  assert.equal(page.status,200);assert.equal(page.headers['referrer-policy'],'no-referrer');
+  assert.equal((await request(pub,'/',{method:'HEAD'})).body.length,0);
+  assert.equal((await request(pub,'/',{method:'POST'})).status,405);
+  assert.equal((await request(pub,'/assets/coast.webp',{headers:{Range:'bytes=0-30'}})).status,206);
+  for(const name of ['/.env','/.git/config','/assets/','/assets/server.js','/assets/%73erver.js',
+    '/assets/hidden.js','/assets/settings.json','/package.json','/assets/../index.html','/%','/assets/sim.js.map',
+    '/foo/index.html','/assets%5Capp.js','/assets/app.js%00']){
+    assert.equal((await request(pub,name)).status,404,name);
+  }
+  console.log('PASS',files.length,'game files, invitation, HEAD, range, private paths');
+  assert.deepEqual((await info(lan)).urls,['http://192.168.7.25:8633']);
+  const proxy={'X-Forwarded-Host':domain,'X-Forwarded-Proto':'https'};
+  for (const [host,opts] of [[lan,{addr:'192.168.7.26'}],[lan,{headers:proxy}],
+    [lan,{headers:{Host:domain}}],[pub,{}],[pub,{headers:proxy}],[prod,{}]]){
+    const i=await info(host,opts);
+    assert.deepEqual(i.urls,[]);assert.equal(i.port,undefined);assert.equal(i.public,host!==lan);
+  }
+  console.log('PASS LAN invitations local only, no public interface addresses');
+  await upgrade(lan,'http://'+local,{},101);
+  await upgrade(lan,origin,{},403);
+  await upgrade(pub,origin,{Host:'internal.service:8633'},101);
+  await upgrade(pub,'https://elsewhere.example.test',proxy,403);
+  await upgrade(pub,undefined,proxy,403);
+  await upgrade(pub,'http://'+domain,{},403);
+  await upgrade(prod,origin,{Host:domain},101);
+  await upgrade(prod,origin,proxy,403);
+  console.log('PASS WebSocket origin checks for LAN, fixed external origin and HTTPS host forwarding');
+})().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>clearTimeout(watchdog));

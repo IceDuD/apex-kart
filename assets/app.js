@@ -1,0 +1,485 @@
+(() => {
+'use strict';
+const T=window.kartT, en=window.kartLang==='en';
+const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
+const on=(s,fn)=>$(s).addEventListener('click',fn);
+const hero=$('.hero'),lobby=$('#lobby'),race=$('#race'),cover=$('#cover'),sound=window.KartSound;
+const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let scene=0,touchX;
+function show(n){
+ scene=(n+3)%3;
+ hero.dataset.scene=scene;
+ $$('.art img').forEach((e,i)=>e.classList.toggle('live',scene===i));
+ $$('.dots button').forEach((e,i)=>e.setAttribute('aria-pressed',scene===i));
+}
+if(!reduced){
+ document.querySelector('.heroTitle').animate([{opacity:0,transform:'translate(-50%,-34%)'},{opacity:1,transform:'translate(-50%,-50%)'}],{duration:780,easing:'cubic-bezier(.16,1,.3,1)'});
+ const reveal=new IntersectionObserver(items=>items.forEach(e=>{
+  if(!e.isIntersecting)return;
+  e.target.animate([{opacity:0,translate:'0 30px'},{opacity:1,translate:'0 0'}],{duration:720,easing:'cubic-bezier(.2,.78,.23,1)'});
+  reveal.unobserve(e.target)
+ }),{threshold:.09});
+ $$('.copy,.sectionTitle,.vista,.guide h2,.guideBody,.finish>div').forEach(e=>reveal.observe(e));
+}
+on('.prev',()=>show(scene-1));on('.next',()=>show(scene+1));
+$$('.dots button').forEach((e,i)=>e.onclick=()=>show(i));
+hero.addEventListener('touchstart',e=>touchX=e.touches[0].clientX,{passive:true});
+hero.addEventListener('touchend',e=>{const d=touchX-e.changedTouches[0].clientX;if(Math.abs(d)>60)show(scene+Math.sign(d))},{passive:true});
+const anchors=$$('nav a');
+function navigation(){
+ const pos=window.scrollY+innerHeight*.35;
+ let cur=anchors.filter(a=>$(a.hash).offsetTop<pos).pop()||anchors[0];
+ anchors.forEach(a=>a.classList.toggle('active',a===cur&&pos<$('#start').offsetTop))
+}
+addEventListener('scroll',navigation,{passive:true});navigation();
+const groups=$$('.features details');
+function updateKeys(i){$$('kbd').forEach(e=>e.classList.toggle('on',+e.dataset.group===i))}
+groups.forEach((g,i)=>g.addEventListener('toggle',()=>{
+ if(g.open){groups.filter(v=>v!==g).forEach(v=>v.open=false);updateKeys(i)}
+ else if(!groups.some(v=>v.open))updateKeys(-1);
+}));updateKeys(0);
+
+const carCanvas=$('#model3d');
+let studio,paint=0,rotation=.58,drag=null,velocity=0,lastScroll=0,inView=false;
+function paintStudio(){
+ if(!inView || !race.hidden||!studio)return;
+ studio.showcase(paint,rotation);
+}
+const appear=new IntersectionObserver(([entry])=>{
+ inView=entry.isIntersecting;
+ if(inView&&!studio)try{studio=new RaceView(carCanvas,true)}
+ catch(e){$('.studio').innerHTML='<img src="assets/coast.webp" alt="APEX KART" style="width:100%;border-radius:22px">';$('.colors').hidden=true;return}
+ paintStudio()
+},{rootMargin:'160px'});
+appear.observe(carCanvas);
+addEventListener('resize',paintStudio);
+addEventListener('scroll',()=>{
+ const y=scrollY;
+ if(inView&&!drag&&!reduced&&race.hidden){rotation+=(y-lastScroll)*.00035;paintStudio()}
+ lastScroll=y
+},{passive:true});
+$$('.colors button').forEach((b,i)=>b.onclick=()=>{
+ paint=i;$('#paint').textContent=i?T('02　深海蓝','02　Ocean Blue'):T('01　赤焰红','01　Flame Red');$('.number').textContent=i?'02':'01';
+ $$('.colors button').forEach((v,k)=>v.setAttribute('aria-pressed',i===k));
+ paintStudio();
+});
+carCanvas.onpointerdown=e=>{drag=e.clientX;velocity=0;carCanvas.setPointerCapture(e.pointerId)};
+carCanvas.onpointermove=e=>{if(drag===null)return;velocity=(drag-e.clientX)*.012;rotation+=velocity;drag=e.clientX;paintStudio()};
+carCanvas.onlostpointercapture=()=>{
+ drag=null;
+ if(!reduced)requestAnimationFrame(function coast(){
+  if(drag!==null||Math.abs(velocity)<.001)return;
+  rotation+=velocity*=.92;paintStudio();requestAnimationFrame(coast)
+ })
+};
+carCanvas.onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();rotation+=e.key==='ArrowRight'?-.2:.2;paintStudio()}};
+const {time:duration,short,gap,best,Clock}=RaceTiming;
+const courses=[
+ [T('蔚蓝海岸','Azure Coast'),T('入门','Beginner'),'circuit',T('沿着灯塔下的海湾练习走线。','Find your line along the bay beneath the lighthouse.'),T('出弯后再开氮气，冲向终点直道。','Boost out of the last turn onto the home straight.')],
+ [T('赤岩峡谷','Redrock Canyon'),T('进阶','Intermediate'),'canyon',T('穿过砂岩拱门，迎接收紧的发卡弯。','A tight hairpin waits beyond the sandstone arch.'),T('提前减速，给出弯留出空间。','Brake early and leave room on the exit.')],
+ [T('雪峰环线','Alpine Circuit'),T('困难','Hard'),'alpine',T('沿着缆车下的长弯穿过雪松林。','Sweep through snowy pines under the cable cars.'),T('连续换向时，尽量减少多余的转向。','Take the bends with small, smooth steering inputs.')],
+ [T('霓虹夜城','Neon City'),T('极限','Extreme'),'neon',T('霓虹灯下，直道尽头就是急弯。','Long straights end in tight corners under neon lights.'),T('看准路边的箭头，抢占下一个弯心。','Follow the arrows and line up for the next apex.')]
+];
+const ai=[
+ [T('新秀','Rookie'),T('会提前收油，适合熟悉路线。','Lifts early. Ideal for learning a circuit.')],
+ [T('职业','Pro'),T('更晚刹车，出弯会用氮气加速。','Brakes later and boosts out of turns.')],
+ [T('专家','Expert'),T('主动切弯，利用漂移蓄能，直道全速冲刺。','Clips the apex, drifts to charge, then goes flat out.')],
+ [T('极限','Extreme'),T('贴近弯心，争抢每一次出弯的加速机会。','Hugs the apex and attacks every exit.')]
+];
+const demoSplits=[[8.619,8.202,8.591],[11.368,12.617,11.479],[13.201,12.507,14.764],[13.301,12.046,12.815]];
+const getPref=(k,d)=>{try{const v=localStorage.getItem('apex.'+k);return v!==null&&/^[0-3]$/.test(v)?+v:d}catch{return d}};
+function keep(k,v){try{localStorage.setItem('apex.'+k,v)}catch{}}
+let Sim=window.Sim.forTrack(getPref('map',0)),level=getPref('level',2),modeChoice='solo',chronos;
+const dots=$$('#map circle'),segs=$$('#sectorStrip i');
+function pathFor(sim){
+ return 'M'+sim.track.filter((_,k)=>k%3===0).map(p=>[-p.x+104,-p.z].join(',')).join('L')+'Z'
+}
+const box='-186 -194 372 388';
+courses.forEach(([name,grade],id)=>{
+ const line=pathFor(window.Sim.forTrack(id));
+ for(const cls of ['.switcher','.routePicker']){
+  const el=document.createElement('button');
+  el.dataset.id=id;el.innerHTML='<svg viewBox="'+box+'" aria-hidden="true"><path d="'+line+'"/></svg><span>'+name+'</span>';
+  el.onclick=()=>chooseMap(id,true);$(cls).append(el)
+ }
+});
+function showcaseTimes(){
+ const id=Sim.id,record=best(id),splits=record?.splits||demoSplits[id],sample=!record;
+ const sum=a=>a.reduce((p,v)=>p+v,0);
+ $('#timingTitle').textContent=courses[id][0];
+ $('#sample').textContent=sample?T('示例圈速','Example lap'):T('本机最佳圈','Personal best');
+ $('#pbLap').textContent=duration(record?.lap??sum(splits));
+ $('.legend').innerHTML=sample?T('<span>全场最快</span><span>个人最佳</span><span>未提升</span>','<span>Session best</span><span>Personal best</span><span>No improvement</span>'):T('<span>最佳分段</span><span>仍可提升</span>','<span>Best sector</span><span>Time to gain</span>');
+ $('#pbSegments').innerHTML=splits.map((t,i)=>{
+  const tone=sample?['purple','green','yellow'][i]:Math.round(t*1000)<=Math.round(record.optimal[i]*1000)?'purple':'yellow';
+  const detail=sample?'':T('<small>最佳 ','<small>Best ')+short(record.optimal[i])+'</small>';
+  return '<div class="'+tone+'"><b>S'+(i+1)+'</b><span>'+short(t)+'</span>'+detail+'</div>'
+ }).join('');
+ $('#optimalTime').textContent=duration(record?sum(record.optimal):sum(splits)-.427);
+ $('#trialBest').textContent=record?T('本机最快圈　','Best lap　')+duration(record.lap):T('暂无纪录，跑出你的第一个有效圈。','Set your first valid lap time.')
+}
+function chooseMap(n,save=false){
+ Sim=window.Sim.forTrack(n);if(save)keep('map',Sim.id);
+ const [name,grade,image,story,tip]=courses[Sim.id];
+ $$('.switcher button,.routePicker button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.id===Sim.id));
+ const photo=$('.vista img');
+ const src=new URL(image+'.webp',document.querySelector('link[rel=stylesheet]').href).href;
+ if(photo.src!==src&&!reduced)photo.animate([{opacity:.45,scale:1.035},{opacity:1,scale:1}],{duration:500,easing:'ease-out'});
+ photo.src=src;photo.alt=name+T('赛道实景',' circuit');$('#lobbyImage').src=src;
+ $('#trackTitle').textContent=name+T('。','.');$('#trackStory').innerHTML=story+'<br>'+tip;
+ $('#grade').textContent=grade;$('#distance').textContent=Math.round(Sim.length);
+ $('#lobbyName').textContent=name;$('#lobbyMeta').textContent=grade+'　·　'+(Sim.length/1000).toFixed(3)+' km';
+ for(const map of [$('#map'),$('.circuitMap')]){
+  map.setAttribute('viewBox',box);map.querySelector('path').setAttribute('d',pathFor(Sim));
+  map.querySelector('circle').setAttribute('cx',104)
+ }
+ showcaseTimes()
+}
+ai.forEach(([name],i)=>{
+ const b=document.createElement('button');b.textContent=name;b.dataset.level=i;
+ b.onclick=()=>{keep('level',i);chooseLevel(i)};
+ $('.levels').append(b)
+});
+function chooseLevel(i){
+ level=i;
+ $$('.levels button').forEach((b,k)=>b.setAttribute('aria-pressed',k===level));
+ $('#levelDescription').textContent=T('AI 强度 · ','AI · ')+ai[i][1];
+ $('#solo').textContent=T('开始比赛 · 3 圈','Start Race · 3 Laps')
+}
+function setMode(m){
+ modeChoice=m;
+ $$('.modes button').forEach(b=>b.setAttribute('aria-pressed',m===b.dataset.mode));
+ $$('[data-show]').forEach(p=>p.hidden=p.dataset.show!==m);
+ $('#info').textContent=''
+}
+$$('.modes button').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+chooseMap(Sim.id);chooseLevel(level);setMode('solo');
+const keys=new Set(),touchKeys=new Set(),taps=new Set();
+// Buffer distinct presses between animation frames without repeating a held key.
+let boostPresses=0;
+function queueTap(wasBoosting){
+ if(!practice())return;
+ if(active('reset'))taps.add('reset');
+ if(!wasBoosting&&active('boost'))boostPresses=Math.min(Sim.boostCapacity,boostPresses+1)
+}
+const active=k=>taps.has(k)||touchKeys.has(k)||Bindings.active(k,keys);
+function controls(){return {gas:active('gas'),brake:active('brake'),steer:+active('right')-active('left'),drift:active('drift'),boost:active('boost'),reset:active('reset')}}
+const keyLabel=k=>Bindings.label(k);
+function updateKeysUI(){
+ const [w,a,s,d,shift,space,r]=['gas','left','brake','right','drift','boost','reset'].map(keyLabel);
+ $$('.keyset kbd').forEach((e,i)=>{e.textContent=[w,a,s,d,shift,space,r][i];e.classList.toggle('longKey',e.textContent.length>3)});
+ $('#steeringText').textContent=T('按住 '+w+' 加速，用 '+a+' / '+d+' 转向。按住 '+s+' 刹车，停稳后继续按可倒车。','Hold '+w+' to accelerate. Steer with '+a+' / '+d+'. Hold '+s+' to brake, then keep holding to reverse.');
+ $('#driftText').textContent=T('转向时按住 '+shift+' 漂移，松开方向键收住车尾。氮气最多存两格，按一次 '+space+' 用一格。加速中漂移照样蓄能，还能再按一次续喷。','Hold '+shift+' while turning to drift. Release steering to straighten up. Store two nitro charges. Press '+space+' to use one, drift to recharge, or press again to extend your boost.');
+ $('#resetKey').textContent=r;
+ $('#hint').textContent=T(w+' 加速　 '+s+' 刹车　 '+a+' / '+d+' 转向　 '+shift+' 漂移　 '+space+' 氮气　 '+r+T(' 回正',' to reset'),w+' Gas　'+s+' Brake　'+a+' / '+d+' Steer　'+shift+' Drift　'+space+' Boost　'+r+' Reset')
+
+}
+$$('[data-bind]').forEach(b=>b.onclick=()=>{clearControls();Bindings.open()});
+addEventListener('bindingschange',updateKeysUI);updateKeysUI();
+
+function clearControls(){boostPresses=0;taps.clear();keys.clear();touchKeys.clear();$$('.touch button').forEach(b=>b.classList.remove('down'))}
+let view,phase='',state,player=0,anim=0,last=0,acc=0,muted=false,socket=null,paused=false;
+let history=[],clock=0,lastPacket=0,lan='',timeoutId,lastSent=0,liveRoom='',endTimer=0;
+const served=location.protocol.startsWith('http');
+const direct=served && location.hostname.endsWith('.github.io');
+if(served&&!direct)fetch('/info').then(r=>r.json()).then(j=>{if(j.game==='apex-kart-race-v1')lan=j.urls[0]||''}).catch(()=>{});
+function send(msg){if(socket?.readyState===1)socket.send(JSON.stringify(msg))}
+function sendInput(){
+ if(phase!=='online'||paused)return;
+ send({type:'input',input:controls()});lastSent=performance.now()
+}
+addEventListener('keydown',e=>{
+ if(race.hidden||Bindings.isOpen())return;
+ if(e.code==='Escape'&&!e.repeat){
+  if(practice() && (cover.hidden||paused))pauseSolo();
+  else if(phase==='demo'||phase==='tour')stop();
+  else if(phase==='online'&&cover.hidden)confirmLeave();
+  else if(phase==='online'&&paused)resumeOnline();
+  return
+ }
+ const wasBoosting=active('boost');
+ if(cover.hidden&&(practice()||phase==='online')&&Bindings.readEvent(e,keys,true)){
+  queueTap(wasBoosting);sendInput()
+ }
+},true);
+addEventListener('keyup',e=>{
+ if(!race.hidden&&!Bindings.isOpen()&&keys.size&&Bindings.readEvent(e,keys,false))sendInput()
+},true);
+addEventListener('blur',()=>{clearControls();sendInput()});
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){clearControls();sendInput();if(practice()&&cover.hidden)pauseSolo();if(phase)sound.mute(true)}
+ else {if(phase&&!paused)sound.mute(muted);last=performance.now()}
+});
+$$('.touch button').forEach(b=>{
+ b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);const wasBoosting=active('boost');touchKeys.add(b.dataset.key);queueTap(wasBoosting);b.classList.add('down');sendInput()};
+ b.onlostpointercapture=()=>{touchKeys.delete(b.dataset.key);b.classList.remove('down');sendInput()};
+ b.oncontextmenu=e=>e.preventDefault();
+});
+
+function panel(name,message=''){
+ for(const id of ['choices','waiting','joining'])$('#'+id).hidden=id!==name;
+ $('#info').textContent=message;
+ if(!lobby.open)lobby.showModal()
+}
+function disconnect(){
+ clearTimeout(timeoutId);
+ if(socket){const prev=socket;socket=null;prev.onclose=prev.onmessage=prev.onerror=prev.onopen=null;prev.close()}
+ liveRoom=''
+}
+function openLobby(message=''){
+ disconnect();panel('choices',message);showcaseTimes();
+ $('#lobbyText').textContent=direct
+  ? T('房主选赛道，好友通过链接加入。请保持页面在前台，只邀请信任的好友。','Pick a track and share your link with a trusted friend. Keep this tab active.')
+  : served?T('房主选择赛道。双方到齐后自动发车，比赛共 3 圈。','The host picks a track. The three-lap race starts when both drivers join.')
+  : T('请打开在线版，或双击「启动游戏.cmd」进行局域网联机。','Open the web edition or run 启动游戏.cmd to host a LAN race.');
+
+}
+on('#enter',()=>openLobby());on('#tryTime',()=>{setMode('trial');openLobby()});
+lobby.addEventListener('close',()=>{if(!phase){disconnect();sound.stop()}});
+lobby.addEventListener('click',e=>{if(e.target===lobby){const r=lobby.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)lobby.close()}});
+$$('.back').forEach(b=>b.onclick=()=>openLobby());
+on('#join',()=>{panel('joining');$('#code').focus()});
+$('#code').oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,6)};
+$('#joinForm').onsubmit=e=>{e.preventDefault();connect($('#code').value)};
+on('#create',()=>connect(''));
+on('#copy',async()=>{
+ try{await navigator.clipboard.writeText($('#invite').value)}
+ catch{const text=$('#invite');text.focus();text.select();if(!document.execCommand('copy')){$('#copy').textContent=T('请长按链接复制','Press and hold to copy');return}}
+ $('#copy').textContent=T('已复制','Copied');setTimeout(()=>$('#copy').textContent=T('复制邀请链接','Copy Invite Link'),1800)
+});
+function networkError(message){
+ disconnect();sound.stop();
+ if(phase==='online'){
+  clearTimeout(endTimer);paused=false;cancelAnimationFrame(anim);sound.stop();
+  modal(T('联机已结束','Disconnected'),message,'',null)
+ }else if(lobby.open)openLobby(message)
+}
+function connect(code){
+ if(!served){
+  const link=document.createElement('a');
+  link.href='https://icedud.github.io/apex-kart/?lang='+window.kartLang+'&setup=online';
+  link.textContent=T('打开在线版，创建或加入房间 ↗','Play multiplayer online ↗');
+  link.style.textDecoration='underline';$('#info').replaceChildren(link);return
+ }
+ disconnect();
+ if(!prepare())return;
+ sound.start();$('#info').textContent=T('正在连接…','Connecting…');
+ const ws=socket=direct?new KartPeer():new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
+ timeoutId=setTimeout(()=>networkError(direct?T('直连超时，请检查网络并重试。','Connection timed out. Check your network and try again.'):T('连接超时，请确认房间服务已启动。','Timed out. Check that the room server is running.')),direct?30000:7000);
+ ws.onopen=()=>send(code?{type:'join',code}:{type:'create',track:Sim.id});
+ ws.onclose=()=>networkError(T('连接已断开，请确认网络和房主的启动窗口。','Disconnected. Check your network and the host server.'));
+ ws.onerror=()=>networkError(T('连接失败，请从启动器打开网页，或使用好友的邀请链接。','Could not connect. Open the launcher or use an invite link.'));
+ ws.onmessage=e=>{
+  if(ws!==socket)return;
+  const msg=JSON.parse(e.data);
+  if(msg.type==='error'){
+   const errors={'找不到房间，请核对六位房间号。':'Room not found. Check the six-digit code.','房间已满，请加入其他房间。':'Room full. Try another room.','请先创建或加入房间。':'Create or join a room first.'};
+   return networkError(en&&Object.hasOwn(errors,msg.message)?errors[msg.message]:msg.message);
+  }
+  if(msg.type==='left')return networkError(T('另一位车手已退出房间。','The other driver left the room.'));
+  if(msg.type==='room'){
+   clearTimeout(timeoutId);chooseMap(msg.track??0);player=msg.index;liveRoom=msg.code;
+   if(!player){
+    panel('waiting');$('#roomCode').textContent=msg.code;
+    const base=/^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname)&&lan?lan:location.origin;
+    const invite=new URL(location.pathname,base);
+    invite.searchParams.set('room',msg.code);
+    $('#invite').value=invite.href;
+    if(base===location.origin&&/^(127\.0\.0\.1|localhost)$/.test(location.hostname))$('#info').textContent=T('未检测到局域网地址。可用本机第二个窗口加入。','No LAN address found. Join from another window on this device.')
+   }
+  }
+  if(msg.type==='start'){chooseMap(msg.track??0);setMode('online');start('online',msg.state)}
+  if(msg.type==='state'&&phase==='online'){
+   lastPacket=performance.now();history.push(msg.state);
+   if(history.length>9)history.shift()
+  }
+  if(msg.type==='end'&&phase==='online'){state=msg.state;finish()}
+  if(msg.type==='ready'){
+   if(msg.ready[player]){$('#again').disabled=true;$('#again').textContent=T('等待好友准备…','Waiting for your friend…')}
+   else $('#again').textContent=T('好友已就绪，开始再战','Friend ready · Rematch')
+  }
+ };
+}
+const invited=new URLSearchParams(location.search).get('room');
+if(served&&/^\d{6}$/.test(invited)){
+ setMode('online');panel('joining');$('#code').value=invited;
+ const cleanURL=new URL(location.href);cleanURL.searchParams.delete('room');window.history.replaceState(null,'',cleanURL)
+}
+function prepare(){
+ try{if(view)view.select(Sim);else view=new RaceView($('#track'),false,Sim);return true}
+ catch(e){console.error(e);openLobby(T('无法启动 3D 画面，请用 Chrome 或 Edge 开启图形加速后重试。','WebGL 2 is unavailable. Enable graphics acceleration in Chrome or Edge and try again.'));return false}
+}
+function start(mode,s){
+ if(!prepare())return;
+ clearTimeout(endTimer);cancelAnimationFrame(anim);phase=mode;paused=false;clearControls();cover.hidden=true;
+ if(lobby.open)lobby.close();
+ race.hidden=false;$('#leave').blur();player=mode==='online'?player:0;
+ const cinema=mode==='demo'||mode==='tour';
+ $('#hud').hidden=cinema;$('#cinema').hidden=!cinema;
+ state=s||Sim.create(mode==='trial'?'trial':'pve');if(cinema)state.time=0;
+ chronos=new Clock(Sim.id,mode==='trial',player);
+ $('#race').dataset.phase=mode;
+ dots[1].style.display=mode==='trial'?'none':'';
+ $('.modeName').textContent=mode==='trial'?T('单人计时','Time Trial'):mode==='online'?T('双人竞速','Multiplayer'):ai[level][0]+' AI';
+ $('#shotTitle').textContent=courses[Sim.id][0]+(mode==='tour'?T(' · 赛道漫游',' · Track Tour'):T(' · 实机演示',' · Race Demo'));
+ $('.lapTotal').hidden=mode==='trial';$('.place').hidden=mode==='trial';
+ if(mode==='tour')for(let i=0;i<160;i++)autoDrive();
+ history=[state];clock=state.time;lastPacket=performance.now();lastSent=0;acc=0;
+ view.reset();sound.start();sound.mute(muted);last=performance.now();
+ loop(last)
+}
+function stop(toLobby=false){
+ phase='';disconnect();cancelAnimationFrame(anim);clearTimeout(endTimer);
+ if(document.fullscreenElement===race)document.exitFullscreen().catch(()=>{});
+ sound.stop();clearControls();race.hidden=true;cover.hidden=true;paintStudio();showcaseTimes();
+ if(toLobby)openLobby()
+}
+on('#solo',()=>start('solo'));on('#trial',()=>start('trial'));on('.watch',()=>start('demo'));on('.tour',()=>start('tour'));on('#demoPlay',()=>stop(true));
+on('#mute',()=>{
+ muted=!muted;sound.mute(muted);$('#mute use').setAttribute('href',muted?'#silent':'#sound');$('#mute').setAttribute('aria-label',muted?T('开启声音','Unmute'):T('关闭声音','Mute'))
+});
+if(!race.requestFullscreen)$('#full').hidden=true;
+on('#full',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await race.requestFullscreen()}catch{$('#full').hidden=true}});
+on('#leave',()=>{if(phase==='online')confirmLeave();else if(practice())pauseSolo();else stop()});
+const practice=()=>phase==='trial'||phase==='solo';
+function modal(title,copy,label,fn){
+ cover.hidden=false;$('#result').textContent=title;$('#times').textContent=copy;$('#again').hidden=!label;$('#again').disabled=false;
+ $('#again').textContent=label;$('#again').onclick=fn;$('#exitGame').onclick=()=>stop(true);clearControls();
+ $('.subactions').hidden=!practice()||!paused;
+ $('#lapSheet').innerHTML=chronos?.table()||'';
+ $('#restart').onclick=()=>start(phase)
+}
+function pauseSolo(){
+ if(paused){paused=false;cover.hidden=true;last=performance.now();sound.mute(muted);anim=requestAnimationFrame(loop);return}
+ paused=true;cancelAnimationFrame(anim);sound.mute(true);
+ const bestLap=chronos.records[3];
+ const summary=phase==='trial'?T('本机最佳　','Best lap　')+duration(bestLap)+(Number.isFinite(bestLap)?T('\n理论最快　','\nOptimal lap　')+duration(chronos.records.slice(0,3).reduce((a,b)=>a+b,0)):''):T('个人最快圈　','Best lap　')+duration(chronos.pb);
+ modal(phase==='trial'?T('计时暂停','Time trial paused'):T('比赛暂停','Race paused'),courses[Sim.id][0]+'　·　'+(phase==='trial'?T('单人计时','Time Trial'):ai[level][0]+' AI')+'\n'+summary,T('继续驾驶','Resume'),pauseSolo)
+}
+function confirmLeave(){
+ clearControls();sendInput();paused=true;modal(T('退出比赛？','Leave the race?'),T('联机比赛仍在进行，退出会关闭双方的房间。','The race is still running. Leaving closes the room for both drivers.'),T('继续比赛','Resume Race'),resumeOnline)
+}
+function resumeOnline(){paused=false;cover.hidden=true;sound.mute(muted)}
+function ahead(c,o){
+ if(c.finish!==null||o.finish!==null)return o.finish===null||(c.finish!==null&&(c.finish<o.finish||(c.finish===o.finish&&player===0)));
+ return c.progress>o.progress||(c.progress===o.progress&&player===0)
+}
+function finish(){
+ cancelAnimationFrame(anim);paused=false;updateHud();
+ const c=state.cars[player],o=state.cars[1-player],win=ahead(c,o);
+ const fastest=Number.isFinite(chronos.pb)?T('\n个人最快圈　','\nBest lap　')+duration(chronos.pb):'';
+ const vs=phase==='solo'?ai[level][0]+' AI':T('对手','Rival'),other=phase==='solo'&&!o.finish?T('比赛中','Racing'):(o.finish===null?T('未完赛','DNF'):duration(o.finish));
+ modal(win?T('率先冲线！','You win!'):T('第 2 名','2nd place'),T('你的用时　','Your time　')+(c.finish===null?T('未完赛','DNF'):duration(c.finish))+'\n'+vs+T('用时　',' time　')+other+fastest,T('再来一局','Race Again'),()=>{
+  if(phase==='online')send({type:'rematch'});else start('solo')
+ });
+ endTimer=setTimeout(()=>sound.stop(),1200)
+}
+const setText=(e,t)=>{if(e.textContent!==String(t))e.textContent=t};
+const coarseInput=matchMedia('(pointer:coarse)');
+const nitroCells=$$('.tank').map(node=>({node,fill:node.firstElementChild,text:node.querySelector('em')}));
+const fuelLine=$('.fuelLine'), fuelLabel=$('#fuel'), boostInfo=$('#boostInfo'), boostKey=$('.touch [data-key="boost"]');
+function updateNitro(c){
+ const count=Math.floor(c.charge),burn=c.boost>0;
+ const charging=count<Sim.boostCapacity&&Math.abs(c.drift)>.15&&Math.abs(c.offset)<5.7;
+ for(let i=0;i<nitroCells.length;i++){
+  const {node,fill,text}=nitroCells[i],fraction=Math.max(0,Math.min(1,c.charge-i));
+  node.classList.toggle('ready',fraction>=1);
+  const bar='scaleX('+Number(fraction.toFixed(3))+')';
+  if(fill.style.transform!==bar)fill.style.transform=bar;
+  setText(text,fraction>=1?T('就绪','Ready'):Math.min(99,Math.floor(100*fraction+1e-9))+'%')
+ }
+ boostKey.classList.toggle('ready',count>0);
+ fuelLine.classList.toggle('firing',burn);
+ fuelLine.classList.toggle('harvest',charging);
+ setText(fuelLabel,burn?T('加速 ','Boost ')+(Math.ceil(c.boost*10-1e-8)/10).toFixed(1)+' s':T('氮气 ×','Nitro ×')+count);
+ const key=coarseInput.matches?T('轻触','Tap'):keyLabel('boost');
+ setText(boostInfo,charging?T('漂移蓄能','Charging'):count?key+(burn?T('续喷',' · Extend'):T('释放',' · Boost')):burn?T('氮气 ×0','Nitro ×0'):'')
+}
+function updateHud(){
+ const c=state.cars[player],o=state.cars[1-player],t=state.time,trial=phase==='trial';
+ chronos.update(state);
+ if(o)setText($('#rank'),ahead(c,o)?1:2);
+ setText($('#lap'),c.lap);
+ const elapsed=c.startTime===null?0:t-c.startTime;
+ const lapClock=elapsed-c.lapTimes.reduce((a,b)=>a+b,0);
+ setText($('#timer'),duration(trial?lapClock:(c.finish??t)));
+ const bestLap=trial?chronos.records[3]:chronos.pb;
+ setText($('#personalBest'),Number.isFinite(bestLap)?T('最佳  ','Best  ')+duration(bestLap):'');
+ const row=chronos.display(c,t);
+ for(let j=0;j<3;j++){
+  const e=row[j];const cell=segs[j];
+  const tone=e?.tone||(row.length===j?'current':'');
+  if(cell.className!==tone)cell.className=tone;
+  setText(cell,'S'+(j+1)+(e?'  '+short(e.value):''))
+ }
+ const e=chronos.notice,tag=$('#splitStatus');
+ let delta='',tone='';
+ if(e&&t-e.at<3.35&&!c.invalid){
+  const whole=e.idx===2?chronos.rows[e.lap-1]?.[3]:null;
+  tone=whole?.tone||e.tone;
+  if(whole)delta=(whole.invalid?T('本圈无效','Invalid lap'):whole.tone==='purple'?T('最快圈','Fastest lap'):T('上一圈','Last lap'))+'  '+duration(whole.value);
+  else delta='S'+(e.idx+1)+'  '+(e.tone==='purple'&&trial?T('分段最快','Best sector'):RaceTiming.colors[e.tone]);
+  if(!e.invalid&&Number.isFinite((whole||e).delta))delta+='   '+gap((whole||e).delta)
+ }
+ if(tag.className!==tone)tag.className=tone;setText(tag,delta);
+ setText($('#speed'),Math.round(Math.hypot(c.vx,c.vz)*3.6));
+ setText($('#count'),t<0?Math.ceil(-t):t<.8?'GO!':'');
+ updateNitro(c);
+ $('#hint').hidden=t>6;
+ const wrong=Math.cos(c.angle-Sim.at(c.progress).angle)<-.15;
+ const reset=keyLabel('reset');
+ setText($('#alert'),c.finish!==null?T('已冲线 · 等待对手','Finished · Waiting for rival'):o?.finish&&phase==='online'?T('剩余 ','Time left · ')+Math.max(0,Math.ceil(20+o.finish-t))+T(' 秒',' s'):wrong?T('方向错误 · 按 ','Wrong way · Press ')+reset+T(' 回正',' to reset'):c.stuck>1.4?T('按 ','Press ')+reset+T(' 回到赛道',' to return to the track'):c.invalid?T('本圈无效 · 下一圈恢复计时','Invalid lap · Timing resumes next lap'):trial&&c.startTime===null?T('驶过起点开始计时','Cross the line to start the clock'):t<-.15?(player?T('你驾驶 02 蓝车','You drive 02 · Blue'):T('你驾驶 01 红车','You drive 01 · Red')):'');
+ // Separate the two dots slightly when the cars run side by side.
+ let dx=0,dz=0;
+ if(o){
+  const [red,blue]=state.cars, len=Math.hypot(red.x-blue.x,red.z-blue.z);
+  if(len>0&&len<23){const extra=(23-len)*.5/len;dx=(red.x-blue.x)*extra;dz=(red.z-blue.z)*extra}
+ }
+ state.cars.forEach((k,i)=>{dots[i].setAttribute('cx',104-k.x+(i?dx:-dx));dots[i].setAttribute('cy',-k.z+(i?dz:-dz))})
+}
+function autoDrive(){Sim.step(state,[Sim.bot(state,0,2),Sim.bot(state,1,2)])}
+
+// Interpolate two authoritative snapshots. No position or finish time is accepted from clients.
+function onlineState(now,dt){
+ if(now-lastSent>45)sendInput();
+ const latest=history[history.length-1];
+ if(!latest)return;
+ clock+=dt;
+ const target=latest.time-.047;
+ if(Math.abs(clock-target)>.105)clock=target;
+ else clock+=(target-clock)*Math.min(1,dt*9);
+ while(history.length>2&&history[1].time<=clock)history.shift();
+ const a=history[0],b=history[1]||a,alpha=Math.min(1,Math.max(0,(clock-a.time)/(b.time-a.time||1)));
+ state={time:a.time+(b.time-a.time)*alpha,cars:a.cars.map((k,i)=>{
+  const m=b.cars[i],r={...(alpha<1?k:m)};
+  for(const key of ['x','z','vx','vz','yaw','progress','roll','drift','offset'])r[key]=k[key]+(m[key]-k[key])*alpha;
+  const yaw=m.angle-k.angle;r.angle=k.angle+Math.atan2(Math.sin(yaw),Math.cos(yaw))*alpha;
+  return r
+ })};
+}
+function loop(now){
+ if(!phase)return;
+ const dt=Math.min(.12,Math.max(0,(now-last)/1000));last=now;
+ if(phase==='online'){
+  if(now-lastPacket>9000)return networkError(T('网络中断，未收到赛道数据。','Connection lost. No race data received.'));
+  onlineState(now,dt);
+ }else{
+  acc+=dt;
+  while(acc>=1/60){
+   if(practice()){
+    const local=controls();local.boostPresses=boostPresses;
+    Sim.step(state,phase==='solo'?[local,Sim.bot(state,1,level)]:[local])
+   }else autoDrive();
+   boostPresses=0;taps.clear();acc-=1/60
+  }
+ }
+ let shot=0;
+ if(phase==='demo'||phase==='tour'){
+  if(state.cars[0].progress>=Sim.length){state=Sim.create();state.time=0;view.reset()}
+  shot=phase==='tour'?4:[1,0,2,0,3,4,0,1][Math.floor(state.time/4.1)%8];
+ }else updateHud();
+ view.race(state,player,dt,shot);sound.update(state,player,dt);
+ if(phase==='solo'&&state.cars[0].finish!==null)return finish();
+ anim=requestAnimationFrame(loop)
+}
+})();
