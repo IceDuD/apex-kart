@@ -262,6 +262,42 @@ void main(){
  vec3 color=mix(vec3(.015,.32,.56),vec3(.44,1.,1.),clamp(1.22*lum+.24*shade,0.,1.));
  pixel=vec4(color+vec3(.58,.63,.59)*rim,.51+.27*rim);
 }`;
+// Dilate a cropped depth silhouette, so the helmet, tyres and wing get one
+// continuous gold rim without drawing lines across the bodywork or numbers.
+const rimV=`#version 300 es
+precision highp float;
+uniform vec4 box;
+out vec2 uv;
+void main(){
+ uv=vec2(gl_VertexID&1,gl_VertexID>>1);
+ gl_Position=vec4(box.xy+(2.*uv-1.)*box.zw,0.,1.);
+}`;
+const rimF=`#version 300 es
+precision highp float;
+uniform highp sampler2D silhouette;
+uniform vec2 radius;
+uniform float power;
+in vec2 uv;
+out vec4 pixel;
+void main(){
+ if(texture(silhouette,uv).r<1.)discard;
+ float core=0.,halo=0.,depth=1.;
+ // Stagger the sample radii to soften both the core and the amber halo.
+ vec2 ray=vec2(.965926,.258819);
+ for(int i=0;i<12;i++){
+   float spread=float(i%3)-1.;
+   float a=texture(silhouette,uv+ray*radius*(1.+spread*.19)).r;
+   float b=texture(silhouette,uv+ray*radius*(2.+spread*.61)).r;
+   depth=min(depth,min(a,b));
+   core+=1.-step(1.,a);
+   halo+=1.-step(1.,b);
+   ray=mat2(.866025,.5,-.5,.866025)*ray;
+ }
+ if(depth>=1.)discard;
+ gl_FragDepth=depth;
+ vec3 gold=mix(vec3(1.,.52,.015),vec3(1.,.96,.55),min(1.,core*.16));
+ pixel=vec4(gold,power*min(1.,.315*core+.067*halo));
+}`;
 const particlesV=`#version 300 es
 precision highp float;
 layout(location=0) in vec4 coord;
@@ -371,6 +407,7 @@ class RaceView {
   for(let [key,v] of [[gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,key,v);
   this.sunSpace=identity;
   if(!studio){
+   this.rim=compile(gl,rimV,rimF);
    this.shadowRes=res;
    const frame=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,frame);
    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,stamp,0);
@@ -580,6 +617,55 @@ class RaceView {
   this.draw(kart,pose,program);
   gl.disable(gl.BLEND);gl.depthFunc(gl.LEQUAL);
  }
+ prepareRim(i,k,pose){
+  const {gl,rim}=this,{width:w,height:h}=gl.canvas;
+  // Project just the eight corners of the kart's bounds. A fixed-size mask
+  // retains its detail even when the two-kart drone camera zooms far out.
+  const m=mul(this.matrix,pose);
+  let l=1,r=-1,b=1,t=-1;
+  for(const x of [-.94,.94])for(const y of [-.02,1.7])for(const z of [-1.32,1.32]){
+   const d=max(.095,m[3]*x+m[7]*y+m[11]*z+m[15]);
+   const u=(m[0]*x+m[4]*y+m[8]*z+m[12])/d,v=(m[1]*x+m[5]*y+m[9]*z+m[13])/d;
+   l=min(l,u);r=max(r,u);b=min(b,v);t=max(t,v);
+  }
+  if(r<=l||t<=b||m[15]<-2)return;
+  // Drive the flash entirely from the recorded timer, even on replay seeks.
+  const left=clamp(k.slip/this.sim.slipDuration,0,1);
+  const flash=this.reducedMotion?.matches?0:max(0,5*left-4);
+  const px=max(1.9,h*.0038)*clamp(.68+2.3/max(1,m[15]),.73,1.16)*(1+.32*flash);
+  const cx=(l+r)*.5,cy=(b+t)*.5,sx=(r-l)*.5+6*px/w,sy=(t-b)*.5+6*px/h;
+  const crop=[1/sx,0,0,0,0,1/sy,0,0,0,0,1,0,-cx/sx,-cy/sy,0,1];
+  const res=512;
+  if(!rim.frame){
+   rim.frame=gl.createFramebuffer();
+   gl.bindFramebuffer(gl.FRAMEBUFFER,rim.frame);
+   gl.activeTexture(gl.TEXTURE2);
+   const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
+   gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,res,res);
+   for(const key of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,key,gl.NEAREST);
+   for(const key of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,key,gl.CLAMP_TO_EDGE);
+   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,tex,0);
+   gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);
+   gl.activeTexture(gl.TEXTURE0);
+  }else gl.bindFramebuffer(gl.FRAMEBUFFER,rim.frame);
+  gl.viewport(0,0,res,res);gl.clear(gl.DEPTH_BUFFER_BIT);
+  gl.useProgram(this.sun.p);
+  gl.uniformMatrix4fv(this.sun.u.matrix,false,mul(crop,this.matrix));
+  gl.uniform2f(this.sun.u.motion,k.progress,-.34*k.steer);
+  this.draw(this.karts[i],pose,this.sun);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);
+  gl.useProgram(rim.p);gl.uniform1i(rim.u.silhouette,2);
+  gl.uniform4f(rim.u.box,cx,cy,sx,sy);gl.uniform2f(rim.u.radius,px/(w*sx),px/(h*sy));
+  gl.uniform1f(rim.u.power,min(1,left*6));
+  return true;
+ }
+ drawRim(scene){
+  const {gl,rim}=this;
+  gl.useProgram(rim.p);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  gl.depthMask(true);gl.disable(gl.BLEND);gl.useProgram(scene.p);
+ }
  aerial(c,other,dt,zoom=1){
   // Check lap progress as well as world distance, so an adjacent hairpin
   // or a lapped opponent cannot unexpectedly take over the camera.
@@ -728,6 +814,11 @@ class RaceView {
    }else if(shot===1&&zoom>1)target[1]-=(zoom-1)*.31;
   }
   this.begin(eye,target,fov,shot?0:c.roll*.53,scene);
+  const poses=cars.map(k=>kartPose(Sim,k));
+  // Only one driver can have completed a two-second tow in the last .65 s.
+  const tow=cars.length===2?cars.findIndex(k=>k.slip>0&&!k.phased&&k.finish==null):-1;
+  const rim=tow>=0&&this.prepareRim(tow,cars[tow],poses[tow]);
+  if(tow>=0)gl.useProgram(scene.p);
   const {u}=scene;
   if(air){
    gl.uniform1i(u.grain,1);gl.uniform1i(u.venue,Sim.id);
@@ -735,7 +826,6 @@ class RaceView {
    gl.uniformMatrix4fv(u.sunSpace,false,this.sunSpace);
    gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
   }
-  const poses=cars.map(k=>kartPose(Sim,k));
   const ground=cars.map(k=>Sim.height(k.x,k.z));
   gl.uniform2f(u.ground,ground[0],ground[1]??ground[0]);
   const footprints=cars.flatMap(k=>[k.x,k.z,cos(k.angle),sin(k.angle)]);
@@ -759,6 +849,7 @@ class RaceView {
    }else this.draw(this.karts[i],pose,scene)
   }
   if(fade[0]||fade[1])gl.uniform4f(u.phase,0,0,0,0);
+  if(rim)this.drawRim(scene);
   this.effects(cars,dt,scene,poses,strip,eye);
   if(ghost&&cars.length===1)this.drawGhost(ghost,eye);
   else if(this.lastGhost||this.ghostTrails.length){this.ghostTrails=[];this.lastGhost=null}

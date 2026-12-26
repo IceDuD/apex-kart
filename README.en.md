@@ -15,7 +15,7 @@
 
 ## Boost now or save for Super Nitro?
 
-On your first lap of Azure Coast, use nitro as soon as one tank fills for a **1.85-second** boost. On the next lap, save it for the long straight. Two full tanks automatically merge into one **Super Nitro** charge. One press spends both tanks for a stronger boost lasting **3.2 seconds**. Drifting still charges nitro during a boost. Once another tank fills, press the button again to extend the boost.
+Use a full tank for **1.85 seconds** of nitro and keep any progress toward the next tank. Two separate boosts cover **3.7 seconds**, handy for successive corner exits. Save both tanks and they merge into **Super Nitro**, a stronger **3.2-second** burst for a long straight. Drifting recharges nitro even during a boost. Press again with another full tank to extend the boost.
 
 At speed, the rear slides a little farther when you release drift. Countersteer briefly or tap the brake to settle the kart. If you brush the right barrier while boosting, steer left to pull away, and vice versa. Braking cuts the boost.
 
@@ -42,7 +42,7 @@ For a first run, choose **Azure Coast → Race AI → Rookie**. Hold drift throu
 
 ## Chase your ghost and review a race
 
-**Drafting** — Follow the same line 4–18 m behind your rival in an AI or multiplayer race. Hold the blue trail for 2 seconds to trigger a free 0.65-second burst. Moving out of the wake or braking resets the timer. Kart contact still transfers momentum but keeps nitro running. Hard wall strikes outside a boost strip interrupt it.
+**Drafting** — Follow the same line 4–18 m behind your rival in an AI or multiplayer race. Hold the blue trail for 2 seconds to trigger a free 0.65-second burst. A gold outline around the driver and kart identifies who got the boost, both live and in replays. Moving out of the wake or braking resets the timer. Kart contact still transfers momentum but keeps nitro running. Hard wall strikes outside a boost strip interrupt it.
 
 **Time Trial · Best lap ghost** — Turn on **Show best lap ghost** before the start. The pause menu lists the current ghost’s source and lap time above the **Show ghost** switch. Complete a valid lap, then cross the line alongside a translucent blue kart on your next lap. It cannot collide with you or affect the clock. Try braking a little later and see who pulls ahead on the exit.
 
