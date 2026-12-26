@@ -5,51 +5,32 @@ const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll
 const on=(s,fn)=>$(s).addEventListener('click',fn);
 const hero=$('.hero'),lobby=$('#lobby'),race=$('#race'),cover=$('#cover'),sound=window.KartSound;
 const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
-let scene=0,touchX;
+let scene=0,touchX,touchY;
 function show(n){
  scene=(n+3)%3;
- hero.dataset.scene=scene;
+ hero.dataset.scene=scene;$('.pager b').textContent='0'+(scene+1);
  $$('.art img').forEach((e,i)=>e.classList.toggle('live',scene===i));
  $$('.dots button').forEach((e,i)=>e.setAttribute('aria-pressed',scene===i));
 }
-if(!reduced){
- document.querySelector('.heroTitle').animate([{opacity:0,transform:'translate(-50%,-34%)'},{opacity:1,transform:'translate(-50%,-50%)'}],{duration:780,easing:'cubic-bezier(.16,1,.3,1)'});
- const reveal=new IntersectionObserver(items=>items.forEach(e=>{
-  if(!e.isIntersecting)return;
-  e.target.animate([{opacity:0,translate:'0 30px'},{opacity:1,translate:'0 0'}],{duration:720,easing:'cubic-bezier(.2,.78,.23,1)'});
-  reveal.unobserve(e.target)
- }),{threshold:.09});
- $$('.copy,.sectionTitle,.vista,.duelIntro,.duelFilm,.duelBoard,.phoneRim,.guide h2,.guideBody,.finish>div').forEach(e=>reveal.observe(e));
-}
 on('.prev',()=>show(scene-1));on('.next',()=>show(scene+1));
 $$('.dots button').forEach((e,i)=>e.onclick=()=>show(i));
-hero.addEventListener('touchstart',e=>touchX=e.touches[0].clientX,{passive:true});
-hero.addEventListener('touchend',e=>{const d=touchX-e.changedTouches[0].clientX;if(Math.abs(d)>60)show(scene+Math.sign(d))},{passive:true});
-const anchors=$$('nav a');
-function navigation(){
- const pos=window.scrollY+innerHeight*.35;
- let cur=anchors.filter(a=>$(a.hash).offsetTop<pos).pop()||anchors[0];
- anchors.forEach(a=>a.classList.toggle('active',a===cur&&pos<$('#start').offsetTop))
-}
-addEventListener('scroll',navigation,{passive:true});navigation();
-// Match the touch targets in the 844 x 390 race capture. These controls
-// explain the layout without starting a WebGL view or changing race inputs.
-const phoneScreen=$('.phoneScreen'),phoneKeys=$$('.phoneKeys button');
-phoneScreen.querySelector('img').src='assets/phone-'+window.kartLang+'.webp';
+hero.addEventListener('touchstart',e=>{
+ touchX=e.touches.length===1?e.touches[0].clientX:null;touchY=e.touches[0].clientY
+},{passive:true});
+hero.addEventListener('touchend',e=>{
+ const d=touchX-e.changedTouches[0].clientX;
+ if(touchX!=null&&Math.abs(d)>Math.max(52,Math.abs(touchY-e.changedTouches[0].clientY)*1.4))show(scene+Math.sign(d));
+ touchX=null
+},{passive:true});
+// The illustration shares default race controls but never sends inputs.
+const phoneKeys=$$('.phoneKeys button');
 function explainPad(key){
  phoneKeys.forEach(b=>b.setAttribute('aria-pressed',b.dataset.pad===key));
  $$('.phoneScreen button').forEach(b=>b.classList.toggle('lit',b.dataset.pad===key));
  $$('.phoneTip').forEach(p=>p.hidden=p.dataset.for!==key)
 }
-phoneKeys.forEach(b=>{
- const spot=b.cloneNode(false);
- spot.tabIndex=-1;
- spot.removeAttribute('aria-pressed');
- spot.setAttribute('aria-label',b.textContent);
- spot.removeAttribute('data-en');
- phoneScreen.append(spot);
- spot.onclick=b.onclick=()=>explainPad(b.dataset.pad)
-});
+phoneKeys.forEach(b=>b.onclick=()=>explainPad(b.dataset.pad));
+TouchControls.illustrate($('.phoneScreen'),explainPad);
 explainPad('steer');
 const groups=$$('.features details');
 function updateKeys(i){$$('kbd').forEach(e=>e.classList.toggle('on',+e.dataset.group===i))}
@@ -59,37 +40,95 @@ groups.forEach(g=>g.addEventListener('toggle',()=>{
 }));updateKeys(0);
 
 const carCanvas=$('#model3d');
-let studio,paint=0,rotation=.58,drag=null,velocity=0,lastScroll=0,inView=false;
+const carPin=carCanvas.closest('.pin');
+const touchStudio=matchMedia('(pointer:coarse)');
+let lastTurnPaint=-Infinity,turnTimer=0;
+let studio,studioBox,studioFrame=0,paint=0,rotation=.58,drag=null,velocity=0,inView=false,turn=0;
+// An observer can still report the reel's unpinned position after a fast
+// jump. The scroll animation knows which layers are actually on screen.
+const studioVisible=()=>carPin.style.opacity===''?inView:carPin.style.opacity!=='0';
+function prepareStudio(){
+ if(studio || (!inView && !studioVisible()) || !race.hidden || !carCanvas.isConnected)return;
+ try{studio=new RaceView(carCanvas,true)}
+ catch(e){$('.studio').classList.add('flat');$('.studio').innerHTML='<img src="assets/coast.webp" alt="APEX KART" style="width:100%;border-radius:22px">';$('.colors').hidden=true}
+}
 function paintStudio(){
- if(!inView || !race.hidden||!studio)return;
- studio.showcase(paint,rotation);
+ if(!race.hidden || !studioVisible())return;
+ prepareStudio();
+ studio?.showcase(paint,rotation+turn,.27,studioBox)
+}
+function queueStudio(){
+ if(studioFrame)return;
+ studioFrame=requestAnimationFrame(()=>{
+  studioFrame=0;
+  if(!race.hidden || !studioVisible()){velocity=0;return}
+  if(!drag && !reduced && Math.abs(velocity)>=.001){
+   rotation+=velocity*=.92;queueStudio()
+  }
+  paintStudio()
+ })
 }
 const appear=new IntersectionObserver(([entry])=>{
  inView=entry.isIntersecting;
- if(inView&&!studio)try{studio=new RaceView(carCanvas,true)}
- catch(e){$('.studio').innerHTML='<img src="assets/coast.webp" alt="APEX KART" style="width:100%;border-radius:22px">';$('.colors').hidden=true;return}
- paintStudio()
+ if(!inView)return;
+ if(!studio){
+  // Warm the mesh while the hero is stationary, never during the intro.
+  Promise.resolve(window.kartIntro).then(()=>{
+   if(window.requestIdleCallback)requestIdleCallback(prepareStudio,{timeout:900});
+   else setTimeout(prepareStudio,150)
+  })
+ }
+ queueStudio()
 },{rootMargin:'160px'});
 appear.observe(carCanvas);
-addEventListener('resize',paintStudio);
-addEventListener('scroll',()=>{
- const y=scrollY;
- if(inView&&!drag&&!reduced&&race.hidden){rotation+=(y-lastScroll)*.00035;paintStudio()}
- lastScroll=y
-},{passive:true});
+if(window.ResizeObserver){
+ new ResizeObserver(([entry])=>{
+  studioBox=entry.contentRect;
+  queueStudio()
+ }).observe(carCanvas)
+}else addEventListener('resize',queueStudio);
+carCanvas.addEventListener('showcaseTurn',e=>{
+ turn=e.detail;
+ // Only limit the auto-turn. Layer motion still follows every scroll frame,
+ // and grabbing the kart or choosing a paint colour always responds at once.
+ clearTimeout(turnTimer);
+ if(touchStudio.matches && !drag && turn!==0){
+  const now=performance.now(),remaining=32-(now-lastTurnPaint);
+  if(remaining>0){
+   turnTimer=setTimeout(queueStudio,remaining+12);
+   return
+  }
+  lastTurnPaint=now
+ }
+ if(!studioFrame)paintStudio()
+});
 $$('.colors button').forEach((b,i)=>b.onclick=()=>{
- paint=i;$('#paint').textContent=i?T('02　深海蓝','02　Ocean Blue'):T('01　赤焰红','01　Flame Red');$('.number').textContent=i?'02':'01';
+ paint=i;$('#karts').classList.toggle('ocean',!!i);$('#paint').textContent=i?T('02　深海蓝','02　Ocean Blue'):T('01　赤焰红','01　Flame Red');$('.number').textContent=i?'02':'01';
  $$('.colors button').forEach((v,k)=>v.setAttribute('aria-pressed',i===k));
  paintStudio();
 });
-carCanvas.onpointerdown=e=>{drag=e.clientX;velocity=0;carCanvas.setPointerCapture(e.pointerId)};
-carCanvas.onpointermove=e=>{if(drag===null)return;velocity=(drag-e.clientX)*.012;rotation+=velocity;drag=e.clientX;paintStudio()};
-carCanvas.onlostpointercapture=()=>{
+carCanvas.onpointerdown=e=>{
+ if(!e.isPrimary)return;
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
+ velocity=0;carCanvas.setPointerCapture(e.pointerId)
+};
+carCanvas.onpointermove=e=>{
+ if(!drag || drag.id!==e.pointerId)return;
+ const dx=drag.x-e.clientX;
+ if(!drag.moved){
+  if(Math.abs(dx)<5 || Math.abs(dx)<=Math.abs(e.clientY-drag.y))return;
+  drag.moved=true
+ }
+ velocity=dx*.012;rotation+=velocity;drag.x=e.clientX;queueStudio()
+};
+carCanvas.onpointerup=e=>{
+ if(drag?.id!==e.pointerId)return;
  drag=null;
- if(!reduced)requestAnimationFrame(function coast(){
-  if(drag!==null||Math.abs(velocity)<.001)return;
-  rotation+=velocity*=.92;paintStudio();requestAnimationFrame(coast)
- })
+ if(velocity)queueStudio()
+};
+carCanvas.onpointercancel=carCanvas.onlostpointercapture=e=>{
+ // Vertical scrolling cancels a pointer. It must not start a coast.
+ if(drag?.id===e.pointerId){drag=null;velocity=0}
 };
 carCanvas.onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();rotation+=e.key==='ArrowRight'?-.2:.2;paintStudio()}};
 const {time:duration,short,gap,best,Clock}=RaceTiming;
@@ -213,7 +252,7 @@ function chooseMap(n,save=false){
  const src=new URL(image+'.webp',document.querySelector('link[rel=stylesheet]').href).href;
  if(photo.src!==src&&!reduced)photo.animate([{opacity:.45,scale:1.035},{opacity:1,scale:1}],{duration:500,easing:'ease-out'});
  photo.src=src;photo.alt=name+T('赛道实景',' circuit');$('#lobbyImage').src=src;
- $('#trackTitle').textContent=name+T('。','.');$('#trackStory').innerHTML=story+'<br>'+tip;
+ $('#trackTitle').textContent=name;$('#trackStory').innerHTML=story+'<br>'+tip;
  $('#grade').textContent=grade;$('#distance').textContent=Math.round(Sim.length);
  $('#lobbyName').textContent=name;$('#lobbyMeta').textContent=grade+'　·　'+(Sim.length/1000).toFixed(3)+' km';
  cutCue.hidden=true;
@@ -281,28 +320,34 @@ function queueTap(wasBoosting){
 const active=k=>taps.has(k)||touchKeys.has(k)||Bindings.active(k,keys);
 function controls(){
  const brake=active('brake'),reset=active('reset');
- const auto=coarseInput.matches&&Bindings.autoGas()&&!paused&&!suspended&&!document.hidden&&cover.hidden;
+ const auto=coarseInput.matches&&TouchControls.autoGas()&&!paused&&!suspended&&!document.hidden&&cover.hidden;
  const gas=coarseInput.matches?(active('gas')||auto)&&!brake:active('gas');
  return {gas,brake,steer:+active('right')-active('left'),drift:active('drift'),boost:active('boost'),reset}
 }
 const keyLabel=k=>Bindings.label(k);
 function updateKeysUI(){
+ for(const button of $$('[data-bind]')){
+  const caption=button.querySelector('span')||button;
+  const guide=caption!==button;
+  caption.textContent=coarseInput.matches?(guide?T('自定义触控布局','Customize touch layout'):T('触控布局','Touch layout'))
+    :(guide?T('自定义键位','Customize Controls'):T('键位设置','Controls'))
+ }
  const [w,a,s,d,shift,space,r]=['gas','left','brake','right','drift','boost','reset'].map(keyLabel);
  $$('.keyset kbd').forEach((e,i)=>{e.textContent=[w,a,s,d,shift,space,r][i];e.classList.toggle('longKey',e.textContent.length>3)});
  $('#steeringText').textContent=T('按住 '+w+' 加速，用 '+a+' / '+d+' 转向。按住 '+s+' 刹车，停稳后继续按可倒车。','Hold '+w+' to accelerate. Steer with '+a+' / '+d+'. Hold '+s+' to brake, then keep holding to reverse.');
  $('#driftText').textContent=T('转向时按住 '+shift+' 漂移。松开后车尾还会滑一小段，轻压反方向就能收住。满一格按 '+space+' 加速，攒满两格会自动合成更强、更持久的超级氮气。加速中也能漂移蓄能，按键续喷。','Hold '+shift+' while turning to drift. The rear slides briefly after you release. Countersteer to straighten up. Press '+space+' with one full tank to boost, or fill both for a stronger, longer Super Nitro boost. Drift during a boost to recharge and press again to extend it.');
  $('#resetKey').textContent=r;
  if(coarseInput.matches){
-  $('#steeringText').textContent=Bindings.autoGas()
+  $('#steeringText').textContent=TouchControls.autoGas()
    ?T('发车后自动加速。左手按箭头转向，右手按住刹车减速，停稳后继续按可倒车。','Acceleration is automatic. Use the arrows to steer and hold Brake to slow down. Keep holding to reverse.')
    :T('右手按住油门加速，左手按箭头转向。按住刹车减速，停稳后继续按可倒车。','Hold Gas with your right thumb and steer with your left. Hold Brake to slow down, then keep holding to reverse.');
   $('#driftText').textContent=T('转向时按住漂移。松开后车尾还会滑一小段，轻点反方向就能收住。满一格点氮气加速，攒满两格会自动合成更强、更持久的超级氮气。加速中也能漂移蓄能，再点一次续喷。','Hold Drift as you turn. The rear slides briefly after you release. Tap the opposite arrow to straighten up. Tap Nitro with one full tank to boost, or fill both for a stronger, longer Super Nitro boost. Drift during a boost to recharge and tap again to extend it.');
-  $('#resetKey').textContent=T('左侧按钮','Reset')
+  $('#resetKey').textContent=T('回正键','Reset')
  }
  $('#hint').textContent=T(w+' 加速　 '+s+' 刹车　 '+a+' / '+d+' 转向　 '+shift+' 漂移　 '+space+' 氮气　 '+r+T(' 回正',' to reset'),w+' Gas　'+s+' Brake　'+a+' / '+d+' Steer　'+shift+' Drift　'+space+' Boost　'+r+' Reset')
 
 }
-$$('[data-bind]').forEach(b=>b.onclick=()=>{clearControls();Bindings.open()});
+$$('[data-bind]').forEach(b=>b.onclick=()=>{clearControls();(coarseInput.matches?TouchControls:Bindings).open()});
 addEventListener('bindingschange',updateKeysUI);updateKeysUI();
 coarseInput.addEventListener?.('change',updateKeysUI);
 
@@ -326,7 +371,7 @@ function sendInput(neutral=false){
  send(sync.input(neutral?{}:controls(),lastSent))
 }
 addEventListener('keydown',e=>{
- if(race.hidden||Bindings.isOpen()||KartBoard.open)return;
+ if(race.hidden||Bindings.isOpen()||TouchControls.isOpen()||KartBoard.open)return;
  if(KartReview.active){KartReview.keyboard(e);return}
  if(raceOver)return;
  if(watchingAI){
@@ -346,7 +391,7 @@ addEventListener('keydown',e=>{
  }
 },true);
 addEventListener('keyup',e=>{
- if(!race.hidden&&!Bindings.isOpen()&&keys.size&&Bindings.readEvent(e,keys,false))sendInput()
+ if(!race.hidden&&!Bindings.isOpen()&&!TouchControls.isOpen()&&keys.size&&Bindings.readEvent(e,keys,false))sendInput()
 },true);
 addEventListener('blur',()=>{suspended=true;clearControls();sendInput(true)});
 addEventListener('focus',()=>{suspended=false;sendInput()});
@@ -355,11 +400,8 @@ document.addEventListener('visibilitychange',()=>{
  if(document.hidden){suspended=true;clearControls();sendInput(true);if(practice()&&cover.hidden&&!watchingAI)pauseSolo();if(phase)sound.mute(true)}
  else {suspended=false;if(phase&&!paused)sound.mute(muted);last=performance.now();sendInput()}
 });
-const pad=$('.touch'),pedal=$('.touch [data-key="gas"]');
+const pad=$('#hud .touch');
 const padButtons=$$('.touch [data-key]');
-function updatePedal(){pedal.hidden=Bindings.autoGas()}
-updatePedal();
-addEventListener('bindingschange',updatePedal);
 coarseInput.addEventListener?.('change',()=>{clearControls();sendInput()});
 // Scope long-press suppression to the race so invitations remain selectable.
 for(const name of ['contextmenu','selectstart','dragstart'])
@@ -393,7 +435,7 @@ for(const b of padButtons){
  b.onpointermove=e=>{
   const key=pointers.get(e.pointerId)?.dataset.key;
   if(key!=='left'&&key!=='right')return;
-  const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest('.wheelPad [data-key]');
+  const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest('.touch [data-key]');
   if(hit&&hit.dataset.key!==key&&['left','right'].includes(hit.dataset.key)){
    pointers.set(e.pointerId,hit);readPad()
   }
@@ -471,6 +513,10 @@ function networkError(message){
  }else if(lobby.open)openLobby(message)
 }
 function connect(code){
+ if(direct&&navigator.onLine===false){
+  $('#info').textContent=T('当前离线。联网后即可创建或加入房间。','You’re offline. Reconnect to create or join a room.');
+  return
+ }
  if(!served){
   const link=document.createElement('a');
   link.href='https://icedud.github.io/apex-kart/?lang='+window.kartLang+'&setup=online';
@@ -541,7 +587,8 @@ async function lockRace(session){
 }
 async function enterLandscape(){
  const session=++landscapeSession;
- if(!coarseInput.matches || !screen.orientation?.lock)return;
+ if(!coarseInput.matches)return;
+ // Fullscreen and orientation lock are independent capabilities on iPad.
  if(!document.fullscreenElement && document.fullscreenEnabled && race.requestFullscreen &&
     navigator.userActivation?.isActive!==false){
   try{await race.requestFullscreen()}catch{}
@@ -573,7 +620,7 @@ function prepare(){
  catch(e){console.error(e);openLobby(T('无法启动 3D 画面，请用 Chrome 或 Edge 开启图形加速后重试。','WebGL 2 is unavailable. Enable graphics acceleration in Chrome or Edge and try again.'));return false}
 }
 function start(mode,s){
- KartBoard.close();
+ TouchControls.close();KartBoard.close();
  if(mode==='solo')updateLock();
  KartReview.stop();raceOver=false;resetResults();
  if(!prepare())return;
@@ -585,6 +632,7 @@ function start(mode,s){
  $('#leave').blur();player=mode==='online'?player:0;
  const cinema=mode==='demo'||mode==='tour';
  $('#hud').hidden=cinema;$('#cinema').hidden=!cinema;
+ if(!cinema)TouchControls.refresh();
  state=s||Sim.create(mode==='trial'?'trial':'pve');if(cinema)state.time=0;
  trialTape=mode==='trial'?new KartTape.Trial(Sim,guests.get(Sim.id)):null;
  replayTape=mode==='online'||mode==='solo'?new KartTape.Replay():null;
@@ -603,7 +651,7 @@ function start(mode,s){
  loop(last)
 }
 function stop(toLobby=false){
- KartBoard.close();
+ TouchControls.close();KartBoard.close();
  KartReview.stop();trialTape=replayTape=null;raceOver=false;resetResults();
  phase='';disconnect();cancelAnimationFrame(anim);clearTimeout(endTimer);
  leaveLandscape();

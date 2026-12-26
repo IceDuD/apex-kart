@@ -99,7 +99,9 @@ Each driver controls their own replay and can keep watching if the other leaves.
 
 **After a reset** — Your kart turns translucent and pulses for 3 seconds. You can keep driving and pass through other karts, but nitro and reset are locked until the effect ends. In multiplayer and AI races, the clock keeps running and all lap and sector times count toward session bests. Only Time Trial excludes the reset lap from personal bests and ghost records.
 
-**Mobile controls** — Races open in landscape. Steer with your left thumb and use your right for drift, nitro and braking. Auto throttle is on by default. Pressing the brake cuts the throttle. Keep holding after you stop to reverse, then release to accelerate again. Turn off **Auto throttle** in **Key bindings** to show the gas pedal. Your browser remembers your choice, and keyboard controls stay the same.
+**Mobile controls** — Race in landscape. Steer on the left and drift, boost and brake on the right. Reset sits halfway up the left edge. The nitro bar reaches the center mark for one tank and turns gold for Super Nitro. Auto gas is on by default. Hold Brake to slow down, then keep holding to reverse.
+
+Open **Touch layout** in the driving guide, lobby or solo pause menu. Drag a button to move it, then adjust its size and angle. Switch off Auto gas to show the gas pedal. Tap **Save** to keep your settings in this browser for this site.
 
 You can remap the keys. Your browser saves your language, controls and personal bests for each circuit. Switching browsers or site addresses may give you a separate set of records.
 
@@ -122,3 +124,5 @@ Run `npm test` from the project root. For self-hosted rooms, see the [deployment
 Share the [game link](https://icedud.github.io/apex-kart/) with friends. Personal playtesting and private races are welcome. The code is public for review. Public hosting, redistribution and commercial use require separate permission. See the [playtest license](./LICENSE.md#english).
 
 <p align="center"><sub>© 2026 IceDuD　·　Thanks to the <a href="https://github.com/peers/peerjs/blob/master/LICENSE">PeerJS 1.5.5</a> community for supporting online play.</sub></p>
+**Launch from the Home Screen** — On iPhone or iPad, open the game in Safari and choose Share → Add to Home Screen. Keep Open as Web App enabled if shown. Open the new icon and tap **Enter Game** to reach Race Setup. Stay online during the first launch. Once the game is cached, Race AI and Time Trial work offline on all four tracks. Multiplayer requires a network. The app and browser may store records separately.
+

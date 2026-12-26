@@ -391,12 +391,15 @@ class RaceView {
    throw Error(tr('浏览器未开启 WebGL 2，请启用图形加速后重试。','WebGL 2 is unavailable. Enable graphics acceleration in your browser and try again.'));
   }
   this.studio=studio;
+  this.touchStudio=studio&&matchMedia('(pointer:coarse)').matches;
   this.multisampled=gl.getParameter(gl.SAMPLES)>1;
   this.reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
   this.main=compile(gl,vert,frag());
-  this.sun=compile(gl,vert,'#version 300 es\nprecision highp float;void main(){}');
-  this.fx=compile(gl,particlesV,particlesF);
-  this.fxBuf=gl.createBuffer();
+  if(!studio){
+   this.sun=compile(gl,vert,'#version 300 es\nprecision highp float;void main(){}');
+   this.fx=compile(gl,particlesV,particlesF);
+   this.fxBuf=gl.createBuffer();
+  }
   this.trails=[];this.sparks=[];this.tick=0;this.history=[];this.oldImpact=[0,0];
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
   this.karts=[0,1].map(i=>{const m=new Mesh();m.kind=2;buildKart(m,i);return this.upload(m)});
@@ -428,8 +431,10 @@ class RaceView {
   gl.useProgram(this.main.p);
   gl.uniform1i(this.main.u.grain,1);gl.uniform1i(this.main.u.shade,0);gl.uniform1i(this.main.u.studio,+studio);
   gl.uniformMatrix4fv(this.main.u.sunSpace,false,this.sunSpace);
-  this.marks=new Mesh();this.markBuf=gl.createBuffer();
-  if(!studio)this.select(sim);
+  if(!studio){
+   this.marks=new Mesh();this.markBuf=gl.createBuffer();
+   this.select(sim);
+  }
  }
  select(sim){
   if(sim.id===this.sim?.id)return;
@@ -460,20 +465,22 @@ class RaceView {
   for(let j=0;j<3;j++){gl.enableVertexAttribArray(j);gl.vertexAttribPointer(j,j===2?4:3,gl.FLOAT,false,40,j*12)}
   gl.drawArrays(gl.TRIANGLES,0,mesh.n);
  }
- begin(eye,aim,fov,tilt=0,program=this.main){
+ begin(eye,aim,fov,tilt=0,program=this.main,box){
   const {gl}=this,{p,u}=program,can=gl.canvas;
-  const w=can.clientWidth,h=can.clientHeight;
+  const w=box?.width??can.clientWidth,h=box?.height??can.clientHeight;
   if(!w||!h)return;
-  const d=min(2,window.devicePixelRatio||1,Math.sqrt((this.studio?1450000:2350000)/(w*h)));
+  const budget=this.touchStudio?560000:this.studio?1450000:this.touchDemo?1100000:2350000;
+  const d=min(this.touchStudio?1.5:this.touchDemo?1.35:2,window.devicePixelRatio||1,Math.sqrt(budget/(w*h)));
   if(can.width!==Math.round(w*d)||can.height!==Math.round(h*d)){can.width=Math.round(w*d);can.height=Math.round(h*d)}
   gl.viewport(0,0,can.width,can.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);
   const proj=projection(fov,w/h,this.studio?.05:.095);
   this.matrix=mul(proj,view(eye,aim,tilt));this.size=proj[5]*can.height*.5;
   gl.uniformMatrix4fv(u.matrix,false,this.matrix);gl.uniform3fv(u.eye,eye);gl.uniform1f(u.time,this.tick);
  }
- showcase(i,a,h=.27){
-  const can=this.gl.canvas,dist=max(5.84,6.9*can.clientHeight/max(1,can.clientWidth));
-  this.begin([sin(a)*dist*cos(h),.78+sin(h)*dist,cos(a)*dist*cos(h)],[0,.7,0],29);
+ showcase(i,a,h=.27,box){
+  const can=this.gl.canvas;
+  const dist=max(5.84,6.9*(box?.height??can.clientHeight)/max(1,box?.width??can.clientWidth));
+  this.begin([sin(a)*dist*cos(h),.78+sin(h)*dist,cos(a)*dist*cos(h)],[0,.7,0],29,0,this.main,box);
   this.draw(this.karts[i],identity)
  }
  reset(){

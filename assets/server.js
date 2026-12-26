@@ -61,21 +61,25 @@ function invitations() {
 }
 // Only browser resources in the game distribution are public. Extra files in
 // the project or assets directory are never implicitly downloadable.
-const staticFiles = new Set(['index.html', ...[
-  'mark.svg','style.css','race.css','app.js','lang.js','peer.js','match.js','netplay.js','bindings.js','island.js',
+const staticFiles = new Set(['index.html','manifest.webmanifest','sw.js', ...[
+  'pwa.js','app-nav.js','pwa.css','launch.css','launch.js','launch-art.js','launch-sound.js','launch-flyby.wav','apple-touch-icon.png','icon-192.png','icon-512.png',
+  'mark.svg','style.css','story.css','story.js','sprint.webp','sprint-tall.webp','race.css','app.js','lang.js','peer.js','match.js','netplay.js','bindings.js','touch-layout.js','touch.js','touch.css','island.js',
   'karts.js','render.js','rivals.js','road.js','sim.js','sound.js','timing.js','worlds.js',
   'tape.js','review.js','review.css','portable.js','friends.js','board.js','board.css',
   'alpine.webp','canyon.webp','circuit.webp','coast.webp','dusk.webp','neon.webp','sunset.webp',
-  'phone-zh.webp','phone-en.webp','duel.js','duel.webp'
+  'phone-zh.webp','phone-en.webp','exhibition.js','duel.js','duel.webp','grid.webp'
 ].map(name => 'assets/' + name)]);
 const types = {
   '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8',
   '.js':'text/javascript; charset=utf-8', '.json':'application/json; charset=utf-8',
-  '.webp':'image/webp', '.svg':'image/svg+xml'
+  '.webmanifest':'application/manifest+json; charset=utf-8',
+  '.png':'image/png', '.wav':'audio/wav','.webp':'image/webp', '.svg':'image/svg+xml'
 };
 async function serve(req, res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy','no-referrer');
+  // Revalidate the manifest, worker and shell together. Offline copies
+  // live in the worker's versioned Cache Storage, not the HTTP cache.
   res.setHeader('Cache-Control','no-cache');
   if (req.url.startsWith('/api/')) return leaderboard(req,res);
   if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405).end();

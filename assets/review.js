@@ -152,6 +152,7 @@
  const stamp=t=>RaceTiming.time(t).slice(0,-2);
  let tape,view,result,backToResults,frame,last,at,seat,shot,rate,playing,muted,drag;
  let recording=null,trackName,pinch=null,shareGhost=null;
+ let exhibition=null,lastDisplay=0;
  const active=()=>!!tape;
  const running=()=>playing&&!drag&&menu.hidden&&sheet.hidden&&!document.hidden;
  function showLap(single,boardRow,fromPage=false){
@@ -259,15 +260,25 @@
  details.onclick=()=>{if(active()&&!recording)setDetails(stats.hidden)};
  function draw(dt){
   const state=tape.sample(at);
+  // Only the landing-page demonstration uses the lighter mobile renderer.
+  // Switch back before the first frame is captured by the video encoder.
+  view.touchDemo=!!exhibition?.touch&&!recording;
   view.race(state,seat,dt,shot,null,zoom.valueAsNumber/100);
-  if(!stats.hidden)showStats(state);
   const note=$('dualNote');
-  note.hidden=shot!==6||view.dualActive;
+  const finished=exhibition && at>=exhibition.finish;
+  note.hidden=!finished&&(shot!==6||view.dualActive);
   if(!note.hidden){
-   const text=T('两车相距较远，暂跟随 ','Gap too wide · Following ')+(seat?'02':'01');
+   const text=finished?exhibition.label:T('两车相距较远，暂跟随 ','Gap too wide · Following ')+(seat?'02':'01');
    if(note.textContent!==text)note.textContent=text
   }
   if(running())sound.update(state,seat,dt);
+  // The seek bar and readouts can run below camera frame rate.
+  if(view.touchDemo){
+   const now=performance.now();
+   if(dt && at<tape.duration && now-lastDisplay<40)return;
+   lastDisplay=now
+  }
+  if(!stats.hidden)showStats(state);
   clock()
  }
  function tick(now){
@@ -530,6 +541,7 @@
  };
  function stop(){
   if(!active())return;
+  view.touchDemo=false;exhibition=null;panel.classList.remove('touchDemo');
   cancelAnimationFrame(frame);
   recording?.encoder?.cancel();recording=pinch=null;releaseDownload();
   exportButton.hidden=menu.hidden=sheet.hidden=$('filmProgress').hidden=true;panel.removeAttribute('data-recording');
@@ -591,6 +603,14 @@
   exportButton.title=shareGhost?T('分享回放','Share replay'):videoLabel;
   exportButton.setAttribute('aria-label',exportButton.title);
   showLap(args.single,args.boardRow,args.fromPage);
+  if(args.fromPage && result.cars.length===2 && result.cars.every(c=>Number.isFinite(c.finish))){
+   const [red,blue]=result.cars.map(c=>c.finish);
+   const gap=Math.abs(Math.round(red*1000)-Math.round(blue*1000));
+   const winner=blue<red?T('蓝车率先冲线','Blue wins'):T('红车率先冲线','Red wins');
+   exhibition={touch:matchMedia('(pointer:coarse)').matches,finish:Math.min(red,blue),
+    label:gap?winner+T(' · 快 ',' by ')+(gap/1000).toFixed(3)+T(' 秒',' s'):T('并列冲线','Dead heat')};
+   panel.classList.toggle('touchDemo',exhibition.touch)
+  }
   shot=Number(shots.find(btn=>!btn.hidden).dataset.shot);
   at=Math.max(0,Math.min(args.startAt||0,tape.duration));
   rate=rates.indexOf(1);playing=true;panel.hidden=false;trackName=args.track;

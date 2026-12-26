@@ -79,25 +79,43 @@ const watchdog=setTimeout(()=>{console.error('Timed out');process.exit(1)},10000
 (async()=>{
   const lan=boot({}),pub=boot({PUBLIC_ORIGIN:origin+'/'}),prod=boot({NODE_ENV:'production'});
   assert.throws(()=>boot({PUBLIC_ORIGIN:origin+'/wrong-path'}));
-  const files=['index.html',...[
-    'mark.svg','style.css','race.css','app.js','lang.js','peer.js','match.js','netplay.js','bindings.js','island.js','karts.js','render.js',
+  const files=['index.html','manifest.webmanifest','sw.js',...[
+    'pwa.js','app-nav.js','pwa.css','launch.css','launch.js','launch-art.js','launch-sound.js','launch-flyby.wav','apple-touch-icon.png','icon-192.png','icon-512.png',
+    'mark.svg','style.css','story.css','story.js','sprint.webp','sprint-tall.webp','race.css','app.js','lang.js','peer.js','match.js','netplay.js','bindings.js','touch-layout.js','touch.js','touch.css','island.js','karts.js','render.js',
     'rivals.js','road.js','sim.js','sound.js','timing.js','worlds.js','alpine.webp','canyon.webp',
-    'circuit.webp','coast.webp','dusk.webp','neon.webp','sunset.webp','phone-zh.webp','phone-en.webp','duel.js','duel.webp',
+    'circuit.webp','coast.webp','dusk.webp','neon.webp','sunset.webp','phone-zh.webp','phone-en.webp','exhibition.js','duel.js','duel.webp','grid.webp',
     'tape.js','review.js','review.css','portable.js','friends.js','board.js','board.css'
   ].map(f=>'assets/'+f)];
   // Verify the actual versioned URLs too, including newly added scripts and
   // styles that an existing server might reject before they reach the page.
   const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
-  const resources=html.matchAll(/(?:src|href)="(assets\/[^"]+\.(?:js|css)(?:\?[^"]*)?)"/g);
+  const resources=html.matchAll(/(?:src|href)="(?:\.\/)?((?:assets\/[^"]+\.(?:js|css|png)|manifest\.webmanifest)(?:\?[^"]*)?)"/g);
   for(const [,url] of resources){
     const r=await request(lan,'/'+url);
     assert.equal(r.status,200,'LAN page asset '+url);
     assert.deepEqual(r.body,fs.readFileSync(path.join(root,url.split('?')[0])));
   }
+  const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png',
+    '.wav':'audio/wav','.webp':'image/webp','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
   for (const name of files){
     const r=await request(pub,'/'+name);
     assert.equal(r.status,200,name);
+    assert.equal(r.headers['content-type'].split(';')[0],mime[path.extname(name)],name);
+    assert.equal(r.headers['x-content-type-options'],'nosniff',name);
+    assert.equal(r.headers['cache-control'],'no-cache',name);
     assert.deepEqual(r.body,fs.readFileSync(path.join(root,name)));
+    if(name.endsWith('.png')){
+      const edge=name==='assets/apple-touch-icon.png'?180:Number(name.match(/icon-(\d+)/)[1]);
+      assert.equal(r.body.subarray(0,8).toString('hex'),'89504e470d0a1a0a',name);
+      assert.equal(r.body.readUInt32BE(16),edge,name);
+      assert.equal(r.body.readUInt32BE(20),edge,name);
+    }
+    if(name==='sw.js'||name==='manifest.webmanifest'){
+      assert.ok(r.headers.etag,name);
+      const check=await request(pub,'/'+name+'?v=1',{headers:{'If-None-Match':r.headers.etag}});
+      assert.equal(check.status,304,name);
+      assert.equal(check.body.length,0,name);
+    }
   }
   const page=await request(pub,'/?room=123456');
   assert.equal(page.status,200);assert.equal(page.headers['referrer-policy'],'no-referrer');
@@ -106,10 +124,11 @@ const watchdog=setTimeout(()=>{console.error('Timed out');process.exit(1)},10000
   assert.equal((await request(pub,'/assets/coast.webp',{headers:{Range:'bytes=0-30'}})).status,206);
   for(const name of ['/.env','/.git/config','/assets/','/assets/server.js','/assets/%73erver.js','/assets/board-store.js','/board-v1.json',
     '/assets/hidden.js','/assets/settings.json','/package.json','/assets/../index.html','/%','/assets/sim.js.map',
-    '/foo/index.html','/assets%5Capp.js','/assets/app.js%00']){
+    '/foo/index.html','/assets%5Capp.js','/assets/app.js%00','/assets/sw.js','/assets/../sw.js',
+    '/assets/other.png','/test/pwa-cache.test.js','/private.webmanifest']){
     assert.equal((await request(pub,name)).status,404,name);
   }
-  console.log('PASS',files.length,'game files, invitation, HEAD, range, private paths');
+  console.log('PASS',files.length,'game files, PWA headers, icons, revalidation, invitation, HEAD, range, private paths');
   assert.deepEqual((await info(lan)).urls,['http://'+syntheticLAN+':8633']);
   const proxy={'X-Forwarded-Host':domain,'X-Forwarded-Proto':'https'};
   for (const [host,opts] of [[lan,{addr:'192.0.2.1'}],[lan,{headers:proxy}],

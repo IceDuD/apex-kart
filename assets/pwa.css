@@ -1,0 +1,82 @@
+/* Keep the install suggestion in the document flow, away from the race. */
+#iosHint{background:#f5f5f7;color:#19191c;border-bottom:1px solid #090a1012}
+.hintInner{display:flex;align-items:center;gap:11px;width:min(92%,1110px);min-height:70px;margin:auto;padding:9px 0}
+.hintInner img{border-radius:23%;box-shadow:0 1px 5px #1d24411a}
+.hintInner div{min-width:0;line-height:1.3}
+.hintInner strong{display:block;font:italic 900 15px/1.2 Arial,sans-serif;letter-spacing:-.03em}
+.hintInner span{font-size:13px;color:#64646b}
+#iosHow{margin-left:auto;background:var(--blue);color:white;border-radius:24px;
+ padding:8px 15px;font-size:14px;line-height:1.35;font-weight:600;flex:none;min-height:36px}
+#iosDismiss{width:40px;height:44px;display:grid;place-items:center;flex:none;color:#73747d}
+#iosDismiss .ico{width:17px;height:17px}
+#iosDone{margin-top:8px;color:#236bb8;min-height:38px;width:100%;font-size:14px}
+@media(max-width:440px){
+ .hintInner{gap:8px;width:94%}
+ .hintInner img{width:35px;height:35px}
+ #iosDismiss{width:32px}
+ #iosHow{padding:7px 11px;font-size:13px}
+ .hintInner span{font-size:12px;display:block;margin-top:2px}
+}
+@media(max-width:360px){.hintInner img{display:none}}
+@media(orientation:landscape) and (max-height:540px){
+ .hintInner{width:var(--page-width,86%);min-height:56px;padding-block:5px}
+ .hintInner img{width:34px;height:34px}
+ .hintInner div{display:flex;gap:10px;align-items:center}
+}
+@media(display-mode:standalone),(display-mode:fullscreen){#iosHint{display:none}}
+/* An installed launch uses the starting grid behind the race setup sheet.
+   Visiting the site in a tab keeps the ordinary product page. */
+html.appLaunch #lobby::backdrop{
+ background:linear-gradient(165deg,#06132b48,#050e26bd),url(grid.webp) center 56% / cover no-repeat;
+ backdrop-filter:none;-webkit-backdrop-filter:none
+}
+html.appLaunch #lobby{
+ max-height:calc(100dvh - max(8px,env(safe-area-inset-top)) - max(8px,env(safe-area-inset-bottom)));
+ max-width:calc(100vw - max(12px,env(safe-area-inset-left)) - max(12px,env(safe-area-inset-right)));
+ inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+ margin:auto
+}
+html.appLaunch #race{overscroll-behavior:none}
+.appOffline .controlsPane #lobbyText{display:none}
+.appOffline #multi{opacity:.68}
+#offlineNotice{margin-top:0;color:#664800}
+#appPanel{
+ width:min(405px,92vw);max-height:92dvh;padding:26px;margin:auto;background:white;
+ overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scroll-padding-block:18px
+}
+#appPanel .close{color:#343438;background:#efeff2;box-shadow:none}
+.appHeading{display:flex;align-items:center;gap:13px;padding-right:22px}
+.appHeading img{border-radius:23%}
+.appHeading b{font:italic 900 13px/1.1 Arial,sans-serif;letter-spacing:-.02em;color:#535363}
+.appHeading h3{font-size:clamp(20px,5.5vw,25px);line-height:1.14;letter-spacing:-.04em}
+#appIntro{margin-block:17px 14px;color:#54545e;font-size:15px}
+#appSteps{list-style:none;counter-reset:steps;margin:0 0 19px;padding:0;font-size:15px}
+#appSteps li{display:flex;gap:10px;align-items:baseline;margin:10px 0;line-height:1.45}
+#appSteps li>span{min-width:0}
+#appSteps strong{font-weight:600;white-space:nowrap}
+#appSteps svg{display:inline-block;vertical-align:-.23em;width:1.3em;height:1.3em;margin-inline:.16em .28em;
+ fill:none;stroke:var(--blue);stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+#appSteps li:before{counter-increment:steps;content:counter(steps);flex:0 0 21px;text-align:center;background:#edf3ff;color:#1456bd;
+ font-size:13px;line-height:21px;font-weight:700;border-radius:50%}
+#appAction{margin:0;font-size:16px;height:46px}
+@media(max-height:540px) and (orientation:landscape){
+ #appPanel{width:min(630px,94vw);padding:19px 24px}
+ #appPanel[open]{display:grid;grid-template-columns:1fr 1.14fr;column-gap:23px;align-items:center}
+ .appHeading{grid-area:1/1;padding-right:0;align-self:end}
+ .appHeading img{width:46px;height:46px}
+ .appHeading h3{font-size:19px}
+ #appIntro{grid-area:2/1;margin:10px 0;font-size:14px;align-self:start}
+ #appSteps{grid-area:1/2/3/3;margin:0;padding-right:28px;font-size:14px}
+ #iosDone{grid-area:3/1;margin-top:8px}
+ #appAction{grid-area:3/2;margin-top:8px}
+}
+@media(max-width:560px) and (orientation:landscape) and (max-height:540px){
+ #appPanel[open]{column-gap:14px}
+ #appSteps strong{white-space:normal}
+ #appSteps li{gap:7px}
+}
+@media(max-height:355px) and (orientation:landscape){
+ #appSteps li{margin:5px 0}
+ #appPanel{padding:14px 17px}
+ #appAction{height:39px}
+}

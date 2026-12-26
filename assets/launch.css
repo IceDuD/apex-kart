@@ -1,0 +1,19 @@
+/* Only the film turns. Rotate within the viewport when the OS keeps an
+   installed web app in portrait, without changing the page below it. */
+html.kartStarting,html.kartStarting body{overflow:hidden;overscroll-behavior:none}
+#kartLaunch{
+ position:fixed;top:0;left:0;z-index:2147483646;overflow:hidden;isolation:isolate;
+ width:100vw;height:100vh;height:100dvh;touch-action:none;user-select:none;-webkit-user-select:none;
+ -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+ color:#fff;background:#0c1328;transform-origin:0 0
+}
+#launchFilm{display:block;width:100%;height:100%}
+#launchAudio{
+ position:absolute;display:grid;place-items:center;top:max(10px,env(safe-area-inset-top,0px));
+ right:max(14px,env(safe-area-inset-right,0px));width:44px;height:44px;
+ color:white;border-radius:50%;background:#07153755;border:1px solid #ffffff38
+}
+@media(orientation:portrait){
+ #kartLaunch{width:100vh;width:100dvh;height:100vw;transform:translateX(100vw) rotate(90deg)}
+ #launchAudio{top:max(10px,env(safe-area-inset-right,0px));right:max(14px,env(safe-area-inset-bottom,0px))}
+}
