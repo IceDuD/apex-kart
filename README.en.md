@@ -124,3 +124,5 @@ Run `npm test` from the project root. For self-hosted rooms, see the [deployment
 Share the [game link](https://icedud.github.io/apex-kart/) with friends. Personal playtesting and private races are welcome. The code is public for review. Public hosting, redistribution and commercial use require separate permission. See the [playtest license](./LICENSE.md#english).
 
 <p align="center"><sub>© 2026 IceDuD　·　Thanks to the <a href="https://github.com/peers/peerjs/blob/master/LICENSE">PeerJS 1.5.5</a> community for supporting online play.</sub></p>
+**Launch from the Home Screen** — On iPhone or iPad, open the game in Safari and choose Share → Add to Home Screen. Keep Open as Web App enabled if shown. Launch from the new icon to go straight to Race Setup. Stay online until you see “Offline ready”, then play Race AI and Time Trial on all four tracks without a connection. Multiplayer requires a network. The app and browser may store records separately.
+

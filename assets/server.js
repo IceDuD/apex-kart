@@ -61,7 +61,8 @@ function invitations() {
 }
 // Only browser resources in the game distribution are public. Extra files in
 // the project or assets directory are never implicitly downloadable.
-const staticFiles = new Set(['index.html', ...[
+const staticFiles = new Set(['index.html','manifest.webmanifest','sw.js', ...[
+  'pwa.js','pwa.css','apple-touch-icon.png','icon-192.png','icon-512.png',
   'mark.svg','style.css','race.css','app.js','lang.js','peer.js','match.js','netplay.js','bindings.js','touch-layout.js','touch.js','touch.css','island.js',
   'karts.js','render.js','rivals.js','road.js','sim.js','sound.js','timing.js','worlds.js',
   'tape.js','review.js','review.css','portable.js','friends.js','board.js','board.css',
@@ -71,11 +72,14 @@ const staticFiles = new Set(['index.html', ...[
 const types = {
   '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8',
   '.js':'text/javascript; charset=utf-8', '.json':'application/json; charset=utf-8',
-  '.webp':'image/webp', '.svg':'image/svg+xml'
+  '.webmanifest':'application/manifest+json; charset=utf-8',
+  '.png':'image/png', '.webp':'image/webp', '.svg':'image/svg+xml'
 };
 async function serve(req, res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy','no-referrer');
+  // Revalidate the manifest, worker and shell together. Offline copies
+  // live in the worker's versioned Cache Storage, not the HTTP cache.
   res.setHeader('Cache-Control','no-cache');
   if (req.url.startsWith('/api/')) return leaderboard(req,res);
   if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405).end();

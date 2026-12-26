@@ -465,6 +465,10 @@ function networkError(message){
  }else if(lobby.open)openLobby(message)
 }
 function connect(code){
+ if(direct&&navigator.onLine===false){
+  $('#info').textContent=T('当前离线。联网后即可创建或加入房间。','You’re offline. Reconnect to create or join a room.');
+  return
+ }
  if(!served){
   const link=document.createElement('a');
   link.href='https://icedud.github.io/apex-kart/?lang='+window.kartLang+'&setup=online';
@@ -535,7 +539,8 @@ async function lockRace(session){
 }
 async function enterLandscape(){
  const session=++landscapeSession;
- if(!coarseInput.matches || !screen.orientation?.lock)return;
+ if(!coarseInput.matches)return;
+ // Fullscreen and orientation lock are independent capabilities on iPad.
  if(!document.fullscreenElement && document.fullscreenEnabled && race.requestFullscreen &&
     navigator.userActivation?.isActive!==false){
   try{await race.requestFullscreen()}catch{}

@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "APEX KART",
+  "short_name": "APEX KART",
+  "description": "四条赛道，三圈决胜。与 AI 较量，或挑战自己的最快圈。",
+  "lang": "zh-CN",
+  "scope": "./",
+  "start_url": "./?launch=app",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#0c1328",
+  "theme_color": "#0c1328",
+  "categories": ["games", "sports"],
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
