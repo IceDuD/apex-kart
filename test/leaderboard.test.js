@@ -15,6 +15,7 @@ const Tape = require('../assets/tape.js');
 const entry = require.resolve('../assets/server.js');
 const boot = compileFunction(fs.readFileSync(entry,'utf8'), ['require','__dirname','process','setInterval','console']);
 const load = createRequire(entry);
+const raceTimes = (...lapsMs) => ({lapsMs,timeMs:lapsMs.reduce((sum,t)=>sum+t,0)});
 
 function scratch(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(),'apex-kart-board-'));
@@ -64,7 +65,8 @@ function host(directory) {
   }
   const register = name => request('/api/register',{name});
   const publish = (token,overrides={}) => request('/api/lap',{
-    rules:Sim.rules,mode:'race',source:'solo',track:0,timeMs:22000,...overrides
+    rules:Sim.rules,mode:'race',source:'solo',track:0,
+    ...(overrides.mode === 'trial' ? {} : raceTimes(24000,21000,21000)),...overrides
   },token);
   return {request,register,publish};
 }
@@ -80,7 +82,7 @@ test('the board is opt-in on /info, durable, private on disk and outside the web
   assert.equal((await a.publish(account.token)).body.status,'improved');
   const b = host(dir);
   assert.equal((await b.request('/info?board=1')).body.boardId,one.body.boardId);
-  assert.equal((await b.publish(account.token,{timeMs:23000})).body.status,'slower');
+  assert.equal((await b.publish(account.token,raceTimes(23000,22000,22000))).body.status,'slower');
   const data = fs.readFileSync(path.join(dir,'board-v1.json'),'utf8');
   assert.ok(!data.includes(account.token));
   for (const url of ['/assets/board-store.js','/assets/board-v1.json','/board-v1.json'])
@@ -107,28 +109,32 @@ test('fixed names are normalised and claimed atomically, not trusted from lap pa
   assert.equal(profile.body.records.length,1);
   assert.deepEqual(Object.keys(profile.body).sort(),['name','records']);
   assert.deepEqual(Object.keys(profile.body.records[0]).sort(),
-    ['hasGhost','id','mode','name','rank','source','timeMs','track']);
+    ['hasGhost','id','lapsMs','mode','name','rank','source','timeMs','track']);
   assert.equal((await request('/api/player?name=Other')).status,404);
 });
 
 test('lobbies share PBs, race and trial stay separate, tied times share ranks, and filters page correctly', async t=>{
   const {request,register,publish} = host(scratch(t));
   const [a,b,c] = await Promise.all(['Blaze','Nova','雪鹰'].map(async name=>(await register(name)).body.token));
-  await Promise.all([publish(a,{timeMs:22100}),publish(a,{timeMs:20500,source:'online'}),publish(a,{timeMs:22000})]);
-  await publish(b,{timeMs:20500});
-  await publish(c,{timeMs:20999});
+  // The fastest individual lap (19.000) does not win this board.
+  await Promise.all([publish(a,raceTimes(25000,19000,23000)),
+    publish(a,{...raceTimes(23000,21000,20500),source:'online'}),publish(a,raceTimes(24000,21000,21000))]);
+  await publish(b,raceTimes(24000,20500,20000));
+  await publish(c,raceTimes(23999,21000,20000));
   await publish(a,{timeMs:22222,mode:'trial',source:'trial'});
-  await publish(a,{timeMs:33000,track:2});
+  await publish(a,{...raceTimes(34000,33000,33000),track:2});
   const top = await request('/api/board?track=0&mode=race');
   assert.equal(top.headers['cache-control'],'no-store');
   assert.equal(top.body.total,3);
-  assert.deepEqual(top.body.rows.map(r=>[r.timeMs,r.rank]),[[20500,1],[20500,1],[20999,3]]);
+  assert.deepEqual(top.body.rows.map(r=>[r.timeMs,r.rank]),[[64500,1],[64500,1],[64999,3]]);
   const page = await request('/api/board?track=0&mode=race&limit=1&offset=2');
-  assert.deepEqual(page.body,{total:3,leaderMs:20500,rows:[top.body.rows[2]]});
+  assert.deepEqual(page.body,{total:3,leaderMs:64500,rows:[top.body.rows[2]]});
   const {records} = (await request('/api/player?name=blaze')).body;
   assert.deepEqual(records.map(r=>[r.track,r.mode,r.source,r.timeMs]),[
-    [0,'race','online',20500],[0,'trial','trial',22222],[2,'race','solo',33000]
+    [0,'race','online',64500],[0,'trial','trial',22222],[2,'race','solo',100000]
   ]);
+  assert.deepEqual(records[0].lapsMs,[23000,21000,20500]);
+  assert.ok(!Object.hasOwn(records[1],'lapsMs'));
 });
 
 test('replays match their lap and circuit, can be attached later, and expire on a new PB', async t=>{
@@ -142,7 +148,7 @@ test('replays match their lap and circuit, can be attached later, and expire on 
   const ghost = tape.lastGhost(), timeMs = Math.round(state.cars[0].lapTimes[0]*1000);
   const data = {mode:'trial',source:'trial',timeMs};
   assert.ok(ghost);
-  for (const bad of [{...data,timeMs:timeMs-2},{...data,track:1},{timeMs}])
+  for (const bad of [{...data,timeMs:timeMs-2},{...data,track:1},{}])
     assert.equal((await publish(token,{...bad,ghost})).body.error,'ghost');
   const first = (await publish(token,data)).body.record;
   assert.equal(first.hasGhost,false);
@@ -164,28 +170,110 @@ test('replays match their lap and circuit, can be attached later, and expire on 
   assert.deepEqual(fs.readdirSync(dir),['board-v1.json']);
 });
 
-test('a multiplayer lap uploaded by the blue seat replays the same driver and time from the combined board', async t=>{
-  const {request,register,publish} = host(scratch(t));
+test('three complete laps are required even for a time-only race entry', async t=>{
+  const {register,publish} = host(scratch(t));
+  const {token} = (await register('Runner')).body;
+  for (const bad of [{lapsMs:undefined},{lapsMs:null},{lapsMs:'66000'},
+    raceTimes(22000),raceTimes(33000,33000),raceTimes(22000,22000,22000,22000),
+    raceTimes(0,33000,33000),raceTimes(150,33000,32850),raceTimes(23500.5,21000,21499.5),
+    {timeMs:65998},{timeMs:66002},{timeMs:21000},{lapsMs:['24000',21000,21000]}])
+    assert.equal((await publish(token,bad)).body.error,'invalid');
+  assert.equal((await publish(token,{timeMs:66001})).body.status,'improved');
+  assert.equal((await publish(token,{timeMs:65999})).body.status,'improved');
+});
+
+test('the blue driver posts a full two-kart race, including the later finish of the other driver', async t=>{
+  const dir = scratch(t), {request,register,publish} = host(dir);
   const {token} = (await register('Blue')).body;
   const race = Sim.create('online'), tape = new Tape.Replay();
+  tape.record(race);
   while (race.cars.some(c=>c.finish===null) && race.time < 180) {
     Sim.step(race,[Sim.bot(race,0,2),Sim.bot(race,1,4)]);
     tape.record(race);
   }
   tape.finish(race);
-  const blue = race.cars[1], timeMs = Math.round(blue.lapTimes[1]*1000);
-  const ghost = Tape.raceGhost(Sim,tape,1,1,blue);
+  const [red,blue] = race.cars;
+  const timeMs = Math.round(blue.finish*1000), lapsMs = blue.lapTimes.map(t=>Math.round(t*1000));
+  const entry = {source:'online',timeMs,lapsMs};
+  const ghost = Tape.raceFilm(Sim,tape,1,race);
   assert.ok(ghost);
-  const {body} = await publish(token,{source:'online',timeMs,ghost});
-  assert.equal(body.status,'improved');
+  assert.ok(red.finish > blue.finish);
+  const mismatch = [lapsMs[0]-1,lapsMs[1]+1,lapsMs[2]];
+  const offByOne = timeMs === lapsMs.reduce((s,t)=>s+t,0)+1 ? timeMs-1 : timeMs+1;
+  for (const bad of [{lapsMs:mismatch},{timeMs:offByOne},{track:1},
+    {ghost:Tape.raceFilm(Sim,tape,0,race)},{ghost:Tape.raceGhost(Sim,tape,1,1,blue)}])
+    assert.equal((await publish(token,{...entry,ghost,...bad})).body.error,'ghost');
+  const first = (await publish(token,entry)).body;
+  assert.equal(first.status,'improved');
+  assert.equal(first.record.hasGhost,false);
+  assert.equal((await publish(token,{...entry,source:'solo',ghost})).body.status,'slower');
+  const extra = JSON.stringify({...JSON.parse(ghost),private:'private-room-data'});
+  const {body} = await publish(token,{...entry,ghost:extra});
+  assert.equal(body.status,'attached');
+  assert.equal(body.record.id,first.record.id);
   assert.equal(body.record.hasGhost,true);
+  assert.equal(body.record.timeMs,timeMs);
+  assert.deepEqual(body.record.lapsMs,lapsMs);
   const {rows} = (await request('/api/board?track=0&mode=race')).body;
   assert.deepEqual(rows,[body.record]);
-  const file = (await request('/api/replay?id='+rows[0].id)).body.ghost;
-  const lap = Tape.readBoardGhost(Sim,file);
-  assert.equal(lap.mode,'race');
-  assert.equal(Math.round(lap.duration*1000),timeMs);
-  assert.equal(lap.track.sample(5).cars.length,1);
+  const file = (await host(dir).request('/api/replay?id='+rows[0].id)).body.ghost;
+  assert.ok(!file.includes('private-room-data'));
+  const film = Tape.readRaceFilm(Sim,file);
+  assert.equal(film.player,1);
+  assert.equal(Math.round(film.state.cars[1].finish*1000),timeMs);
+  assert.equal(Math.round(film.state.cars[0].finish*1000),Math.round(red.finish*1000));
+  assert.equal(film.track.sample(5).cars.length,2);
+  assert.ok(film.duration >= red.finish-.001);
+});
+
+test('a finished driver can share the race after a DNF by the rival', async t=>{
+  const {register,publish} = host(scratch(t));
+  const {token} = (await register('Finish')).body;
+  const state = Sim.create('online'), tape = new Tape.Replay();
+  const [driver,other] = state.cars;
+  while ((driver.finish===null || state.time-driver.finish<20) && state.time<180) {
+    Sim.step(state,[Sim.bot(state,0,4),{}]);
+    tape.record(state);
+  }
+  tape.finish(state);
+  assert.ok(driver.finish > 0 && other.finish === null);
+  const ghost = Tape.raceFilm(Sim,tape,0,state);
+  assert.ok(ghost);
+  const entry = {source:'online',timeMs:Math.round(driver.finish*1000),
+    lapsMs:driver.lapTimes.map(t=>Math.round(t*1000)),ghost};
+  const result = (await publish(token,entry)).body;
+  assert.equal(result.status,'improved');
+  assert.ok(result.record.hasGhost);
+});
+
+test('pre-upgrade trial records, replays and account keys survive but single-lap races are isolated', async t=>{
+  const dir = scratch(t), old = host(dir);
+  const {token} = (await old.register('Vintage')).body;
+  const state = Sim.create('trial'), tape = new Tape.Trial(Sim);
+  while (!state.cars[0].lapTimes.length && state.time < 100) {
+    Sim.step(state,[Sim.bot(state,0)]);
+    tape.record(state);
+  }
+  const ghost = tape.lastGhost(), timeMs = Math.round(state.cars[0].lapTimes[0]*1000);
+  const data = {mode:'trial',source:'trial',timeMs,ghost};
+  const trial = (await old.publish(token,data)).body.record;
+  const index = path.join(dir,'board-v1.json');
+  const saved = JSON.parse(fs.readFileSync(index,'utf8'));
+  saved.laps[0].rules = 'awakening-v3';
+  saved.laps.push({...saved.laps[0],id:'legacy',mode:'race',source:'online'});
+  fs.writeFileSync(path.join(dir,'lap-legacy.json'),ghost);
+  fs.writeFileSync(index,JSON.stringify(saved));
+  const {request,publish} = host(dir);
+  assert.equal((await request('/api/board?track=0&mode=race')).body.total,0);
+  assert.equal((await request('/api/replay?id=legacy')).status,404);
+  assert.deepEqual((await request('/api/player?name=vintage')).body.records,[trial]);
+  assert.deepEqual((await request('/api/board?track=0&mode=trial')).body.rows,[trial]);
+  assert.ok((await request('/api/replay?id='+trial.id)).body.ghost);
+  assert.equal((await publish(token,data)).body.status,'slower');
+  assert.equal((await publish(token)).body.status,'improved');
+  assert.equal((await request('/api/board?track=0&mode=race')).body.total,1);
+  assert.equal((await request('/api/replay?id=legacy')).status,404);
+  assert.ok(fs.existsSync(path.join(dir,'lap-legacy.json')));
 });
 
 test('accept only same-origin JSON writes, limit requests and reject invalid times, sources and rules', async t=>{
@@ -194,6 +282,7 @@ test('accept only same-origin JSON writes, limit requests and reject invalid tim
   assert.equal((await request('/api/register',{name:'Anon'},null,{'Content-Type':'text/plain'})).status,415);
   assert.equal((await register('abcd'.repeat(300))).status,413);
   const {token} = (await register('Anon')).body;
+  assert.equal((await publish(token,{ghost:'x'.repeat(Tape.raceFileLimit+4096)})).status,413);
   for (const bad of [{timeMs:12},{timeMs:100000000},{timeMs:20000.1},{track:4},{mode:'trial'},{source:'trial'}])
     assert.equal((await publish(token,bad)).body.error,'invalid');
   assert.equal((await publish(token,{rules:'old'})).body.error,'rules');

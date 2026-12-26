@@ -8,9 +8,9 @@
   const laps = 3, halfWidth = .84, halfLength = 1.30;
   const boostDuration=1.85, boostCapacity=2, goldDuration=2.8;
   const resetDistance=10, phaseDuration=3;
-  const draftDuration=2, slipDuration=.65;
+  const draftDuration=1, slipDuration=1.05, draftCooldown=6, draftRange=65;
   // Shared room rules, independent of the track and visual ghost format.
-  const rules='awakening-v3';
+  const rules='awakening-v4';
 
   // Arc-length parameterization keeps lap timing and scenery spacing consistent.
   const circuits = [
@@ -214,7 +214,7 @@
   function car(i,trial=false) {
     const offset=trial ? 0 : i ? 1.95 : -1.95;
     return {...at(-5,offset),vx:0,vz:0,yaw:0,steer:0,roll:0,impact:0,hitX:0,hitZ:0,
-      drift:0,recovery:0,charge:0,boost:0,gold:0,draft:0,slip:0,phased:0,progress:-5,offset,lap:1,finish:null,lapTimes:[],
+      drift:0,recovery:0,charge:0,boost:0,gold:0,draft:0,slip:0,draftLock:0,phased:0,progress:-5,offset,lap:1,finish:null,lapTimes:[],
       startTime:trial?null:0,splits:[],invalid:false,invalidLaps:[],
       gas:false,brake:false,boostHeld:false,resetHeld:false,stuck:0};
   }
@@ -236,42 +236,58 @@
       c.invalidLaps.push(c.lap);
     }
     Object.assign(c,p,{offset:o,vx:0,vz:0,yaw:0,steer:0,roll:0,impact:0,hitX:0,hitZ:0,
-      drift:0,recovery:0,boost:0,gold:0,draft:0,slip:0,phased:phaseDuration,stuck:0});
+      drift:0,recovery:0,boost:0,gold:0,draft:0,slip:0,draftLock:0,phased:phaseDuration,stuck:0});
   }
-
-  // Use race progress for ordering and the road-relative line for alignment.
-  // This follows bends without granting a tow across a hairpin or a divider.
-  function following(c,leader) {
+  // Use unwrapped distance along the road, not the chord across a bend.
+  // Both karts must be driving the same route, including at a shortcut.
+  function draftRate(c,leader) {
     const gap=leader.progress-c.progress;
-    if(gap<=0 || gap>34 || abs(c.offset-leader.offset)>2.25) return false;
-    const distance=hypot(leader.x-c.x,leader.z-c.z);
-    if(distance<4 || distance>18 ||
-       inBoostLane(c.progress,c.offset)!==inBoostLane(leader.progress,leader.offset)) return false;
-    const a=at(c.progress).angle,b=at(leader.progress).angle;
-    const forward=(k,t)=>k.vx*sin(t)+k.vz*cos(t)>12 && cos(k.angle-t)>.65;
-    return forward(c,a) && forward(leader,b) && cos(a-b)>.62;
+    if(gap<=0 || gap>draftRange+12 || leader.phased>0 || leader.finish!==null ||
+       inBoostLane(c.progress,c.offset)!==inBoostLane(leader.progress,leader.offset)) return -1;
+    const forward=(k,t)=>k.vx*sin(t)+k.vz*cos(t)>12 && cos(k.angle-t)>.50;
+    if(!forward(c,at(c.progress).angle)||!forward(leader,at(leader.progress).angle)) return -1;
+    // A lane change bleeds charge gradually. Avoid rewarding bumper contact
+    // or instantly handing a boost back to the kart that just got passed.
+    if(gap<2.8 || gap>draftRange || leader.slip>0) return 0;
+    const side=abs(c.offset-leader.offset);
+    const line=clamp((6.5-side)/4,0,1);
+    const reach=clamp((gap-19)/(draftRange-19),0,1);
+    return line*(1-0.72*reach);
   }
+  const blockedPass=(c,leader)=>leader.progress-c.progress<10 && abs(c.offset-leader.offset)<2.2;
   function updateDraft(c,leader,h) {
+    if(c.draftLock>0){
+      c.draftLock=max(0,c.draftLock-h);
+      c.slip=c.draft=0;
+      return;
+    }
     if(c.finish!==null || c.phased>0 || c.brake) {
+      if(c.slip>0)c.draftLock=draftCooldown;
       c.draft=c.slip=0;
       return;
     }
     if(c.slip>0) {
       c.slip=c.slip>h+1e-9 ? c.slip-h : 0;
+      if(c.slip===0)c.draftLock=draftCooldown;
       c.draft=0;
       return;
     }
     c.slip=0;
-    if(leader.phased>0 || leader.finish!==null || !following(c,leader)) {
-      c.draft=0;
-      return;
-    }
-    c.draft=(c.draft||0)+h;
+    const rate=draftRate(c,leader);
+    if(rate<0){c.draft=0;return}
+    if(rate===0){c.draft=max(0,c.draft-h*0.42);return}
+    c.draft=min(draftDuration,c.draft+h*rate);
     if(c.draft+1e-9<draftDuration) return;
+    c.draft=draftDuration;
+    // Hold a full charge through a tight corner and when tucked right
+    // under the rear bumper. Moving out to pass releases it.
+    if(blockedPass(c,leader)) return;
+    const turn=wrap(at(c.progress+24).angle-at(c.progress).angle);
+    if(abs(turn)>0.45) return;
     c.draft=0;
     c.slip=slipDuration;
     // A short kick along the existing velocity, independent of both tanks.
-    const speed=hypot(c.vx,c.vz), scale=1+clamp(58-speed,0,4.5)/speed;
+    const speed=hypot(c.vx,c.vz), scale=1+clamp(58-speed,0,4.25)/speed;
     c.vx*=scale; c.vz*=scale;
   }
 
@@ -432,7 +448,10 @@
     const intensity=clamp((approach-1.25)/13,0,1);
     // A kart-to-kart impulse still moves and rotates both bodies. Only
     // an actual hard barrier strike interrupts a running burst.
-    if(rail && intensity>.55) c.boost=c.gold=c.slip=c.draft=0;
+    if(rail && intensity>.55){
+      if(c.slip>0)c.draftLock=draftCooldown;
+      c.boost=c.gold=c.slip=c.draft=0;
+    }
     if(intensity>c.impact) {
       c.impact=intensity; c.hitX=r.x; c.hitZ=r.z;
     }
@@ -665,7 +684,7 @@
     const choose=globalThis.rivalInput||externalAI;
     return typeof choose==='function'?choose(sim,state,index,level):basicBot(state,index);
   }
-  const sim={id,rules,recordId,track,width,length,laps,boostCapacity,boostDuration,goldDuration,draftDuration,slipDuration,resetDistance,phaseDuration,spacing,bounds,cuts,forTrack,at,height,shortcut,shortcutAt,inBoostLane,boostingInLane,laneOffset,create,basicBot,bot,step};
+  const sim={id,rules,recordId,track,width,length,laps,boostCapacity,boostDuration,goldDuration,draftDuration,slipDuration,draftCooldown,draftRange,blockedPass,resetDistance,phaseDuration,spacing,bounds,cuts,forTrack,at,height,shortcut,shortcutAt,inBoostLane,boostingInLane,laneOffset,create,basicBot,bot,step};
   return sim;
   }
   const Sim=forTrack();

@@ -44,16 +44,18 @@ For a first run, choose **Azure Coast → Race AI → Rookie**. Hold drift throu
 
 One host starts the Node game server. Choose **Leaderboard** on the lobby photo, then **Copy link** to invite friends on the same network. You can also share the LAN address from the launcher. Keep the server running. Each host has a separate board. Offline HTML and the stable GitHub Pages site do not share results.
 
-1. Each circuit has **AI & multiplayer** and **Time trial** standings. Choose **Post lap** on the results screen or pause a time trial. Pick a valid lap, or post a local best from the board.
+1. **AI & multiplayer** ranks three-lap race times per circuit. Finish all three laps and select **Post race**. **Time trial** ranks single laps. Pause to **Post lap** and choose a valid lap. Both boards also let you post a local best.
 2. Claim a permanent nickname on the first post. Names are unique per server, case insensitive and 2–16 letters, digits, underscores or hyphens. The account key lives in this browser at this address. Clearing site data loses access. Other devices or addresses do not sign in automatically.
-3. Visitors can see your name and time. Sharing a ghost is optional and includes only your kart on that lap. A recording gap may leave only the time available. Each board keeps your fastest lap. A tie to the millisecond lets you add a missing replay. A faster time replaces the old entry and replay.
-4. Select a name or search for an exact nickname to see all of that driver's ranks. Replay a lap with camera, speed and seek controls, then return to the same list.
+3. By default, only your nickname and times are shared. Optionally include both karts’ paths and times from the start to the end of the race, including an unfinished run by a rival. The rival’s name and account stay private. Time trials can include a solo ghost. Each board keeps your best time. You can attach a replay to a matching result. A faster time replaces the previous result and replay.
+4. Select a name or search for an exact nickname to see that driver's ranks and lap times. Watch replays with camera, speed and seek controls, then return to the same list.
 
-These are self-reported laps between friends. The server checks basic timing bounds, rule versions and submitted trajectories. It cannot verify all driving inputs. Use a trusted host. See [DEPLOY.md](DEPLOY.md) for storage and deployment.
+Upgrades keep accounts and time trial records. Old single-lap race results stay off the three-lap board. After the host restarts the server, all drivers should reload the game.
+
+These are self-reported results between friends. The server checks basic timing bounds, rule versions and submitted trajectories. It cannot verify all driving inputs. Use a trusted host. See [DEPLOY.md](DEPLOY.md) for storage and deployment.
 
 ## Chase your ghost and review a race
 
-**Drafting** — Follow the same line 4–18 m behind your rival in an AI or multiplayer race. Hold the blue trail for 2 seconds to trigger a free 0.65-second burst. A gold outline around the driver and kart identifies who got the boost, both live and in replays. Moving out of the wake or braking resets the timer. Kart contact still transfers momentum but keeps nitro running. Hard wall strikes outside a boost strip interrupt it.
+**Drafting** — In AI and multiplayer races, follow the blue wake within 65 m. A close, aligned line charges in about a second. Brief detours drain charge gradually. Braking or resetting clears it. The burst waits for a corner exit or, if you’re tucked under the rear bumper, for you to pull out. It adds 1.05 seconds of acceleration on top of any active nitro, then cools down for 6 seconds. A gold outline highlights the kart and driver both live and in replays. Kart contact keeps nitro running. Hard wall strikes outside a boost strip interrupt it.
 
 **Time Trial · Best lap ghost** — Turn on **Show best lap ghost** before the start. The pause menu lists the current ghost’s source and lap time above the **Show ghost** switch. Complete a valid lap, then cross the line alongside a translucent blue kart on your next lap. It cannot collide with you or affect the clock. Try braking a little later and see who pulls ahead on the exit.
 

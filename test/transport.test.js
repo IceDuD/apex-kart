@@ -29,14 +29,16 @@ async function setup(fallback) {
       if(fallback==='legacy' && !i) {delete msg.frames;delete msg.round;delete msg.ack;}
       if(fallback==='v1' && !i && msg.type==='room') msg.frames=1;
       if(fallback==='v2' && !i && msg.type==='room') msg.frames=2;
+      if(fallback==='v3' && !i && msg.type==='room') msg.frames=3;
       if(['legacy','v1','v2'].includes(fallback) && !i && msg.state) {
-        for(const car of msg.state.cars) {delete car.draft;delete car.slip}
+        for(const car of msg.state.cars) {delete car.draft;delete car.slip;delete car.draftLock}
       }
       if((fallback==='legacy'||fallback==='v1') && !i && msg.state) {
         for(const car of msg.state.cars) {delete car.gold;delete car.phased}
       }
       links[1-i].emit('data',JSON.stringify(msg))};
     if(fallback!=='none'&&!(fallback==='one'&&i))c.peerConnection={createDataChannel(name,opts){
+      assert.equal(name,'kart-frames-v4');
       assert.deepEqual(opts,{id:23,ordered:false,negotiated:true,maxRetransmits:0});
       if(fallback==='error')throw new Error();
       const dc=dcs[i]={readyState:'open',bufferedAmount:0,send(data){binary.push(data)},close(){this.readyState='closed';this.onclose()}};
@@ -104,13 +106,15 @@ async function basic() {
   host.close();guest.close();
 }
 async function others(){
-  for(const fallback of ['none','one','error','legacy','v1','v2']) {
+  for(const fallback of ['none','one','error','legacy','v1','v2','v3']) {
     const {read,host,guest,binary,match,links}=await setup(fallback);
     if(fallback==='v1') links[1].send(JSON.stringify({type:'frames',round:1}));
     if(fallback==='v2') links[1].send(JSON.stringify({type:'frames',round:1,version:2}));
+    if(fallback==='v3') links[1].send(JSON.stringify({type:'frames',round:1,version:3}));
     const s=sim.create('online');s.time=1;
     send(match,s,3);
     assert.equal(binary.length,0);assert.equal(read.at(-1).state.time,1);
+    assert.deepEqual(read.at(-1).state.cars.map(c=>c.draftLock),[0,0]);
     assert.deepEqual(read.at(-1).ack,fallback==='legacy'?undefined:[6,3]);
     if(fallback!=='legacy'){
       s.time=2;match.emit({type:'state',state:s,ack:[1,-1]});
@@ -131,7 +135,7 @@ test('a full timing history and two active wake timers fit into one snapshot',as
     lapTimes:[30,31,32],invalidLaps:[1,2,3],splits:Array(9).fill(10)
   });
   state.cars[0].slip=.4;
-  state.cars[1].draft=.2;
+  state.cars[1].draftLock=sim.draftCooldown;
   send(match,state,1);
   const data=binary[0];
   assert.equal(data.byteLength,720);
@@ -139,14 +143,14 @@ test('a full timing history and two active wake timers fit into one snapshot',as
   assert.deepEqual(read.at(-1).state,JSON.parse(JSON.stringify(state)));
   host.close();guest.close();
 });
-test('draft and slip survive a dropped frame, out-of-order delivery and reliable fallback',async()=>{
+test('draft, slip and cooldown survive a dropped frame, out-of-order delivery and reliable fallback',async()=>{
   const {read,host,guest,binary,dcs,match}=await setup();
   const s=sim.create('online'), c=s.cars[1];
   s.time=9.9;
   send(match,s,0);
   assert.equal(binary.pop().byteLength,464);
   s.time=10;
-  c.draft=1.98;
+  c.draft=.98;
   send(match,s,1);
   assert.equal(binary[0].byteLength,472);
   dcs[1].onmessage({data:binary[0]});
@@ -161,22 +165,37 @@ test('draft and slip survive a dropped frame, out-of-order delivery and reliable
   dcs[1].onmessage({data:binary[2]});
   dcs[1].onmessage({data:binary[1]});
   assert.deepEqual(read.at(-1).state,JSON.parse(JSON.stringify(s)));
+  s.time+=c.slip;
+  c.slip=0;
+  c.draftLock=sim.draftCooldown;
+  send(match,s,4);
+  assert.equal(binary[3].byteLength,472);
+  dcs[1].onmessage({data:binary[3]});
+  dcs[1].onmessage({data:binary[2]});
+  assert.deepEqual(read.at(-1).state,JSON.parse(JSON.stringify(s)));
+  const badMask=binary[3].slice(0), view=new DataView(badMask);
+  view.setFloat64(8,s.time+1);
+  view.setFloat64((4+22+1)*8,256); // Unknown flag in the first car's mask.
+  dcs[1].onmessage({data:badMask});
+  assert.equal(read.at(-1).state.time,s.time);
   for(const fallback of [false,true]){
     if(fallback) now+=700;
     const n=read.length;
-    for(const bad of [{draft:NaN},{draft:-.1},{draft:2.1},{slip:Infinity},{slip:-.1},{slip:.66},
-        {draft:1,slip:.2},{slip:undefined},{draft:undefined,slip:undefined}]) {
+    for(const bad of [{draft:NaN},{draft:-.1},{draft:1.1},{slip:Infinity},{slip:-.1},{slip:sim.slipDuration+.01},
+        {draftLock:-.1},{draftLock:sim.draftCooldown+.01},{draftLock:undefined},
+        {draft:.1,draftLock:1},{slip:.1,draftLock:1},{draft:1,slip:.2},
+        {slip:undefined},{draft:undefined,slip:undefined}]) {
       const invalid=structuredClone(s);
       invalid.time+=1;
       Object.assign(invalid.cars[0],bad);
-      send(match,invalid,4);
+      send(match,invalid,5);
       if(!fallback) dcs[1].onmessage({data:binary.at(-1)});
       assert.equal(read.length,n);
     }
   }
   s.time+=.1;
-  c.slip-=.1;
-  send(match,s,5);
+  c.draftLock-=.1;
+  send(match,s,6);
   assert.deepEqual(read.at(-1).state,JSON.parse(JSON.stringify(s)));
   host.close();guest.close();
 });

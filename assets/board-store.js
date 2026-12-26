@@ -21,27 +21,55 @@ function nickname(raw) {
 }
 const trackOK = track => Number.isInteger(track) && track >= 0 && track < 4;
 const modeOK = mode => mode === 'race' || mode === 'trial';
-const active = row => row.rules === Sim.rules;
+// v3 stored a single lap under "race". Keep the old files for rollback, but
+// exclude them everywhere, including direct replay links and late attachments.
+// A solo time trial is unaffected by the change to two-kart slipstreams.
+function active(row) {
+  if (row.mode === 'trial')
+    return row.rules === Sim.rules || (Sim.rules === 'awakening-v4' && row.rules === 'awakening-v3');
+  return row.mode === 'race' && row.rules === Sim.rules &&
+    Array.isArray(row.lapsMs) && row.lapsMs.length === Sim.laps;
+}
 
-function lapData(body) {
-  const {rules,track,mode,source,timeMs,ghost} = body;
+const millis = seconds => Math.round(seconds * 1000);
+const sameLaps = (a,b) => a.length === b.length && a.every((time,i) => time === b[i]);
+
+function replayText(sim, record, ghost) {
+  const race = record.mode === 'race';
+  let film;
+  try { film = race ? Tape.readRaceFilm(sim,ghost) : Tape.readBoardGhost(sim,ghost); }
+  catch { reject(400,'ghost'); }
+  const limit = race ? Tape.raceFileLimit : Tape.ghostFileLimit;
+  if (typeof film?.text !== 'string' || Buffer.byteLength(film.text) > limit) reject(400,'ghost');
+  if (race) {
+    // Playback may continue well after the uploader crossed the line.
+    const driver = film.state.cars[film.player];
+    if (!Number.isFinite(driver?.finish) || millis(driver.finish) !== record.timeMs ||
+        !sameLaps(record.lapsMs,driver.lapTimes.map(millis))) reject(400,'ghost');
+  } else if (film.mode !== 'trial' || millis(film.duration) !== record.timeMs) reject(400,'ghost');
+  return film.text;
+}
+
+function entryData(body) {
+  const {rules,track,mode,source,timeMs,lapsMs,ghost} = body;
   if (rules !== Sim.rules) reject(409,'rules');
   if (!trackOK(track) || !modeOK(mode) ||
       !(mode === 'trial' ? source === 'trial' : source === 'solo' || source === 'online')) reject(400);
   const sim = Sim.forTrack(track);
   // Match the duration envelope checked by the ghost reader, even if the
   // driver submits the time alone (100 m/s upper bound, at most 24 hours).
-  if (!Number.isInteger(timeMs) || timeMs < Math.round(sim.length / 100 * 1000) || timeMs > 86400000)
-    reject(400);
-  let text = null;
-  if (ghost != null) {
-    let lap;
-    try { lap = Tape.readBoardGhost(sim,ghost); } catch { reject(400,'ghost'); }
-    if (!lap || lap.mode !== mode || Math.round(lap.duration * 1000) !== timeMs ||
-        typeof lap.text !== 'string' || lap.text.length > Tape.ghostFileLimit) reject(400,'ghost');
-    text = lap.text;
+  const minimum = millis(sim.length / 100);
+  const validTime = ms => Number.isInteger(ms) && ms >= minimum && ms <= 86400000;
+  if (!validTime(timeMs)) reject(400);
+  const record = {rules,track,mode,source,timeMs};
+  if (mode === 'race') {
+    // Round each lap and the finish independently. Three rounded laps
+    // can differ from the rounded finish by a single millisecond.
+    if (!Array.isArray(lapsMs) || lapsMs.length !== sim.laps || !lapsMs.every(validTime) ||
+        Math.abs(lapsMs.reduce((sum,t)=>sum+t,0)-timeMs) > 1) reject(400);
+    record.lapsMs = lapsMs;
   }
-  return {rules,track,mode,source,timeMs,text};
+  return {...record,text:ghost == null ? null : replayText(sim,record,ghost)};
 }
 
 // Keep the public shape explicit. Equal milliseconds share a place.
@@ -49,10 +77,12 @@ function ranked(laps,track,mode) {
   let previous, rank;
   return laps.filter(row => active(row) && row.track === track && row.mode === mode)
     .sort((a,b) => a.timeMs - b.timeMs)
-    .map(({id,name,timeMs,source,bytes},i) => {
+    .map(({id,name,timeMs,source,bytes,lapsMs},i) => {
       if (timeMs !== previous) rank = i + 1;
       previous = timeMs;
-      return {id,name,timeMs,source,hasGhost:bytes > 0,rank,track,mode};
+      const result = {id,name,timeMs,source,hasGhost:bytes > 0,rank,track,mode};
+      if (mode === 'race') result.lapsMs = lapsMs;
+      return result;
     });
 }
 
@@ -121,11 +151,12 @@ function createStore(directory, root) {
       const player = data.players.find(p => p.key === key);
       if (!player) reject(401,'auth');
       const {name} = player;
-      const {text,...lap} = lapData(body);
+      const {text,...lap} = entryData(body);
       const {track,mode,timeMs} = lap;
       const previous = data.laps.find(r => active(r) && r.name === name && r.track === track && r.mode === mode);
       const personal = laps => ranked(laps,track,mode).find(r => r.name === name);
-      const attach = previous && previous.timeMs === timeMs && !previous.bytes && !!text;
+      const attach = previous && previous.timeMs === timeMs && !previous.bytes && !!text &&
+        previous.source === lap.source && (mode === 'trial' || sameLaps(previous.lapsMs,lap.lapsMs));
       if (previous && previous.timeMs <= timeMs && !attach)
         return {status:'slower',record:personal(data.laps)};
       const row = {...lap,name,id:attach ? previous.id : randomUUID(),bytes:text ? Buffer.byteLength(text) : 0};
@@ -228,7 +259,8 @@ module.exports = function createBoard({directory, root, allowedOrigin}) {
         quota(ip,'publish');
         const bearer = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization || '');
         if (!bearer) reject(401,'auth');
-        result = await store.publish(digest(bearer[1]),await parseBody(req,Tape.ghostFileLimit+4096));
+        const max = Math.max(Tape.raceFileLimit,Tape.ghostFileLimit)+4096;
+        result = await store.publish(digest(bearer[1]),await parseBody(req,max));
       } else if (req.method === 'GET' && ['/api/board','/api/player','/api/replay'].includes(route)) {
         quota(ip,'read');
         result = await store.read(route,new URL(req.url,'http://localhost').searchParams);

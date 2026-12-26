@@ -5,7 +5,7 @@
   const frame = 1 / 60, clamp = (x, a, b) => Math.max(a, Math.min(x, b));
   const angle = x => Math.atan2(Math.sin(x), Math.cos(x));
   const visual = ['x','z','angle','vx','vz','yaw','steer','roll','impact','hitX','hitZ',
-                  'drift','progress','offset','gas','brake','stuck','boost','charge','gold','phased','draft','slip'];
+                  'drift','progress','offset','gas','brake','stuck','boost','charge','gold','phased','draft','slip','draftLock'];
   function held(car) {
     return {gas:car.gas, brake:car.brake, steer:Math.abs(car.steer) < .1 ? 0 : car.steer,
             drift:Math.abs(car.drift) > .15, boost:car.boostHeld, reset:car.resetHeld};
@@ -71,7 +71,7 @@
       if(now-this.arrived>250 && this.previous) return this.previous;
       const horizon=clamp(this.clock-s.time+this.lead,0,.24);
       const predicted={mode:'online',time:s.time,cars:s.cars.map(c=>({
-        gold:0,phased:0,draft:0,slip:0,...c,lapTimes:c.lapTimes.slice(),splits:c.splits.slice(),invalidLaps:c.invalidLaps.slice()
+        gold:0,phased:0,draft:0,slip:0,draftLock:0,...c,lapTimes:c.lapTimes.slice(),splits:c.splits.slice(),invalidLaps:c.invalidLaps.slice()
       }))};
       const inputs=s.cars.map(held);
       let local=this.confirmed && now-this.confirmed.at<650?this.confirmed.input:inputs[this.seat];
@@ -99,7 +99,7 @@
       const cars=s.cars.map((official,i)=>{
         const c={...official}, p=predicted.cars[i], prev=this.previous?.cars[i];
         for(const key of visual) c[key]=p[key];
-        if(official.draft===undefined)c.draft=c.slip=0;
+        if(official.draft===undefined)c.draft=c.slip=c.draftLock=0;
         const reset=this.legacy ? official.resetHeld : p.phased>0 && !prev?.phased;
         if(prev && dt>0 && dt<.09 && !reset && !official.finish) {
           // Decay small corrections in motion. A reset or a large correction

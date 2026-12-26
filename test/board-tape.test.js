@@ -2,7 +2,8 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const Sim = require('../assets/sim.js');
-const {Trial,Replay,readBoardGhost,readGhost,raceGhost,exportGhost} = require('../assets/tape.js');
+const {Trial,Replay,readBoardGhost,readGhost,raceGhost,exportGhost,
+  raceFilm,readRaceFilm,raceFileLimit} = require('../assets/tape.js');
 
 function recordedRace(sim, online = false) {
   const state = sim.create(online ? 'online' : 'pve');
@@ -18,8 +19,114 @@ function recordedRace(sim, online = false) {
     if (!online || (n % 2 === 0 && n % 14 !== 0)) replay.record(state);
   }
   replay.finish(state);
-  return {replay,cars:state.cars};
+  return {replay,cars:state.cars,state};
 }
+
+test('race films keep both complete runs on one clock, including lost packets and resets', () => {
+  for (let id = 0; id < 4; id++) {
+    const sim = Sim.forTrack(id), online = id % 2 === 1;
+    const {replay,cars,state} = recordedRace(sim,online);
+    const count = replay.track.frames.length;
+    const player = online ? 1 : 0;
+    const text = raceFilm(sim,replay,player,state);
+    assert.ok(text && Buffer.byteLength(text) < raceFileLimit, 'missing film on track ' + id);
+    const film = readRaceFilm(sim,text);
+    assert.equal(film.player,player);
+    assert.equal(film.duration,state.time);
+    assert.equal(film.text,text);
+    assert.equal(replay.track.frames.length,count);
+    assert.ok(film.track.frames.length < count);
+    const {track} = film;
+    for (const [i,source] of cars.entries()) {
+      const result = film.state.cars[i];
+      assert.deepEqual(result.lapTimes,source.lapTimes);
+      assert.deepEqual(result.splits,source.splits);
+      assert.equal(result.finish,source.finish);
+      assert.equal(track.sample(0).cars[i].progress,-5);
+      assert.equal(track.sample(source.finish-.1).cars[i].finish,null);
+      assert.equal(track.sample(film.duration).cars[i].finish,source.finish);
+      for (const frame of track.frames.filter((_,j) => j % 47 === 0)) {
+        const recorded = track.sample(frame.time).cars[i];
+        const raw = replay.track.frames.find(f => Math.abs(f.time-frame.time) < .00051).cars[i];
+        for (const key of ['x','z','progress','charge','drift','draft','slip','gold','boost','phased'])
+          assert.ok(Math.abs(recorded[key]-raw[key]) < .00051, key + ' on track ' + id);
+      }
+    }
+    if (online) assert.ok(track.frames.some(f => f.cars[1].phased > 2.8));
+    assert.ok(track.frames.some(f => f.cars.some(c => c.gold > 0)));
+  }
+});
+
+test('a legal reset survives separate millisecond rounding of snapshot times and phase', () => {
+  const state = Sim.create('online'), replay = new Replay();
+  let next = 2;
+  for (let frame = 1; state.time < 160 && state.cars.some(c => c.finish === null); frame++) {
+    const red = state.cars[0], input = Sim.bot(state,0,4);
+    if (red.splits.length === 2 && !red.phased) input.reset = true;
+    Sim.step(state,[input,Sim.bot(state,1,1)]);
+    if (frame === next) {
+      replay.record(state);
+      next += (frame * 13 + 92) % 11 === 0 ? 7 : 2;
+    }
+  }
+  replay.finish(state);
+  assert.ok(replay.track.frames.some(f => f.cars[0].phased > 2.9));
+  assert.ok(raceFilm(Sim,replay,0,state));
+});
+
+test('only the finisher can publish a race with a partial rival run through the DNF timeout', () => {
+  const state = Sim.create('online'), replay = new Replay();
+  const [red,blue] = state.cars;
+  while (state.time < 160 && (blue.finish === null || state.time - blue.finish < 20)) {
+    Sim.step(state,[red.lapTimes.length ? {brake:true} : Sim.bot(state,0,2),Sim.bot(state,1,4)]);
+    replay.record(state);
+  }
+  assert.equal(raceFilm(Sim,replay,1,state),null);
+  replay.finish(state);
+  assert.equal(raceFilm(Sim,replay,0,state),null);
+  const film = readRaceFilm(Sim,raceFilm(Sim,replay,1,state));
+  assert.ok(film.duration >= blue.finish + 20);
+  assert.equal(film.state.cars[0].finish,null);
+  assert.equal(film.state.cars[0].lapTimes.length,1);
+  assert.equal(film.track.sample(film.duration).cars[0].finish,null);
+  assert.equal(film.state.cars[1].finish,blue.finish);
+  replay.track.frames.splice(100,30);
+  assert.equal(raceFilm(Sim,replay,1,state),null);
+});
+
+test('public races validate both sets of timing gates and strip unrelated data', () => {
+  const {state,replay} = recordedRace(Sim);
+  state.cars[1].id = 'private';
+  state.room = 'private';
+  const text = raceFilm(Sim,replay,0,state);
+  assert.ok(text && !text.includes('private'));
+  const file = JSON.parse(text);
+  file.token = 'private';
+  file.cars[0].nickname = 'private';
+  assert.equal(readRaceFilm(Sim,JSON.stringify(file)).text,text);
+  assert.throws(() => readGhost(Sim,text), /invalid/);
+  assert.throws(() => readBoardGhost(Sim,text), /invalid/);
+  assert.throws(() => readRaceFilm(Sim.forTrack(1),text), /track/);
+  assert.throws(() => readRaceFilm(Sim,text.padEnd(raceFileLimit+1)), /invalid/);
+  for (const change of [
+    f => f.player = 2,
+    f => f.rules = 'other-rules',
+    f => f.cars.pop(),
+    f => f.cars[0].lapTimes[2] -= 1,
+    f => f.cars[1].finish = null,
+    f => { f.cars[1].splits[0] += 1; f.cars[1].splits[1] -= 1; },
+    f => f.frames[0][4] = 0,
+    f => f.frames[10][18] = 1001,
+    f => f.frames[400][21] += 5000,
+    f => f.frames[50].push('anything'),
+    f => f.frames.splice(50,20),
+    f => f.frames.pop()
+  ]) {
+    const altered = JSON.parse(text);
+    change(altered);
+    assert.throws(() => readRaceFilm(Sim,JSON.stringify(altered)), /invalid/, change.toString());
+  }
+});
 
 test('each podium lap clips one seat to its own timing gates on every circuit', () => {
   for (let id = 0; id < 4; id++) {

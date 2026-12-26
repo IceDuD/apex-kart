@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const t = window.kartT;
-  // Keep peers using the previous nitro balance out of these rooms.
+  // Only match peers using the same driving rules.
   const prefix = 'apex-kart-icedud-'+globalThis.Sim.rules+'-';
   const random = () => crypto.getRandomValues(new Uint32Array(1))[0];
   const code = () => String(100000 + random() % 900000);
@@ -39,12 +39,12 @@
   }
   // Only opt into the unordered channel if both ends use the same layout.
   // Older releases keep exchanging ordered JSON, which carries named fields.
-  const frameVersion = 3;
+  const frameVersion = 4;
   const physics = ['x','z','vx','vz','yaw','angle','roll','progress','offset','drift',
     'charge','boost','lap','impact','hitX','hitZ','steer','stuck','startTime','recovery'];
   const frameFields = [...physics,'gold','phased'];
   const switches = ['invalid','gas','brake','boostHeld','resetHeld'];
-  const draftFlag = 1 << switches.length, slipFlag = draftFlag << 1;
+  const draftFlag = 1 << switches.length, slipFlag = draftFlag << 1, lockFlag = slipFlag << 1;
   const records = [['lapTimes',3],['invalidLaps',3],['splits',9]];
   const validAck = a => Array.isArray(a) && a.length === 2 && a.every(n => Number.isSafeInteger(n) && n >= 0);
   function validState(s, layout) {
@@ -54,10 +54,11 @@
         (layout < 2 ? c.gold === undefined && c.phased === undefined :
           number(c.gold) && c.gold >= 0 && c.gold <= c.boost &&
           number(c.phased) && c.phased >= 0 && c.phased <= globalThis.Sim.phaseDuration) &&
-        (layout < 3 ? c.draft === undefined && c.slip === undefined :
+        (layout < 3 ? c.draft === undefined && c.slip === undefined && c.draftLock === undefined :
           number(c.draft) && c.draft >= 0 && c.draft <= globalThis.Sim.draftDuration &&
           number(c.slip) && c.slip >= 0 && c.slip <= globalThis.Sim.slipDuration &&
-          (c.draft === 0 || c.slip === 0)) &&
+          number(c.draftLock) && c.draftLock >= 0 && c.draftLock <= globalThis.Sim.draftCooldown &&
+          (c.draft > 0) + (c.slip > 0) + (c.draftLock > 0) <= 1) &&
         switches.every(k => typeof c[k] === 'boolean') &&
         (c.finish === null || (number(c.finish) && c.finish >= 0)) &&
         records.every(([k,max]) => Array.isArray(c[k]) && c[k].length <= max && c[k].every(number)));
@@ -65,7 +66,7 @@
 
   // A four-word header, then both karts with their finish, switch mask and
   // record lengths. Each independent snapshot preserves exact JS doubles.
-  // The two wake timers are mutually exclusive. Only an active kart uses
+  // The three wake timers are mutually exclusive. Only an active kart uses
   // another word, so the usual two-car packet keeps its original size.
   const minFrameBytes = 8 * (4 + 2 * (frameFields.length + 2 + records.length));
   const maxFrameBytes = minFrameBytes + 16 * (1 + records.reduce((n,[,limit]) => n+limit,0));
@@ -76,9 +77,11 @@
       let mask = switches.reduce((bits,k,i) => bits | (+car[k] << i),0);
       if (car.draft !== 0) mask |= draftFlag;
       if (car.slip !== 0) mask |= slipFlag;
+      if (car.draftLock !== 0) mask |= lockFlag;
       values.push(car.finish ?? -1, mask);
       if (mask & draftFlag) values.push(car.draft);
-      if (mask & slipFlag) values.push(car.slip);
+      else if (mask & slipFlag) values.push(car.slip);
+      else if (mask & lockFlag) values.push(car.draftLock);
       for (const [key] of records) values.push(car[key].length,...car[key]);
     }
     const data = new DataView(new ArrayBuffer(values.length*8));
@@ -95,11 +98,14 @@
       const car = {};
       for (const key of frameFields) car[key] = read();
       const finish = read(), mask = read();
-      if (!Number.isInteger(mask) || mask < 0 || mask >= (draftFlag | slipFlag)) return;
+      if (!Number.isInteger(mask) || mask < 0 || mask >= (lockFlag << 1)) return;
+      const timer = mask & (draftFlag | slipFlag | lockFlag);
+      if (timer && (timer & (timer - 1))) return; // Multiple active timers.
       car.finish = finish === -1 ? null : finish;
       switches.forEach((k,j) => car[k] = !!(mask & (1 << j)));
       car.draft = mask & draftFlag ? read() : 0;
       car.slip = mask & slipFlag ? read() : 0;
+      car.draftLock = mask & lockFlag ? read() : 0;
       for (const [key,max] of records) {
         const length = read();
         if (!Number.isInteger(length) || length < 0 || length > max) return;
@@ -122,6 +128,7 @@
       });
     }
     dispatch(msg) {
+      if (this.layout < 3 && msg.state) for (const car of msg.state.cars) car.draftLock = 0;
       if (this.readyState === 1) this.onmessage?.({data:JSON.stringify(msg)});
     }
     fail(message) {

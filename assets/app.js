@@ -642,8 +642,11 @@ function modal(title,copy,label,fn){
  $('#ghostSavePause').hidden=!(trialTape?.duration&&paused);
  $('#watchReplay').hidden=!(raceOver&&replayTape?.duration>0);
  $('#openAnalysis').hidden=!raceOver;
- $('#postLap').hidden=!(raceOver||phase==='trial'&&paused)||
-  !state.cars[player].lapTimes.some((t,i)=>t>0&&!state.cars[player].invalidLaps.includes(i+1));
+ const driver=state?.cars[player];
+ $('#postLap').hidden=raceOver
+  ?!Number.isFinite(driver.finish)||driver.lapTimes.length!==Sim.laps
+  :phase!=='trial'||!paused||!driver.lapTimes.some((t,i)=>t>0&&!driver.invalidLaps.includes(i+1));
+ $('#postLap span').textContent=raceOver?T('上传成绩','Post race'):T('上传圈速','Post lap');
  $('#analysisNotice').hidden=true;
  $('#cover .pad').scrollTop=0;
  $('#raceNotice').hidden=true;
@@ -729,7 +732,7 @@ function finish(){
  watchingAI=false;$('#aiWatch').hidden=true;$('#hud').hidden=false;
  cancelAnimationFrame(anim);paused=false;raceOver=true;replayTape.finish(state);updateHud();
  const c=state.cars[player],o=state.cars[1-player],win=ahead(c,o);
- KartBoard.keepRace(Sim,phase,replayTape,player,c);
+ KartBoard.keepRace(Sim,phase,replayTape,player,state);
  const fastest=Number.isFinite(chronos.pb)?T('\n个人最快圈　','\nBest lap　')+duration(chronos.pb):'';
  const vs=opponentName(),other=o.finish===null?T('未完赛','DNF'):duration(o.finish);
  modal(win?T('率先冲线！','You win!'):T('第 2 名','2nd place'),T('你的用时　','Your time　')+(c.finish===null?T('未完赛','DNF'):duration(c.finish))+'\n'+vs+T('用时　',' time　')+other+fastest,T('再来一局','Race Again'),()=>{
@@ -770,9 +773,9 @@ function watchLap(sim,tape,row,restore){
   paintStudio();restore()
  };
  try{
-  const car={...tape.sample(0).cars[0],finish:tape.duration,lapTimes:[tape.duration]};
-  KartReview.start({view,tape,player:0,state:{cars:[car]},muted,
-   track:courses[sim.id][2],single:{name:row.name,timeMs:row.timeMs},back})
+  const result=tape.state??{cars:[{...tape.sample(0).cars[0],finish:tape.duration,lapTimes:[tape.duration]}]};
+  KartReview.start({view,tape,player:tape.player??0,state:result,muted,boardRow:row,
+   track:courses[sim.id][2],single:tape.state?null:{name:row.name,timeMs:row.timeMs},back})
  }catch(err){KartReview.stop();back();throw err}
 }
 KartBoard.init(courses,watchLap);
@@ -786,7 +789,7 @@ if(!invited&&['race','trial'].includes(boardLink.get('board'))&&/^[0-3]$/.test(b
 }
 on('#postLap',()=>{
  if(cover.hidden||!(raceOver||phase==='trial'&&paused))return;
- KartBoard.post(Sim,phase,state.cars[player],player,replayTape,trialTape)
+ KartBoard.post(Sim,phase,state.cars[player],replayTape,trialTape)
 });
 const setText=(e,t)=>{if(e.textContent!==String(t))e.textContent=t};
 const nitroCells=$$('.tank').map(node=>({node,fill:node.firstElementChild,text:node.querySelector('em')}));
@@ -806,9 +809,12 @@ function updateDraft(c){
  if(draftCue.hidden===active)draftCue.hidden=!active;
  if(!active)return;
  draftCue.classList.toggle('burst',burst);
- setText(draftLabel,burst?T('尾流加速','Draft boost'):T('尾流','Draft'));
- setText(draftTime,burst?'':(Math.floor(c.draft*10)/10).toFixed(1)+' / '+Sim.draftDuration+' s');
  const progress=burst?c.slip/Sim.slipDuration:c.draft/Sim.draftDuration;
+ const ready=!burst&&progress>=.9999;
+ draftCue.classList.toggle('ready',ready);
+ const hint=ready&&Sim.blockedPass(c,state.cars[1-player])?T('变线超车','Pull out'):T('出弯加速','Exit boost');
+ setText(draftLabel,burst?T('尾流加速','Draft boost'):ready?hint:T('尾流','Draft'));
+ setText(draftTime,burst||ready?'':Math.floor(progress*100)+'%');
  const bar='scaleX('+Math.min(1,progress).toFixed(3)+')';
  if(draftBar.style.transform!==bar)draftBar.style.transform=bar
 }

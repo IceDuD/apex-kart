@@ -48,11 +48,13 @@
         if (remaining <= globalThis.Sim.slipDuration + 1e-9) {
           out.draft = 0;
           out.slip = Math.min(globalThis.Sim.slipDuration, remaining);
-        } else if (a.draft > 0) {
-          out.draft = Math.min(globalThis.Sim.draftDuration, a.draft + elapsed);
+        } else {
+          const untilBurst = dt + b.slip - globalThis.Sim.slipDuration;
+          out.draft = a.draft + (1 - a.draft) * elapsed / untilBurst;
         }
-      } else if (b.draft > 0) {
-        out.draft = Math.max(0, b.draft - (dt - elapsed));
+      } else {
+        // Draft is a fraction, with a variable rate and gradual loss off line.
+        out.draft = out.slip > 0 ? 0 : a.draft + (b.draft - a.draft) * fraction;
       }
     }
     // Hold just this kart through a reset, or an implausible jump. With a missing
@@ -166,6 +168,30 @@
   function exportGhost(sim) {
     return serializeLap(sim, load(sim));
   }
+  function validPose(sim, c, duration, race) {
+    const p = sim.at(c.progress, c.offset), fork = sim.shortcutAt(c.progress);
+    const lane = fork && c.offset*fork.side;
+    if ((fork && lane > 0 ? lane > fork.outer || (lane > sim.width/2 && lane < fork.inner)
+                           : Math.abs(c.offset) > sim.width / 2) ||
+        Math.hypot(p.x-c.x, p.z-c.z) > .5 ||
+        Math.hypot(c.vx,c.vz) > 65 || Math.abs(c.angle) > 4 ||
+        Math.abs(c.steer) > 1 || Math.abs(c.drift) > 1 || Math.abs(c.roll) > 1 ||
+        c.impact < 0 || c.impact > 1 || Math.hypot(c.hitX,c.hitZ) > 2 ||
+        c.charge < 0 || c.charge > sim.boostCapacity || c.boost < 0 || c.boost > duration + 4) return false;
+    // Older single-lap race clips used a two-second draft timer. Dual
+    // films additionally enforce the normalized charge limit below.
+    return !race || (c.gold >= 0 && c.gold <= c.boost && c.phased >= 0 && c.phased <= sim.phaseDuration &&
+      c.draft >= 0 && c.draft <= 2 && c.slip >= 0 && c.slip <= sim.slipDuration);
+  }
+  function validMove(sim, prev, c, dt, race) {
+    // A legal reset cuts backwards and returns to the grid lane.
+    // Do not grant extra forward travel to a phased kart.
+    // Two timestamps and the phase timer are independently rounded to milliseconds.
+    const reset = race && c.phased > prev.phased && c.phased >= sim.phaseDuration - dt - .002;
+    const advance = c.progress - prev.progress;
+    return Math.abs(advance + (reset ? sim.resetDistance : 0)) <= 120 * dt + .6 &&
+      (reset || Math.hypot(c.x-prev.x, c.z-prev.z) <= 65 * dt + .6);
+  }
   function plausible(sim, {duration, track}, race = false) {
     const {frames, step} = track;
     const start = frames[0].cars[0].progress;
@@ -176,30 +202,15 @@
         ms(frames.at(-1).cars[0].progress) !== ms(sim.length)) return false;
     let last;
     for (const frame of frames) {
-      const c = frame.cars[0], p = sim.at(c.progress, c.offset);
-      const fork = sim.shortcutAt(c.progress);
-      const lane = fork && c.offset*fork.side;
-      if ((fork && lane > 0 ? lane > fork.outer || (lane > sim.width/2 && lane < fork.inner)
-                             : Math.abs(c.offset) > sim.width / 2) ||
-          Math.hypot(p.x-c.x, p.z-c.z) > .5 ||
-          Math.hypot(c.vx,c.vz) > 65 || Math.abs(c.angle) > 4 ||
-          Math.abs(c.steer) > 1 || Math.abs(c.drift) > 1 || Math.abs(c.roll) > 1 ||
-          c.impact < 0 || c.impact > 1 || Math.hypot(c.hitX,c.hitZ) > 2 ||
-          c.charge < 0 || c.charge > sim.boostCapacity || c.boost < 0 || c.boost > duration + 4) return false;
-      if (race && (c.gold < 0 || c.gold > c.boost || c.phased < 0 || c.phased > sim.phaseDuration ||
-          c.draft < 0 || c.draft > sim.draftDuration || c.slip < 0 || c.slip > sim.slipDuration)) return false;
+      const c = frame.cars[0];
+      if (!validPose(sim, c, duration, race)) return false;
       if (last) {
         // Race clips retain packet timestamps. Both timing gates may be
         // fractional and the network can miss intermediate snapshots.
         const dt = frame.time - last.time, prev = last.cars[0];
         if ((frame.time !== duration && !(race && last.time === 0) && dt < step - 1e-6) ||
             dt > (race ? Math.max(.35, step * 2.5) : step + .018)) return false;
-        // A legal reset cuts backwards and returns to the grid lane.
-        // Do not grant extra forward travel to a phased kart.
-        const reset = race && c.phased > prev.phased && c.phased >= sim.phaseDuration - dt - .001;
-        const advance = c.progress - prev.progress;
-        if (Math.abs(advance + (reset ? sim.resetDistance : 0)) > 120 * dt + .6 ||
-            (!reset && Math.hypot(c.x-prev.x, c.z-prev.z) > 65 * dt + .6)) return false;
+        if (!validMove(sim, prev, c, dt, race)) return false;
       }
       last = frame;
     }
@@ -357,7 +368,140 @@
     }
   }
 
+  // A published race contains two visual tracks on one clock. Keep the
+  // local 30 Hz tape intact and downsample only its public copy to ~15 Hz.
+  const raceFileLimit = 2_000_000, filmFrames = 6002;
+  function filmData(sim, player, duration, cars, frames) {
+    return {format:'apex-kart-race',version:1,rules:sim.rules,circuit:sim.id,
+      lengthMm:ms(sim.length),player,duration,cars,frames};
+  }
+  function filmStep(duration) {
+    let step = 1 / 15;
+    while (duration > step * (filmFrames - 2)) step *= 2;
+    return step;
+  }
+  function filmResult(sim, car, duration) {
+    const {finish, splits, lapTimes} = car;
+    const valid = v => Number.isFinite(v) && v > 0 && v <= duration;
+    if (!Array.isArray(splits) || splits.length > sim.laps * 3 || !splits.every(valid) ||
+        !Array.isArray(lapTimes) || lapTimes.length !== Math.floor(splits.length / 3) ||
+        !lapTimes.every(valid) || (lapTimes.length === sim.laps ? !valid(finish) : finish !== null))
+      throw new Error('invalid');
+    let elapsed = 0, lapStart = 0;
+    for (let j = 0; j < splits.length; ++j) {
+      elapsed += splits[j];
+      if (elapsed > duration + 1e-6) throw new Error('invalid');
+      if (j % 3 === 2) {
+        const lap = lapTimes[Math.floor(j / 3)];
+        if (Math.abs(elapsed-lapStart-lap) > 1e-6 || lap < sim.length / 100) throw new Error('invalid');
+        lapStart = elapsed;
+      }
+    }
+    if (finish !== null && Math.abs(finish-elapsed) > 1e-6) throw new Error('invalid');
+    return {finish, lapTimes, splits};
+  }
+
+  function decodeFilm(sim, file) {
+    const {duration, player, frames} = file;
+    if (file.format !== 'apex-kart-race' || file.version !== 1 || file.rules !== sim.rules ||
+        !Number.isFinite(duration) || duration <= 0 || duration > 1600 ||
+        ![0,1].includes(player) || !Array.isArray(file.cars) || file.cars.length !== 2 ||
+        !file.cars.every(c => c && typeof c === 'object') ||
+        !Array.isArray(frames) || frames.length < 2 || frames.length > filmFrames ||
+        frames[0]?.[0] !== 0 || frames.at(-1)?.[0] !== ms(duration)) throw new Error('invalid');
+    if (file.circuit !== sim.id || file.lengthMm !== ms(sim.length)) throw new Error('track');
+    const results = file.cars.map(c => filmResult(sim, c, duration));
+    const finish = results[player].finish, other = results[1-player].finish;
+    if (finish === null || duration > (other === null ? finish + 241 : Math.max(finish,other) + .5))
+      throw new Error('invalid');
+
+    const step = filmStep(duration), track = new Track(step, filmFrames);
+    const grid = sim.create().cars;
+    const gates = results.map(({splits}) => {
+      let t = 0;
+      return splits.map((v, j) => ({time:t+=v, at:Math.floor(j/3)*sim.length + sim.cuts[j%3]}));
+    });
+    const passed = [0,0];
+    for (let n=0; n<frames.length; n++) {
+      const row = frames[n], last = track.frames.at(-1);
+      const final = n === frames.length-1;
+      if (!Array.isArray(row) || row.length !== 1 + 2*(raceFields.length+1) ||
+          !row.every(v => Number.isInteger(v) && Math.abs(v) < 1e8)) throw new Error('invalid');
+      const time = final ? duration : row[0]/1000;
+      const dt = time - (last?.time ?? 0);
+      if (last && (dt <= 0 || (!final && dt < step-.0011) || dt > Math.max(.45,step*2.5)))
+        throw new Error('invalid');
+      const cars = [];
+      let cursor = 1;
+      for (let i=0; i<2; ++i) {
+        const c = {};
+        for (const key of raceFields) c[key] = row[cursor++]/1000;
+        const flags = row[cursor++], prev = last?.cars[i];
+        if (flags < 0 || flags > 3 || !validPose(sim,c,duration,true) || c.draft > 1 ||
+            (prev ? !validMove(sim,prev,c,dt,true)
+                  : c.progress !== grid[i].progress || c.offset !== grid[i].offset || c.vx || c.vz))
+          throw new Error('invalid');
+        c.gas = !!(flags & 1);
+        c.brake = !!(flags & 2);
+        // Bind the reported times to the actual laps, including the second
+        // car's partial race if it timed out. Allow a reset just past a gate.
+        const gate = gates[i][passed[i]];
+        if (gate && time + 1e-6 >= gate.time) {
+          const reset = prev && c.phased > prev.phased ? sim.resetDistance : 0;
+          if (!prev || Math.abs(gate.at-prev.progress) > (gate.time-last.time)*125 + 1 ||
+              Math.abs(c.progress+reset-gate.at) > (time-gate.time)*125 + 1) throw new Error('invalid');
+          passed[i]++;
+        }
+        const next = gates[i][passed[i]];
+        const nextLine = Math.floor(passed[i]/3)*sim.length + sim.cuts[passed[i]%3];
+        if (passed[i] < sim.laps*3 && c.progress > (next?.at ?? nextLine) + .1) throw new Error('invalid');
+        c.finish = passed[i] === sim.laps*3 ? results[i].finish : null;
+        c.lap = Math.min(sim.laps, 1 + Math.floor(passed[i]/3));
+        cars.push(c);
+      }
+      track.frames.push({time,cars});
+    }
+    if (results.some((r,i) => passed[i] !== r.splits.length)) throw new Error('invalid');
+    // Rebuild the envelope from whitelisted fields. Dense numeric rows
+    // cannot carry account details, arbitrary strings or room metadata.
+    const text = JSON.stringify(filmData(sim,player,duration,results,frames));
+    if (text.length > raceFileLimit) throw new Error('invalid');
+    const cars = results.map((r,i) => ({...track.frames.at(-1).cars[i],...r,startTime:0,invalidLaps:[]}));
+    return {duration,player,track,state:{time:duration,cars},text};
+  }
+
+  function raceFilm(sim, replay, player, state) {
+    if (!replay?.done || !Array.isArray(replay.track?.frames) || ![0,1].includes(player) ||
+        state?.cars?.length !== 2 || !Number.isFinite(state.cars[player]?.finish) ||
+        state.cars[player].invalidLaps?.length || !Number.isFinite(replay.duration) ||
+        replay.duration !== state.time || replay.duration > 1600) return null;
+    try {
+      const step = filmStep(replay.duration), frames = [];
+      let previous = -Infinity;
+      for (const {time,cars} of replay.track.frames) {
+        if (time-previous < step - 1e-7 && time !== replay.duration) continue;
+        const row = [ms(time)];
+        for (const c of cars) {
+          for (const key of raceFields) row.push(ms(c[key]));
+          row.push(+c.gas + 2*c.brake);
+        }
+        frames.push(row);
+        previous = time;
+      }
+      return decodeFilm(sim,filmData(sim,player,replay.duration,state.cars,frames)).text;
+    } catch { return null; }
+  }
+  function readRaceFilm(sim, text) {
+    if (typeof text !== 'string' || text.length > raceFileLimit || /[^\x00-\x7f]/.test(text))
+      throw new Error('invalid');
+    let file;
+    try { file = JSON.parse(text); } catch { throw new Error('invalid'); }
+    if (!file) throw new Error('invalid');
+    return decodeFilm(sim,file);
+  }
+
   const api = {Trial, Replay, exportGhost, readGhost, raceGhost, readBoardGhost, ghostFileLimit,
+    raceFilm, readRaceFilm, raceFileLimit,
     best:sim => load(sim)?.duration ?? null};
   globalThis.KartTape = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

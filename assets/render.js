@@ -326,31 +326,33 @@ void main(){
 // Camera-facing ribbons with a soft blue fringe. The wake is reconstructed
 // from the two current poses and race timers, including when seeking a replay.
 function slipstream(out,particle,eye,scale,sim,c,lead){
- const burst=c.slip>0,charge=clamp((c.draft||0)/(sim.draftDuration||2),0,1);
+ const burst=c.slip>0,charge=clamp((c.draft||0)/sim.draftDuration,0,1);
  if((!burst&&!charge)||c.phased>0||c.finish!=null)return;
- // In a shared lap the leader's pose is private. Draw only the recorded
- // burst, since the approaching wake needs both positions.
- if(!burst){
-  if(!lead||lead.phased>0)return;
-  const gap=hypot(lead.x-c.x,lead.z-c.z);
-  if(gap<2.6||gap>24)return;
- }
- const t=burst?clamp(1-c.slip/(sim.slipDuration||.65),0,1):charge;
+ // Use race distance so the blue ribbons follow corners, elevation and lap seams.
+ const gap=lead?.progress-c.progress;
+ if(!burst&&(!lead||lead.phased>0||lead.finish!=null||lead.slip>0||
+    !(gap>=2.8&&gap<=sim.draftRange)||abs(lead.offset-c.offset)>=6.5||
+    sim.inBoostLane(c.progress,c.offset)!==sim.inBoostLane(lead.progress,lead.offset)))return;
+ const t=burst?clamp(1-c.slip/sim.slipDuration,0,1):charge;
  const power=burst?min(1,.45+6*t,3*(1-t)):min(1,t*8)*(.28+.58*t);
- const angle=burst?c.angle:lead.angle,turn=wrap(c.angle-angle);
  const steps=burst?12:24;
+ const path=[];
+ if(!burst)for(let j=0;j<=steps;j++){
+  const f=j/steps;
+  path.push(sim.at(lead.progress-gap*f,lead.offset+(c.offset-lead.offset)*f))
+ }
  for(const side of [-1,1])for(let band=0;band<2;band++){
   let prev,prevL,prevR;
   for(let j=0;j<=steps;j++){
-   const f=j/steps,arc=sin(PI*f),a=angle+turn*f;
+   const f=j/steps,arc=sin(PI*f),anchor=burst?c:path[j],a=anchor.angle;
    const wave=f*2*PI+side*.8+band*2-t*(burst?5:16);
    const spread=burst?.9+f*(.44+band*.7):.66+.63*f+.39*arc+.1*band;
    const lateral=side*(spread+.09*sin(wave)*arc);
    // Anchor the flow to the leader's rear wing and peel around the
    // follower's outside tyres. The burst leaves both exhaust jets clear.
    const along=burst?.49-band*.71-f*(3.6+.36*band):-1.18+.72*f;
-   const x=c.x+(burst?0:(lead.x-c.x)*(1-f))+cos(a)*lateral+sin(a)*along;
-   const z=c.z+(burst?0:(lead.z-c.z)*(1-f))-sin(a)*lateral+cos(a)*along;
+   const x=anchor.x+cos(a)*lateral+sin(a)*along;
+   const z=anchor.z-sin(a)*lateral+cos(a)*along;
    const y=sim.height(x,z)+.49+.27*band+.12*arc*cos(wave)+.18*(1-f);
    const p=[x,y,z],toEye=sub(eye,p),depth=hypot(...toEye);
    const pulse=.5+.5*cos(1.5*wave);

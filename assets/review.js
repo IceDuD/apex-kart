@@ -154,13 +154,24 @@
  let recording=null,trackName,pinch=null;
  const active=()=>!!tape;
  const running=()=>playing&&!drag&&menu.hidden&&sheet.hidden&&!document.hidden;
- function showLap(single){
-  // A published lap contains only its driver's kart. Keep the same timeline,
+ function showLap(single,boardRow){
+  // A time trial contains only its driver's kart. Keep the same timeline,
   // cameras and export controls, without a second seat or synthetic opponent.
   const one=!!single;
+  const fromBoard=!!boardRow;
+  cars.forEach(({node},index)=>{
+   node.querySelector('.sharedResult')?.remove();
+   if(!fromBoard||one)return;
+   const caption=document.createElement('div'),name=document.createElement('bdi');
+   caption.className='sharedResult';
+   name.textContent=index===seat?boardRow.name:boardRow.source==='solo'?'AI':T('对手','Rival');
+   const time=result.cars[index].finish;
+   caption.append(name,Number.isFinite(time)?RaceTiming.time(time):T('未完赛','DNF'));
+   node.append(caption)
+  });
   follow.hidden=dualShot.hidden=cars[1].node.hidden=one;
-  back.querySelector('span').textContent=one?T('榜单','Back'):T('成绩','Results');
-  back.setAttribute('aria-label',one?T('返回排行榜','Back to leaderboard'):T('返回成绩','Back to results'));
+  back.querySelector('span').textContent=fromBoard?T('榜单','Back'):T('成绩','Results');
+  back.setAttribute('aria-label',fromBoard?T('返回排行榜','Back to leaderboard'):T('返回成绩','Back to results'));
   panel.setAttribute('aria-label',one?T('单圈回放','Lap replay'):T('比赛回放','Race replay'));
   driver.textContent=one?single.name:'';
   lapTime.textContent=one?RaceTiming.time(single.timeMs/1000):'';
@@ -517,7 +528,7 @@
  function start(args){
   stop();
   tape=args.tape;view=args.view;seat=args.player;result=args.state;muted=args.muted;backToResults=args.back;
-  showLap(args.single);
+  showLap(args.single,args.boardRow);
   shot=Number(shots.find(btn=>!btn.hidden).dataset.shot);at=0;rate=rates.indexOf(1);playing=true;panel.hidden=false;trackName=args.track;
   setDetails(false);setZoom(100);
   $('replayEnd').textContent=stamp(tape.duration);

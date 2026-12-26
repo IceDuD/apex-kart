@@ -203,6 +203,13 @@
  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)
 }
 .replayCar+.replayCar{--accent:#398bff;--light:#86caff}
+.sharedResult{display:flex;gap:6px;justify-content:space-between;align-items:baseline;line-height:1.25;
+ padding-top:7px;margin-top:9px;border-top:1px solid #ffffff29;font-size:12px;font-weight:600}
+.sharedResult bdi{color:var(--light);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-height:540px),(max-width:820px){
+ .sharedResult{display:block;line-height:1.35;font-size:11px;margin-top:6px;padding-top:4px}
+ .sharedResult bdi{display:block}
+}
 .carLine,.carCharge{display:flex;align-items:center;gap:6px}
 .carLine b{padding:4px 7px;border-radius:7px;background:var(--accent);font:italic 800 15px/1 "Segoe UI",Arial,sans-serif;letter-spacing:.015em}
 .carLine strong{margin-left:auto;font:italic 750 clamp(26px,2.3cqw,35px)/1 "Segoe UI",Arial,sans-serif;letter-spacing:-.04em}

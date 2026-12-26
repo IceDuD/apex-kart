@@ -148,3 +148,8 @@
  #boardMe{font-size:12px;max-width:26%;padding:6px 9px}
  .boardHead h3{font-size:19px}
 }
+.raceSplits{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;background:#f5f6fa;border-radius:14px;padding:10px 0;margin:8px 0 12px}
+.raceSplits div+div{border-left:1px solid #dfe2eb}
+.raceSplits small{display:block;color:var(--muted);font-size:12px;margin-bottom:3px}
+.raceSplits strong{font-size:clamp(13px,3.6vw,16px);letter-spacing:-.02em;font-variant-numeric:tabular-nums;font-weight:600}
+.raceSplits .quickest strong{color:#8235cb}
