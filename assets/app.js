@@ -111,18 +111,57 @@ function keep(k,v){try{localStorage.setItem('apex.'+k,v)}catch{}}
 let Sim=window.Sim.forTrack(getPref('map',0)),level=getPref('level',2),modeChoice='solo',chronos;
 let trialTape=null,replayTape=null,raceOver=false;
 let showGhost=getPref('showGhost',0)===1;
+// Imported laps live only in this tab and are never eligible for records.
+const guests=new Map();
 function ghostOptions(){
- const lap=trialTape?trialTape.duration:KartTape.best(Sim);
- const note=lap?T('影子圈速　','Ghost lap　')+duration(lap)+(trialTape?.temporary?T(' · 仅本页',' · This tab only'):'')
+ const own=trialTape?trialTape.duration:KartTape.best(Sim);
+ const guest=guests.get(Sim.id),lap=guest?.duration??own;
+ const note=guest?T('导入的影子　','Imported ghost　')+duration(lap)+T(' · 仅本页',' · This tab only')
+  :lap?T('影子圈速　','Ghost lap　')+duration(lap)+(trialTape?.temporary?T(' · 仅本页',' · This tab only'):'')
   :T('首个有效圈会录在本机，下圈起可追。','Your first valid lap becomes a local ghost for the next lap.');
+ $('#ghostSave').disabled=!own;
+ $('#ghostOpen').hidden=!!guest;
+ $('#ghostClear').hidden=!guest;
+ $('#ghostClear').textContent=own?T('切回我的影子','Use my ghost'):T('移除导入','Remove ghost');
+ $('#ghostMessage').textContent='';
+ const label=guest?T('显示导入的影子','Show imported ghost'):T('显示最佳圈影子','Show best lap ghost');
+ for(const el of $$('.ghostOption')){el.querySelector('b').textContent=label;el.querySelector('input').setAttribute('aria-label',label)}
  $('#ghostNote').textContent=$('#pauseGhostNote').textContent=note;
  $('#ghostToggle').checked=$('#ghostInRace').checked=showGhost;
  $('#ghostTime').hidden=!showGhost||!trialTape||!lap;
- $('#ghostTime').textContent=lap?T('影子  ','Ghost  ')+duration(lap):'';
+ $('#ghostTime').textContent=lap?(guest?T('导入  ','Guest  '):T('影子  ','Ghost  '))+duration(lap):'';
+ if(trialTape)$('#ghostSavePause').hidden=!own;
 }
 for(const toggle of [$('#ghostToggle'),$('#ghostInRace')]){
  toggle.onchange=()=>{showGhost=toggle.checked;keep('showGhost',+showGhost);ghostOptions()}
 }
+function exportGhost(){
+ const json=KartTape.exportGhost(Sim);
+ if(!json){ghostOptions();return}
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([json],{type:'application/json'}));
+ a.download='Apex-'+courses[Sim.id][2]+'-'+duration(KartTape.best(Sim)).replace(':','-')+'.ghost.json';
+ document.body.append(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+}
+on('#ghostSave',exportGhost);on('#ghostSavePause',exportGhost);
+on('#ghostOpen',()=>$('#ghostFile').click());
+on('#ghostClear',()=>{guests.delete(Sim.id);ghostOptions()});
+$('#ghostFile').onchange=async e=>{
+ const file=e.target.files[0],sim=Sim;
+ if(!file)return;
+ e.target.value='';
+ try{
+  if(file.size>KartTape.ghostFileLimit)throw Error('size');
+  const ghost=KartTape.readGhost(sim,await file.text());
+  if(sim!==Sim||!lobby.open)return;
+  guests.set(sim.id,ghost);showGhost=true;keep('showGhost',1);ghostOptions()
+ }catch(err){
+  if(sim===Sim)$('#ghostMessage').textContent=err.message==='track'
+   ?T('赛道不匹配，请切换到对应赛道再导入。','Select the matching circuit before importing.')
+   :T('文件无效，请选择游戏导出的影子文件。','Select a valid ghost file exported by the game.')
+ }
+};
 const dots=$$('#map circle'),segs=$$('#sectorStrip i');
 function pathFor(sim){
  return 'M'+sim.track.filter((_,k)=>k%3===0).map(p=>[-p.x+104,-p.z].join(',')).join('L')+'Z'
@@ -532,6 +571,7 @@ on('#leave',()=>{if(KartReview.active)$('#replayBack').click();else if(phase==='
 const practice=()=>phase==='trial'||phase==='solo';
 function modal(title,copy,label,fn){
  $('#ghostPause').hidden=!(phase==='trial'&&paused);
+ $('#ghostSavePause').hidden=!(trialTape?.duration&&paused);
  $('#watchReplay').hidden=!(raceOver&&replayTape?.duration>0);
  $('#raceNotice').hidden=true;
  cover.hidden=false;$('#result').textContent=title;$('#times').textContent=copy;$('#again').hidden=!label;$('#again').disabled=false;
@@ -569,7 +609,7 @@ on('#watchReplay',()=>{
  if(!raceOver||!replayTape?.duration||KartReview.active)return;
  clearTimeout(endTimer);sound.stop();clearControls();
  cover.hidden=true;$('#hud').hidden=true;race.dataset.phase='replay';
- KartReview.start({view,tape:replayTape,player,state,muted,back(){
+ KartReview.start({view,tape:replayTape,player,state,muted,track:courses[Sim.id][2],back(){
   race.dataset.phase=phase;$('#hud').hidden=false;cover.hidden=false;
   $('#watchReplay').focus({preventScroll:true})
  }})
@@ -669,7 +709,7 @@ function loop(now){
   if(state.cars[0].progress>=Sim.length){state=Sim.create();state.time=0;view.reset()}
   shot=phase==='tour'?4:[1,0,2,0,3,4,0,1][Math.floor(state.time/4.1)%8];
  }else updateHud();
- const ghost=showGhost&&trialTape?trialTape.sample(state):null;
+ const ghost=showGhost&&trialTape?trialTape.sample(state,guests.get(Sim.id)):null;
  if(trialTape){
   dots[1].style.display=ghost?'':'none';
   if(ghost){dots[1].setAttribute('cx',104-ghost.x);dots[1].setAttribute('cy',-ghost.z)}

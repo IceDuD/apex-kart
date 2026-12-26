@@ -6,27 +6,42 @@
  const panel=$('replayPanel'), play=$('replayPlay'), seek=$('replaySeek');
  const follow=$('replayFocus'), speed=$('replaySpeed'), back=$('replayBack');
  const shots=Array.from(panel.querySelectorAll('[data-shot]'));
- const rates=[1,1.5,2,.25,.5];
+ const rates=[.25,.5,1,1.5,2],menu=$('rateMenu'),zoom=$('replayZoom');
+ const sheet=$('filmSheet'),exportButton=$('replayExport'),save=$('filmDownload');
+ const preview=$('track'),surface=$('raceSurface');
  const stamp=t=>RaceTiming.time(t).slice(0,-2);
  let tape,view,result,backToResults,frame,last,at,seat,shot,rate,playing,muted,drag;
+ let recording=null,trackName,pinch=null;
  const active=()=>!!tape;
- function volume(){sound.mute(muted||!playing||!!drag||document.hidden)}
+ const running=()=>playing&&!drag&&menu.hidden&&sheet.hidden&&!document.hidden;
+ function volume(){sound.mute(muted||!running())}
  function clock(){
   const value=stamp(at);
-  if($('replayNow').textContent!==value){
+  const text=value+' / '+stamp(tape.duration);
+  if(seek.getAttribute('aria-valuetext')!==text){
    $('replayNow').textContent=value;
-   seek.setAttribute('aria-valuetext',value+' / '+stamp(tape.duration));
+   seek.setAttribute('aria-valuetext',text)
   }
   seek.setAttribute('aria-valuenow',String(Math.round(at*1000)/1000));
   seek.style.setProperty('--watched',100*at/tape.duration+'%');
+  if(recording){
+   const fraction=(at-recording.from)/(tape.duration-recording.from);
+   $('filmElapsed').textContent=recording.encoder?Math.floor(fraction*100)+'%':T('准备中','Preparing');
+   $('filmBar').value=fraction;
+   $('filmCut').disabled=!recording.encoder||recording.ending||(at-recording.from)/rates[rate]<.6
+  }
  }
  function buttons(){
-  const current=playing&&!drag;
+  const current=running();
   play.dataset.playing=String(current);
   play.title=current?T('暂停','Pause'):at>=tape.duration?T('从头回放','Replay from start'):T('播放','Play');
   play.setAttribute('aria-label',play.title);
   speed.textContent=rates[rate]+'×';
   speed.setAttribute('aria-label',T('回放速度 ','Playback speed ')+speed.textContent);
+  speed.setAttribute('aria-expanded',String(!menu.hidden));
+  for(const [i,b] of Array.from(menu.children).entries()){
+   b.setAttribute('aria-checked',String(i===rate));b.tabIndex=i===rate?0:-1
+  }
   follow.dataset.seat=seat;
   follow.querySelector('b').textContent=seat?'02':'01';
   follow.title=seat?T('跟随蓝车，点击切换至红车','Following blue. Switch to red'):T('跟随红车，点击切换至蓝车','Following red. Switch to blue');
@@ -47,22 +62,28 @@
  }
  function draw(dt){
   const state=tape.sample(at);
-  view.race(state,seat,dt,shot);
-  if(playing&&!drag&&!document.hidden)sound.update(state,seat,dt);
+  view.race(state,seat,dt,shot,null,zoom.valueAsNumber/100);
+  const note=$('dualNote');
+  note.hidden=shot!==6||view.dualActive;
+  if(!note.hidden){
+   const text=T('两车相距较远，暂跟随 ','Gap too wide · Following ')+(seat?'02':'01');
+   if(note.textContent!==text)note.textContent=text
+  }
+  if(running())sound.update(state,seat,dt);
   clock()
  }
  function tick(now){
   frame=0;
-  if(!active()||!playing||drag||document.hidden)return;
+  if(!active()||!running())return;
   const dt=Math.max(0,(now-last)/1000)*rates[rate];last=now;
   at=Math.min(at+dt,tape.duration);
   draw(Math.min(dt,.12));
-  if(at>=tape.duration){playing=false;buttons()}
+  if(at>=tape.duration){playing=false;buttons();if(recording)finishFilm()}
   else frame=requestAnimationFrame(tick)
  }
  function schedule(){
   cancelAnimationFrame(frame);last=performance.now();
-  if(playing&&!drag&&!document.hidden)frame=requestAnimationFrame(tick)
+  if(running())frame=requestAnimationFrame(tick)
  }
  function go(time){
   at=Math.max(0,Math.min(time,tape.duration));
@@ -70,7 +91,7 @@
   view.reset();buttons();draw(0);schedule()
  }
  function toggle(){
-  if(!active()||drag)return;
+  if(!active()||drag||recording)return;
   playing=!playing;
   if(playing&&at>=tape.duration){go(0);return}
   buttons();schedule()
@@ -86,7 +107,7 @@
   go(t*tape.duration)
  }
  seek.onpointerdown=e=>{
-  if(!active()||drag||e.button!==0)return;
+  if(!active()||drag||recording||e.button!==0)return;
   e.preventDefault();drag={id:e.pointerId};
   seek.setPointerCapture(e.pointerId);scrub(e)
  };
@@ -102,17 +123,195 @@
  seek.onpointerup=seek.onpointercancel=seek.onlostpointercapture=release;
  play.onclick=toggle;
  follow.onclick=()=>{if(active()&&!drag){seat=1-seat;marks();switchCamera(shot)}};
- speed.onclick=()=>{if(active()){rate=(rate+1)%rates.length;buttons()}};
+ // While a popover is open the clock stops, preserving the user's play/pause choice.
+ function showRates(open,focus=true){
+  menu.hidden=!open;buttons();schedule();
+  if(focus)(open?menu.children[rate]:speed).focus({preventScroll:true})
+ }
+ rates.forEach((n,i)=>{
+  const b=document.createElement('button');
+  b.type='button';b.textContent=n+'×';b.setAttribute('role','menuitemradio');
+  b.onclick=()=>{rate=i;showRates(false)};
+  menu.append(b)
+ });
+ speed.onclick=()=>{if(active()&&!drag&&!recording)showRates(menu.hidden)};
+ document.addEventListener('pointerdown',e=>{
+  if(active()&&!menu.hidden&&!speed.parentElement.contains(e.target))showRates(false,false)
+ },true);
+ menu.onfocusout=e=>{
+  if(!menu.hidden&&e.relatedTarget&&!speed.parentElement.contains(e.relatedTarget))showRates(false,false)
+ };
  shots.forEach(btn=>btn.onclick=()=>switchCamera(+btn.dataset.shot));
+
+ function setZoom(percent){
+  zoom.value=String(Math.round(percent));
+  const label=zoom.value+'%';
+  $('zoomReset').textContent=label;
+  zoom.setAttribute('aria-valuetext',label);
+  if(active()&&!running())draw(0)
+ }
+ zoom.oninput=()=>setZoom(zoom.valueAsNumber);
+ // A rotated native range can keep the unrotated touch axis. Resolve the
+ // pointer against the on-screen track while retaining native keyboard input.
+ function dragZoom(e){
+  const r=zoom.getBoundingClientRect(),rotated=r.width>r.height;
+  const length=rotated?r.width:r.height;
+  const offset=rotated?e.clientX-r.left:r.bottom-e.clientY;
+  const thumb=Math.min(length*.25,8);
+  setZoom(+zoom.min+(zoom.max-zoom.min)*(offset-thumb)/(length-2*thumb))
+ }
+ zoom.onpointerdown=e=>{
+  if(e.button!==0||!e.isPrimary)return;
+  e.preventDefault();zoom.focus({preventScroll:true});zoom.setPointerCapture(e.pointerId);dragZoom(e)
+ };
+ zoom.onpointermove=zoom.onpointerup=e=>{if(e.isPrimary&&zoom.hasPointerCapture(e.pointerId))dragZoom(e)};
+ for(const type of ['touchstart','touchmove'])zoom.addEventListener(type,e=>{
+  if(e.cancelable)e.preventDefault()
+ },{passive:false});
+ $('zoomIn').onclick=()=>setZoom(zoom.valueAsNumber+10);
+ $('zoomOut').onclick=()=>setZoom(zoom.valueAsNumber-10);
+ $('zoomReset').onclick=()=>setZoom(100);
+ $('zoomReset').title=T('恢复默认距离','Reset zoom');
+ surface.addEventListener('wheel',e=>{
+  if(!active()||!sheet.hidden||!menu.hidden||e.ctrlKey||e.metaKey)return;
+  e.preventDefault();
+  setZoom(zoom.valueAsNumber-Math.sign(e.deltaY)*5)
+ },{passive:false});
+ const span=([a,b])=>Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
+ surface.addEventListener('touchstart',e=>{
+  if(active()&&sheet.hidden&&menu.hidden&&!drag&&e.touches.length===2&&
+    Array.from(e.touches).every(t=>t.target===preview)){
+   pinch={start:Math.max(1,span(e.touches)),original:zoom.valueAsNumber}
+  }
+ },{passive:true});
+ surface.addEventListener('touchmove',e=>{
+  if(!pinch||e.touches.length!==2)return;
+  if(e.cancelable)e.preventDefault();
+  setZoom(pinch.original*span(e.touches)/pinch.start)
+ },{passive:false});
+ for(const type of ['touchend','touchcancel'])surface.addEventListener(type,()=>{pinch=null},{passive:true});
+
+ // Export the WebGL canvas and the game's audio mix only. The HTML controls
+ // remain available for directing the shot and never appear in the recording.
+ function releaseDownload(){
+  if(save.hasAttribute('href')){
+   const url=save.href;
+   save.removeAttribute('href');setTimeout(()=>URL.revokeObjectURL(url),30000)
+  }
+  save.hidden=true
+ }
+ function filmDialog(title,details,options=false){
+  sheet.hidden=false;
+  $('filmTitle').textContent=title;$('filmDetails').textContent=details;
+  $('filmFull').hidden=!options;
+  $('filmFrom').hidden=!options||at<.1||tape.duration-at<rates[rate]*.6;
+  buttons();schedule();
+  (options?$('filmFull'):save.hidden?$('filmClose'):save).focus({preventScroll:true})
+ }
+ function closeDialog(){
+  sheet.hidden=true;releaseDownload();buttons();schedule();
+  exportButton.focus({preventScroll:true})
+ }
+ $('filmClose').onclick=closeDialog;
+ sheet.onclick=e=>{if(e.target===sheet)closeDialog()};
+ exportButton.title=T('导出视频','Export video');
+ exportButton.onclick=()=>{
+  if(!active()||recording||drag)return;
+  if(!window.KartFilm?.supported()){
+   filmDialog(T('无法导出视频','Video export unavailable'),T('此浏览器不支持录制游戏画面，请尝试新版 Chrome、Edge 或 Safari。','This browser cannot record the game. Try a recent Chrome, Edge or Safari.'));
+   return
+  }
+  const n=rates[rate],audio=muted?T('静音','muted'):T('游戏音效','game audio');
+  $('filmFull').querySelector('b').textContent=stamp(tape.duration/n);
+  $('filmFrom').querySelector('b').textContent=stamp((tape.duration-at)/n);
+  filmDialog(exportButton.title,n+'× · '+audio+T('。按当前倍速实时录制，可切换视角或提前结束。请保持本页在前台。','. Records in real time. Switch views or finish early. Keep this tab in front.'),true);
+  KartFilm.prepare()
+ };
+ function releaseFilm(job){
+  recording=null;panel.removeAttribute('data-recording');$('filmProgress').hidden=true;
+  at=job.position;playing=job.playing;view.reset();buttons();draw(0);schedule()
+ }
+ function failFilm(job,hidden=false){
+  if(job!==recording)return;
+  job.encoder?.cancel();
+  releaseFilm(job);
+  filmDialog(T('录制已停止','Recording stopped'),hidden?
+   T('页面切入后台，录制已取消。请保持回放可见后重试。','The page was hidden. Keep this tab visible and try again.'):
+   T('浏览器未能生成视频。请尝试缩短片段或静音后重试。','The browser could not create a video. Try a shorter clip or mute the sound.'))
+ }
+ async function beginFilm(from){
+  if(!active()||recording)return;
+  const job=recording={from,position:at,playing,ending:false};
+  sheet.hidden=true;panel.dataset.recording='true';$('filmProgress').hidden=false;
+  try{
+   at=from;playing=false;view.reset();buttons();draw(0);$('filmCancel').focus({preventScroll:true});
+   await KartFilm.prepare();
+   if(recording!==job)return;
+   playing=true;buttons();
+   job.encoder=KartFilm.start(preview,muted?null:sound.capture(),()=>failFilm(job));
+   draw(0);schedule()
+  }catch{failFilm(job)}
+ }
+ async function finishFilm(){
+  const job=recording;
+  if(!job||job.ending)return;
+  job.ending=true;playing=false;buttons();schedule();
+  $('filmCut').disabled=true;
+  try{
+   const blob=await job.encoder.finish();
+   if(job!==recording)return;
+   const ext=blob.type.startsWith('video/mp4')?'mp4':'webm';
+   save.download='Apex-'+trackName+'-'+Date.now()+'.'+ext;
+   save.href=URL.createObjectURL(blob);save.hidden=false;
+   const metadata=ext.toUpperCase()+' · '+stamp((at-job.from)/rates[rate])+' · '+(blob.size/1048576).toFixed(1)+' MB';
+   releaseFilm(job);
+   filmDialog(T('视频已生成','Video ready'),metadata)
+  }catch{failFilm(job)}
+ }
+ $('filmFull').onclick=()=>beginFilm(0);
+ $('filmFrom').onclick=()=>beginFilm(at);
+ $('filmCut').onclick=finishFilm;
+ $('filmCancel').onclick=()=>{
+  const job=recording;if(!job)return;
+  job.encoder?.cancel();releaseFilm(job);exportButton.focus({preventScroll:true})
+ };
  function stop(){
   if(!active())return;
   cancelAnimationFrame(frame);
+  recording?.encoder?.cancel();recording=pinch=null;releaseDownload();
+  menu.hidden=sheet.hidden=$('filmProgress').hidden=true;panel.removeAttribute('data-recording');
   drag=tape=view=result=backToResults=null;panel.hidden=true;sound.stop()
  }
- back.onclick=()=>{if(active()){const done=backToResults;stop();done()}};
+ back.onclick=()=>{if(active()&&!recording){const done=backToResults;stop();done()}};
  function keyboard(e){
+  if(!sheet.hidden){
+   if(e.code==='Escape'){e.preventDefault();closeDialog()}
+   if(e.code==='Tab'){
+    const items=Array.from(sheet.querySelectorAll('button:not([hidden]),a[href]'));
+    const i=items.indexOf(document.activeElement);
+    e.preventDefault();items[(i+(e.shiftKey?-1:1)+items.length)%items.length].focus()
+   }
+   return
+  }
+  if(!menu.hidden){
+   if(e.code==='Escape'){e.preventDefault();showRates(false)}
+   else if(e.code==='Tab')showRates(false);
+   else if(['ArrowUp','ArrowDown','Home','End'].includes(e.code)){
+    e.preventDefault();const n=rates.length,i=Array.from(menu.children).indexOf(e.target);
+    const next=e.code==='Home'?0:e.code==='End'?n-1:(i+(e.code==='ArrowUp'?-1:1)+n)%n;
+    menu.children[next].focus()
+   }
+   return
+  }
+  if(recording){
+   if(e.code==='Escape'){e.preventDefault();$('filmCancel').click()}
+   return
+  }
   if(e.code==='Escape'){e.preventDefault();back.click();return}
   if(drag||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.target===zoom)return;
+  if(e.code==='Equal'||e.code==='Minus'){e.preventDefault();setZoom(zoom.valueAsNumber+(e.code==='Equal'?5:-5));return}
+  if(e.target===speed&&['ArrowDown','ArrowUp'].includes(e.code)){e.preventDefault();showRates(true);return}
   if(e.code==='Space'){
    if(e.target.tagName==='BUTTON'&&e.target!==play)return;
    e.preventDefault();if(!e.repeat)toggle();return
@@ -121,15 +320,17 @@
   if(Object.hasOwn(moves,e.code)){e.preventDefault();go(moves[e.code])}
  }
  document.addEventListener('visibilitychange',()=>{
-  if(active()){volume();schedule()}
+  if(recording&&!recording.ending&&document.hidden)failFilm(recording,true);
+  if(active()){buttons();schedule()}
  });
- const redraw=()=>{if(active()&&!playing)draw(0)};
+ const redraw=()=>{if(active()&&!running())draw(0)};
  if(window.ResizeObserver)new ResizeObserver(redraw).observe($('track'));
  else window.addEventListener('resize',redraw);
  function start(args){
   stop();
   tape=args.tape;view=args.view;seat=args.player;result=args.state;muted=args.muted;backToResults=args.back;
-  shot=5;at=rate=0;playing=true;panel.hidden=false;
+  shot=5;at=0;rate=rates.indexOf(1);playing=true;panel.hidden=false;trackName=args.track;
+  setZoom(100);
   $('replayEnd').textContent=stamp(tape.duration);
   seek.setAttribute('aria-valuemax',String(Math.round(tape.duration*1000)/1000));
   view.reset();sound.start();marks();buttons();draw(0);schedule();

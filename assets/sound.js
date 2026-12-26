@@ -213,6 +213,21 @@
       ease(scene.master.gain,muted?0:.82,.028);
     } catch { scene=null; }
   }
+  // Tap the game mix after the mute gain. No microphone or system sound.
+  function capture() {
+    if (!scene || !ctx.createMediaStreamDestination) return null;
+    try {
+      const mix=ctx.createMediaStreamDestination();
+      scene.master.connect(mix);
+      scene.mix=mix;
+      return mix.stream;
+    } catch { return null; }
+  }
+  function releaseCapture(stream) {
+    if (!scene?.mix || scene.mix.stream!==stream) return;
+    scene.master.disconnect(scene.mix);
+    scene.mix=null;
+  }
   function stop() {
     if (!scene) return;
     const previous=scene;
@@ -228,5 +243,5 @@
     if (!muted) unlock();
     ease(scene.master.gain,muted?0:.82,.016);
   }
-  window.KartSound={start,update,stop,mute};
+  window.KartSound={start,update,stop,mute,capture,releaseCapture};
 })();

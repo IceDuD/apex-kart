@@ -93,7 +93,78 @@ test('corrupt or unavailable storage leaves the clock alone and falls back to se
   assert.equal(tape.temporary, true);
   assert.equal(privateTab.best(Sim), tape.duration);
   assert.equal(new privateTab.Trial(Sim).duration, tape.duration);
+  assert.equal(api.readGhost(Sim, privateTab.exportGhost(Sim)).duration, tape.duration);
   assert.equal(tab(data).best(Sim), null);
+});
+
+test('portable ghosts work on every circuit and never replace the receiving driver’s records', () => {
+  const sender = tab(), data = new Map([['apex.trial.v2.0', '{"lap":20.5}']]), receiver = tab(data);
+  for (let i = 0; i < 4; i++) {
+    const sim = Sim.forTrack(i), game = sim.create('trial'), driver = new sender.Trial(sim);
+    const home = new receiver.Trial(sim);
+    assert.equal(receiver.exportGhost(sim), null);
+    lap(sim,driver,game);
+    const file = sender.exportGhost(sim);
+    assert.ok(file.length < receiver.ghostFileLimit);
+    assert.deepEqual(Object.keys(JSON.parse(file)).sort(),
+      ['circuit','duration','format','frames','lengthMm','step','version']);
+    const guest = receiver.readGhost(sim, file);
+    assert.equal(guest.duration, driver.duration);
+    const state = {time:10, cars:[{startTime:0, lapTimes:[]}]};
+    const reference = new sender.Trial(sim).sample(state);
+    const before = structuredClone(state);
+    assert.equal(home.sample(sim.create('trial'), guest), null);
+    assert.equal(home.sample(state), null);
+    assert.equal(home.sample(state,guest).x, reference.x);
+    assert.equal(home.sample(state,guest).z, reference.z);
+    assert.equal(home.sample({...state,time:guest.duration + .1},guest), null);
+    assert.deepEqual(state, before);
+    assert.equal(receiver.best(sim), null);
+    assert.equal(receiver.exportGhost(sim), null);
+    assert.throws(() => receiver.readGhost(sim.forTrack((i+1)%4), file), /^Error: track$/);
+  }
+  assert.deepEqual([...data], [['apex.trial.v2.0', '{"lap":20.5}']]);
+  const local = new receiver.Trial(Sim), own = Sim.create('trial');
+  lap(Sim,local,own);
+  lap(Sim,local,own);
+  const ownFile = receiver.exportGhost(Sim);
+  const guest = receiver.readGhost(Sim, sender.exportGhost(Sim));
+  assert.ok(local.duration < guest.duration);
+  const time = {time:1, cars:[{startTime:0, lapTimes:[]}]};
+  assert.notEqual(local.sample(time,guest).progress, local.sample(time).progress);
+  assert.equal(receiver.exportGhost(Sim), ownFile);
+});
+
+test('ghost import rejects oversized, malformed, incompatible and implausible files', () => {
+  const api = tab();
+  lap(Sim,new api.Trial(Sim),Sim.create('trial'));
+  const raw = api.exportGhost(Sim);
+  const read = text => api.readGhost(Sim, text);
+  for (const bad of [null, 'null', '{}', '{', raw.padEnd(api.ghostFileLimit + 1)]) {
+    assert.throws(() => read(bad), /^Error: invalid$/);
+  }
+  for (const change of [
+    file => file.version++,
+    file => file.format = 'unknown',
+    file => file.frames[0] = null,
+    file => file.frames[1][0] = 0,
+    file => file.frames[2][1] = null,
+    file => file.frames[3][2] += 15000,
+    file => file.frames[3][8] = 150000,
+    file => file.frames[4].pop(),
+    file => file.frames.splice(10,1),
+    file => file.frames.at(-1)[4] = 0,
+    file => file.step = .2,
+    file => file.duration++
+  ]) {
+    const file = JSON.parse(raw);
+    change(file);
+    assert.throws(() => read(JSON.stringify(file)), /^Error: invalid$/, change.toString());
+  }
+  const file = JSON.parse(raw);
+  file.lengthMm++;
+  assert.throws(() => read(JSON.stringify(file)), /^Error: track$/);
+  assert.equal(api.exportGhost(Sim), raw);
 });
 
 test('replay seeks both cars together, wraps heading, ignores stale packets and includes the final state', () => {

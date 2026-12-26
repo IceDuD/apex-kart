@@ -8,7 +8,7 @@
 <link rel="preload" href="assets/lang.js?v=2" as="script">
 <link rel="icon" href="assets/mark.svg">
 <link rel="preload" href="assets/coast.webp" as="image" fetchpriority="high">
-<link rel="stylesheet" href="assets/style.css?v=4"><link rel="stylesheet" href="assets/race.css?v=3"><link rel="stylesheet" href="assets/review.css">
+<link rel="stylesheet" href="assets/style.css?v=4"><link rel="stylesheet" href="assets/race.css?v=3"><link rel="stylesheet" href="assets/review.css?v=2">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -148,6 +148,13 @@
      <span><b data-en="Show best lap ghost">显示最佳圈影子</b><small id="ghostNote"></small></span>
      <input class="ghostSwitch" id="ghostToggle" type="checkbox" role="switch" aria-describedby="ghostNote" aria-label="显示最佳圈影子" data-en-label="Show best lap ghost">
     </label>
+    <div class="ghostFiles">
+     <button type="button" id="ghostSave" disabled><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span data-en="Export my ghost">导出我的影子</span></button>
+     <button type="button" id="ghostOpen"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M4 16v4h16v-4"/></svg><span data-en="Import ghost">导入影子</span></button>
+     <button type="button" id="ghostClear" hidden data-en="Use my ghost">切回我的影子</button>
+     <input hidden id="ghostFile" type="file" accept=".json,application/json">
+    </div>
+    <div id="ghostMessage" role="status"></div>
     <p id="trialCopy" data-en="Each lap starts at the line. A reset invalidates that lap.">过线开始计时，回正后本圈无效。</p>
     <button class="action primary" id="trial" data-en="Start Time Trial">开始计时赛</button>
    </section>
@@ -209,18 +216,44 @@
  <div id="replayPanel" hidden role="region" aria-label="比赛回放" data-en-label="Race replay">
   <button id="replayBack" type="button" aria-label="返回成绩" data-en-label="Back to results"><svg class="ico" aria-hidden="true"><use href="#next"/></svg><span data-en="Results">成绩</span></button>
   <div class="replayShots" role="group" aria-label="回放视角" data-en-label="Camera view">
-   <button data-shot="5" data-en="Aerial">航拍</button><button data-shot="0" data-en="Chase">跟车</button>
+   <button data-shot="5" data-en="Aerial">航拍</button><button data-shot="6" data-en="Both">双车航拍</button><button data-shot="0" data-en="Chase">跟车</button>
    <button data-shot="2" data-en="High">斜后</button><button data-shot="1" data-en="Front">迎面</button>
   </div>
+  <div id="dualNote" role="status" hidden></div>
+  <div class="replayZoom" role="group" aria-label="镜头远近" data-en-label="Camera distance">
+   <button id="zoomIn" aria-label="拉近镜头" data-en-label="Zoom in">+</button>
+   <input id="replayZoom" type="range" min="65" max="165" step="1" value="100" aria-label="镜头缩放" data-en-label="Camera zoom">
+   <button id="zoomOut" aria-label="拉远镜头" data-en-label="Zoom out">−</button>
+   <button id="zoomReset" aria-label="恢复默认距离" data-en-label="Reset zoom">100%</button>
+  </div>
   <div class="replayDock">
+   <div id="filmProgress" hidden>
+    <button id="filmCancel" data-en="Cancel">取消</button>
+    <span id="filmElapsed"></span><progress id="filmBar" max="1" value="0" aria-label="导出进度" data-en-label="Export progress"></progress>
+    <button id="filmCut" data-en="Finish clip">结束录制</button>
+   </div>
    <button id="replayPlay"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="playGlyph" d="M6 3l15 9-15 9z"/><path class="pauseGlyph" d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg></button>
    <div class="replayTime" id="replayNow"></div>
    <div id="replaySeek" tabindex="0" role="slider" aria-valuemin="0" aria-label="回放进度" data-en-label="Replay position">
     <div class="replayRail"><i></i><div id="replayLaps"></div></div>
    </div>
    <div class="replayTime" id="replayEnd"></div>
-   <button id="replaySpeed" type="button"></button>
+   <div class="rateWrap">
+    <button id="replaySpeed" type="button" aria-expanded="false" aria-controls="rateMenu" aria-haspopup="menu"></button>
+    <div id="rateMenu" hidden role="menu" aria-label="播放速度" data-en-label="Playback speed"></div>
+   </div>
    <button id="replayFocus" type="button"><i></i><b></b><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M3 8h17l-4-4m5 12H4l4 4"/></svg></button>
+   <button id="replayExport" aria-label="导出视频" data-en-label="Export video" aria-haspopup="dialog"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14V2M7 7l5-5 5 5M6 9H4v12h16V9h-2"/></svg><span data-en="Export video">导出视频</span></button>
+  </div>
+  <div id="filmSheet" hidden>
+   <section role="dialog" aria-modal="true" aria-labelledby="filmTitle" aria-describedby="filmDetails">
+    <button id="filmClose" aria-label="关闭" data-en-label="Close"><svg class="ico" aria-hidden="true"><use href="#exit"/></svg></button>
+    <h3 id="filmTitle"></h3>
+    <p id="filmDetails" role="status"></p>
+    <button id="filmFull"><span data-en="Full race">导出整场</span><b></b></button>
+    <button id="filmFrom"><span data-en="From here">从当前位置导出</span><b></b></button>
+    <a id="filmDownload" hidden download data-en="Save video">保存视频</a>
+   </section>
   </div>
  </div>
  <div id="cover" hidden><div class="pad">
@@ -231,11 +264,11 @@
    <button class="action" id="watchReplay" hidden><svg class="ico" aria-hidden="true"><use href="#play"/></svg><span data-en="Watch replay">观看回放</span></button>
   </div>
   <div id="raceNotice" role="status" hidden></div>
-  <div class="subactions"><button id="restart" data-en="Restart">重新开始</button><button data-bind data-en="Controls">键位设置</button></div>
+  <div class="subactions"><button id="restart" data-en="Restart">重新开始</button><button data-bind data-en="Controls">键位设置</button><button id="ghostSavePause" hidden data-en="Export ghost">导出影子</button></div>
   <button class="action ghost" id="exitGame" data-en="Back to Lobby">返回大厅</button>
  </div></div>
  </div>
 </div>
 <script src="assets/lang.js?v=2"></script>
-<script src="assets/rivals.js"></script><script src="assets/sim.js?v=2"></script><script src="assets/karts.js"></script><script src="assets/island.js"></script><script src="assets/road.js"></script><script src="assets/render.js?v=5"></script><script src="assets/sound.js"></script><script src="assets/worlds.js"></script><script src="assets/bindings.js?v=3"></script><script src="assets/timing.js"></script><script src="assets/tape.js"></script><script src="assets/review.js"></script><script src="assets/match.js?v=2"></script><script src="assets/netplay.js?v=2"></script><script src="assets/peer.js?v=2"></script><script src="assets/app.js?v=5"></script>
+<script src="assets/rivals.js"></script><script src="assets/sim.js?v=2"></script><script src="assets/karts.js"></script><script src="assets/island.js"></script><script src="assets/road.js"></script><script src="assets/render.js?v=6"></script><script src="assets/sound.js?v=2"></script><script src="assets/worlds.js"></script><script src="assets/bindings.js?v=3"></script><script src="assets/timing.js"></script><script src="assets/tape.js?v=2"></script><script src="assets/film.js"></script><script src="assets/review.js?v=2"></script><script src="assets/match.js?v=2"></script><script src="assets/netplay.js?v=2"></script><script src="assets/peer.js?v=2"></script><script src="assets/app.js?v=6"></script>
 </body></html>
