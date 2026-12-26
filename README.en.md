@@ -40,7 +40,11 @@ For a first run, choose **Azure Coast → Race AI → Rookie**. Hold drift throu
 - [**Time Trial**](https://icedud.github.io/apex-kart/?lang=en&setup=trial) — Cross the start line and run as many laps as you like. Purple marks the fastest time for a sector. Your three best sector times add up to your theoretical best lap.
 - [**Multiplayer**](https://icedud.github.io/apex-kart/?lang=en&setup=online) — Pick a circuit, select **Create Room**, then **Copy Invite Link**. Send it to a friend. The countdown starts when they join.
 
-## Compare a lap with friends
+## Can Blue make up a 1.2-second delay?
+
+Open **Racing** on the preview page to watch two Awakening drivers in Neon City. Start at the grid or jump to the final 12 seconds. Select a lap to compare times. This exhibition runs in your browser and never posts scores or unlocks AI levels.
+
+## Friends’ leaderboards
 
 One host starts the Node game server. Choose **Leaderboard** on the lobby photo, then **Copy link** to invite friends on the same network. You can also share the LAN address from the launcher. Keep the server running. Each host has a separate board. Offline HTML and the stable GitHub Pages site do not share results.
 

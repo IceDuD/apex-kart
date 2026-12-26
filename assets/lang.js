@@ -66,3 +66,4 @@
   }
   for (const button of document.querySelectorAll('.langToggle')) button.addEventListener('click', switchLanguage);
 })();
+    document.querySelector('meta[name="description"]').content = 'Race a friend or challenge five AI levels across four tracks. Draft, compare three-lap times, watch both karts in replay or chase a solo ghost.';

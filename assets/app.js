@@ -19,7 +19,7 @@ if(!reduced){
   e.target.animate([{opacity:0,translate:'0 30px'},{opacity:1,translate:'0 0'}],{duration:720,easing:'cubic-bezier(.2,.78,.23,1)'});
   reveal.unobserve(e.target)
  }),{threshold:.09});
- $$('.copy,.sectionTitle,.vista,.phoneRim,.guide h2,.guideBody,.finish>div').forEach(e=>reveal.observe(e));
+ $$('.copy,.sectionTitle,.vista,.duelIntro,.duelFilm,.duelBoard,.phoneRim,.guide h2,.guideBody,.finish>div').forEach(e=>reveal.observe(e));
 }
 on('.prev',()=>show(scene-1));on('.next',()=>show(scene+1));
 $$('.dots button').forEach((e,i)=>e.onclick=()=>show(i));
@@ -53,8 +53,8 @@ phoneKeys.forEach(b=>{
 explainPad('steer');
 const groups=$$('.features details');
 function updateKeys(i){$$('kbd').forEach(e=>e.classList.toggle('on',+e.dataset.group===i))}
-groups.forEach((g,i)=>g.addEventListener('toggle',()=>{
- if(g.open){groups.filter(v=>v!==g).forEach(v=>v.open=false);updateKeys(i)}
+groups.forEach(g=>g.addEventListener('toggle',()=>{
+ if(g.open){groups.filter(v=>v!==g).forEach(v=>v.open=false);updateKeys(Number(g.dataset.keys))}
  else if(!groups.some(v=>v.open))updateKeys(-1);
 }));updateKeys(0);
 
@@ -324,6 +324,7 @@ let localRoom=false;
 if(served&&!direct)fetch('/info').then(r=>r.json()).then(j=>{
  if(j.game!=='apex-kart-race-v1')return;
  localRoom=!j.public;lan=j.urls||[];
+  if(j.leaderboard&&j.rules===Sim.rules){$('#duelRank').hidden=false;$('#boardHow').hidden=true}
  if(lobby.open)lobbyCopy();
  if(liveRoom&&!player&&!$('#waiting').hidden)showInvitation()
 }).catch(()=>{});
@@ -759,7 +760,7 @@ on('#watchReplay',()=>{
  }})
 });
 // Board playback borrows the renderer, never the active race or the trial ghost.
-function watchLap(sim,tape,row,restore){
+function watchLap(sim,tape,row,restore,startAt=0){
  if(phase)throw Error('busy');
  const fromLobby=lobby.open;
  if(view)view.select(sim);else view=new RaceView($('#track'),false,sim);
@@ -774,11 +775,13 @@ function watchLap(sim,tape,row,restore){
  };
  try{
   const result=tape.state??{cars:[{...tape.sample(0).cars[0],finish:tape.duration,lapTimes:[tape.duration]}]};
-  KartReview.start({view,tape,player:tape.player??0,state:result,muted,boardRow:row,
+  KartReview.start({view,tape,player:tape.player??0,state:result,muted,boardRow:row,fromPage:!row,startAt,
    track:courses[sim.id][2],single:tape.state?null:{name:row.name,timeMs:row.timeMs},back})
  }catch(err){KartReview.stop();back();throw err}
 }
 KartBoard.init(courses,watchLap);
+on('#duelRank',()=>KartBoard.show(Sim,'race'));
+window.KartDuel?.mount(watchLap);
 on('#openBoard',()=>KartBoard.show(Sim,modeChoice==='trial'?'trial':'race'));
 on('#timeBoard',()=>KartBoard.show(Sim,'trial'));
 const boardLink=new URLSearchParams(location.search);
