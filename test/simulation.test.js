@@ -120,6 +120,50 @@ test('a fast drift carries briefly on lift, yields to countersteering and fades 
   close(c.charge, charge);
 });
 
+test('lifting preserves lateral slip, but a prompt or delayed opposite input catches it on either side', () => {
+  const lateral = c => c.vx*Math.cos(c.angle) - c.vz*Math.sin(c.angle);
+  for (const direction of [-1,1]) {
+    const state = trial(), c = state.cars[0];
+    c.vz = 30;
+    for (let i = 0; i < 18; i++) Sim.step(state, [{gas:true, drift:true, steer:direction}]);
+    const charge = c.charge;
+    for (const delay of [0,3,6]) {
+      const catchRun = structuredClone(state), kart = catchRun.cars[0];
+      for (let i = 0; i < delay; i++) Sim.step(catchRun, [{gas:true}]);
+      assert.ok(direction*lateral(kart) > 3);
+      for (let i = 0; i < 5; i++) Sim.step(catchRun, [{gas:true, steer:-direction}]);
+      assert.ok(Math.abs(lateral(kart)) < 1 && Math.abs(kart.drift) < .1);
+      assert.ok(direction*kart.yaw > .5);
+      close(kart.charge,charge);
+    }
+    const held = structuredClone(state);
+    for (let i = 0; i < 6; i++) {
+      Sim.step(state, [{gas:true}]);
+      Sim.step(held, [{gas:true, steer:direction}]);
+    }
+    assert.ok(direction*lateral(c) > 3 && Math.abs(c.drift) > .45);
+    assert.ok(direction*lateral(held.cars[0]) > 5.9);
+    close(held.cars[0].charge,charge);
+  }
+});
+
+test('a short drift tap settles quickly and a loaded drift regains grip near the rail', () => {
+  const state = trial(), c = state.cars[0];
+  c.vz = 30;
+  for (let i = 0; i < 6; i++) Sim.step(state, [{gas:true, drift:true, steer:1}]);
+  const tap = structuredClone(state);
+  for (let i = 0; i < 6; i++) Sim.step(tap, [{gas:true}]);
+  assert.ok(tap.cars[0].drift < .08 && Math.abs(tap.cars[0].angle) < .05);
+  for (let i = 0; i < 12; i++) Sim.step(state, [{gas:true, drift:true, steer:1}]);
+  const edge = structuredClone(state), kart = edge.cars[0];
+  Object.assign(kart,{x:-4.5,offset:4.5});
+  for (let i = 0; i < 6; i++) {
+    Sim.step(state, [{gas:true}]);
+    Sim.step(edge, [{gas:true}]);
+  }
+  assert.ok(kart.drift < c.drift/2 && kart.impact === 0);
+});
+
 test('rear impact transfers speed and separates the two karts', () => {
   const state = Sim.create(), [rear, front] = state.cars;
   state.time = 0;

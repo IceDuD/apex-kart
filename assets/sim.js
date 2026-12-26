@@ -186,7 +186,11 @@
     c.impact=max(0,c.impact-h*3.25);
     c.gas=!!input.gas; c.brake=!!input.brake;
     const steer=clamp(+input.steer||0,-1,1);
-    const neutral=steer===0, counter=steer*c.yaw>.06;
+    const neutral=steer===0;
+    // Yaw can reverse while the rear tyres are still sliding. Use the
+    // signed drift to keep opposite lock effective through that transition.
+    const catching=c.recovery>0 && steer*c.drift<-.06 && !c.brake;
+    const counter=catching || steer*c.yaw>.06;
     // Unwind the rack faster on release, especially when catching a slide.
     const rack=neutral?23:counter?30:12;
     c.steer+=(steer-c.steer)*(1-exp(-h*rack));
@@ -195,12 +199,14 @@
     const fx=sin(c.angle),fz=cos(c.angle);
     let v=c.vx*fx+c.vz*fz, side=c.vx*fz-c.vz*fx;
     const slide=input.drift && v>8 && steer*c.steer>0 && abs(c.steer)>.15 && !c.brake ? c.steer : 0;
-    // A loaded rear tyre regains grip progressively on lift. Preserve quick
-    // straightening on small taps, braking and deliberate opposite lock.
-    const carry=!slide && !c.brake && !counter && c.impact<.03 && abs(c.offset)<5.5 ?
-      clamp((v-11)/17,0,1)*clamp((abs(c.drift)-.13)/.44,0,1) : 0;
-    const release=neutral||counter||c.brake?16:10;
-    c.drift+=(slide-c.drift)*(1-exp(-h*(slide?6.5:release+(4.8-release)*carry)));
+    // Let a loaded rear tyre slide longer on lift. Restore grip progressively
+    // toward the rails without applying steering or moving the kart sideways.
+    const room=clamp((4.5-abs(c.offset))/2.25,0,1);
+    const carry=!slide && !c.brake && !counter && c.impact<.03 ?
+      clamp((v-11)/17,0,1)*clamp((abs(c.drift)-.13)/.44,0,1)*room : 0;
+    const release=catching?32:neutral||counter||c.brake?16:10;
+    const coast=4.8-1.65*carry;
+    c.drift+=(slide-c.drift)*(1-exp(-h*(slide?6.5:release+(coast-release)*carry)));
     const d=abs(c.drift);
     // Energy in reserve is independent of an active boost. A drift may fill
     // either tank and carries its fractional charge across the tank boundary.
@@ -217,7 +223,9 @@
       const road=at(c.progress),error=wrap(road.angle-c.angle);
       const curve=max(abs(wrap(at(c.progress+10).angle-road.angle)),abs(wrap(at(c.progress-5).angle-road.angle)));
       const straight=clamp((.115-curve)/.095,0,1)*clamp((.84-abs(error))/.32,0,1);
-      const weight=min(1,c.recovery*5)*(1-.45*carry);
+      // In a bend, let the tail finish rotating before the self-alignment
+      // torque takes over. The straight-line assist still acts on exit.
+      const weight=min(1,c.recovery*5)*(1-.5*carry)*(1-.6*(1-straight)*d);
       const slip=atan2(side,v);
       const align=clamp((1-straight)*slip*6+straight*error*6.8,-1.38,1.38);
       target+=(align-target)*weight;
@@ -241,8 +249,11 @@
     v+=h*(motor-drag);
     if(!c.gas && !c.brake && !c.boost) v-=sign(v)*min(abs(v),1.5*h);
     v=clamp(v,-8,limit);
-    const grip=10.8-7.95*d+(c.recovery>0&&(neutral||counter)?2.1:0)-3.5*carry;
-    const lat=clamp(-side*grip,-60,60);
+    const catchTail=catching && steer*side<0;
+    const recoveryGrip=catchTail?7:c.recovery>0&&(neutral||counter)?2.1:0;
+    const grip=max(1,10.8-7.95*d+recoveryGrip-4.25*carry);
+    const traction=catchTail?82:60;
+    const lat=clamp(-side*grip,-traction,traction);
     // A small torque bias keeps a sustained powerslide playable.
     v=min(limit,v+h*min(12,d*abs(side*c.yaw)*.80));
     side+=h*lat;
