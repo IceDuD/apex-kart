@@ -9,7 +9,8 @@
 <link rel="preload" href="assets/lang.js?v=3" as="script">
 <link rel="icon" href="assets/mark.svg">
 <link rel="preload" href="assets/coast.webp" as="image" fetchpriority="high">
-<link rel="stylesheet" href="assets/style.css?v=7"><link rel="stylesheet" href="assets/race.css?v=10"><link rel="stylesheet" href="assets/review.css?v=8"><link rel="stylesheet" href="assets/board.css?v=3">
+<link rel="stylesheet" href="assets/style.css?v=8"><link rel="stylesheet" href="assets/race.css?v=11"><link rel="stylesheet" href="assets/review.css?v=8"><link rel="stylesheet" href="assets/board.css?v=3">
+<link rel="stylesheet" href="assets/touch.css?v=1">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -146,7 +147,7 @@
   </div>
   <div class="phoneRim">
    <div class="phoneScreen">
-    <img loading="lazy" decoding="async" width="844" height="390" alt="手机横屏比赛画面，左侧是方向键和回正，右侧是漂移、氮气和刹车" data-en-alt="Landscape race with steering and reset on the left, drift, nitro and brake on the right">
+    <img src="assets/grid.webp" loading="lazy" decoding="async" width="844" height="390" alt="手机横屏比赛画面，左侧是方向键和回正，右侧是漂移、氮气和刹车" data-en-alt="Landscape race with steering and reset on the left, drift, nitro and brake on the right">
    </div>
   </div>
   <div class="phoneKeys" role="group" aria-label="查看手机按键用法" data-en-label="Explore touch controls">
@@ -159,7 +160,7 @@
   <div class="phoneHints wrap" aria-live="polite" aria-atomic="true">
    <p class="phoneTip" data-for="steer" data-en="Hold an arrow with your left thumb. Slide to the other arrow to switch direction.">左手按住箭头转向。连续弯道，拇指不抬起就能滑到另一侧。</p>
    <p class="phoneTip" data-for="drift" data-en="Hold Drift while steering. The rear will slide briefly on release. Tap the opposite arrow to catch it." hidden>转向时按住漂移。高速松漂后车尾还会滑一小段，轻点反方向就能收住。</p>
-   <p class="phoneTip" data-for="boost" data-en="Tap Nitro with one full tank for 1.85 s of boost. Fill both for a more powerful 2.8 s Super Nitro burst." hidden>满一管就能点氮气加速 1.85 秒。攒满两管，合成推力更强的超级氮气，一次喷射 2.8 秒。</p>
+   <p class="phoneTip" data-for="boost" data-en="Once the bottom bar reaches halfway, tap Nitro. Fill the bar to turn it gold and unleash 2.8 seconds of Super Nitro." hidden>底部横条到达中线，就能点氮气加速。蓄满变金，可释放 2.8 秒超级氮气。</p>
    <p class="phoneTip" data-for="brake" data-en="Hold Brake to slow down. Keep holding to reverse, or release to resume auto acceleration." hidden>按住刹车减速，停稳后继续按就能倒车。开启自动油门时，松手就会加速。</p>
    <p class="phoneTip" data-for="reset" data-en="Reset moves you back 10 m. You can pass through rivals for 3 s while Nitro and Reset are locked. Lap times still count in multiplayer and AI races." hidden>回正会后退 10 米。虚化 3 秒内可穿过对手，氮气和回正暂时锁定。联机和人机对战都继续计时。</p>
   </div>
@@ -251,19 +252,13 @@
   <div id="count"></div><div id="alert"></div>
   <div id="hint"></div>
   <div class="touch" role="group" aria-label="触屏驾驶" data-en-label="Touch controls">
-   <div class="wheelPad">
-    <div class="driveOptions">
-     <button data-key="reset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg><span data-en="Reset">回正</span></button>
-    </div>
-    <button data-key="left" aria-label="左转" data-en-label="Steer left"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M23 7 12 18l11 11"/></svg></button>
-    <button data-key="right" aria-label="右转" data-en-label="Steer right"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="m13 7 11 11-11 11"/></svg></button>
-   </div>
-   <div class="pedalPad">
-    <button data-key="brake"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="9"/><path d="M5 8a14 14 0 0 0 0 16M27 8a14 14 0 0 1 0 16M16 11v6m0 4v.1"/></svg><span data-en="Brake">刹车</span></button>
-    <button data-key="boost"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" stroke="none" d="M15 2h12l-9 11h8L8 31l4-13H5z"/></svg><span data-en="Nitro">氮气</span></button>
-    <button data-key="drift"><svg viewBox="0 0 40 32" aria-hidden="true"><g transform="rotate(20 23 11)"><path d="m15 9 2-5h12l2 5 2 2v6H13v-6l2-2zm0 0h16m-14 4h1m10 0h1M15 18v1m16-1v1"/></g><path d="M11 18c-9 1-9 5-2 6s6 5-2 6m17-7c6 1 6 4-2 7"/></svg><span data-en="Drift">漂移</span></button>
-    <button data-key="gas" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path d="m6 16 10-9 10 9M6 25l10-9 10 9"/></svg><span data-en="Gas">油门</span></button>
-   </div>
+   <button data-key="reset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg><span data-en="Reset">回正</span></button>
+   <button data-key="left" aria-label="左转" data-en-label="Steer left"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M23 7 12 18l11 11"/></svg></button>
+   <button data-key="right" aria-label="右转" data-en-label="Steer right"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="m13 7 11 11-11 11"/></svg></button>
+   <button data-key="brake"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="9"/><path d="M5 8a14 14 0 0 0 0 16M27 8a14 14 0 0 1 0 16M16 11v6m0 4v.1"/></svg><span data-en="Brake">刹车</span></button>
+   <button data-key="boost"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" stroke="none" d="M15 2h12l-9 11h8L8 31l4-13H5z"/></svg><span data-en="Nitro">氮气</span></button>
+   <button data-key="drift"><svg viewBox="0 0 40 32" aria-hidden="true"><g transform="rotate(20 23 11)"><path d="m15 9 2-5h12l2 5 2 2v6H13v-6l2-2zm0 0h16m-14 4h1m10 0h1M15 18v1m16-1v1"/></g><path d="M11 18c-9 1-9 5-2 6s6 5-2 6m17-7c6 1 6 4-2 7"/></svg><span data-en="Drift">漂移</span></button>
+   <button data-key="gas" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path d="m6 16 10-9 10 9M6 25l10-9 10 9"/></svg><span data-en="Gas">油门</span></button>
   </div>
  </div>
  <div id="cinema" hidden><strong id="shotTitle"></strong><button class="pill" id="demoPlay"><span data-en="Enter Game">进入游戏 </span><svg class="ico"><use href="#next"/></svg></button></div>
@@ -370,5 +365,5 @@
  <p id="boardMsg" role="status"></p>
 </dialog>
 <script src="assets/lang.js?v=3"></script>
-<script src="assets/rivals.js?v=9"></script><script src="assets/sim.js?v=12"></script><script src="assets/karts.js"></script><script src="assets/island.js"></script><script src="assets/road.js?v=4"></script><script src="assets/render.js?v=14"></script><script src="assets/sound.js?v=2"></script><script src="assets/worlds.js?v=3"></script><script src="assets/bindings.js?v=3"></script><script src="assets/timing.js?v=5"></script><script src="assets/tape.js?v=10"></script><script src="assets/review.js?v=10"></script><script src="assets/match.js?v=3"></script><script src="assets/netplay.js?v=5"></script><script src="assets/peer.js?v=10"></script><script src="assets/portable.js?v=1"></script><script src="assets/friends.js?v=1"></script><script src="assets/board.js?v=3"></script><script src="assets/duel.js?v=1"></script><script src="assets/app.js?v=20"></script>
+<script src="assets/rivals.js?v=9"></script><script src="assets/sim.js?v=12"></script><script src="assets/karts.js"></script><script src="assets/island.js"></script><script src="assets/road.js?v=4"></script><script src="assets/render.js?v=14"></script><script src="assets/sound.js?v=2"></script><script src="assets/worlds.js?v=3"></script><script src="assets/bindings.js?v=4"></script><script src="assets/touch-layout.js?v=1"></script><script src="assets/touch.js?v=1"></script><script src="assets/timing.js?v=5"></script><script src="assets/tape.js?v=10"></script><script src="assets/review.js?v=10"></script><script src="assets/match.js?v=3"></script><script src="assets/netplay.js?v=5"></script><script src="assets/peer.js?v=10"></script><script src="assets/portable.js?v=1"></script><script src="assets/friends.js?v=1"></script><script src="assets/board.js?v=3"></script><script src="assets/duel.js?v=1"></script><script src="assets/app.js?v=21"></script>
 </body></html>

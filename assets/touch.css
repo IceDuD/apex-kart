@@ -1,0 +1,134 @@
+/* All three surfaces use the same button artwork and hit geometry. */
+.kartPad,.layoutBounds{
+ position:absolute;inset:var(--inset-top,0px) var(--inset-right,0px) var(--inset-bottom,0px) var(--inset-left,0px)
+}
+.kartPad{pointer-events:none;touch-action:none}
+@media(pointer:coarse){#hud .touch[data-layout]{display:block}}
+.kartPad button[data-key]{
+ position:absolute;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;
+ appearance:none;-webkit-appearance:none;-webkit-tap-highlight-color:transparent;
+ width:var(--pad-d);height:var(--pad-height);left:var(--pad-x);top:var(--pad-y);
+ transform:translate(-50%,-50%) rotate(var(--pad-angle)) scale(var(--press,1));
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+ border-radius:50%;border:1px solid #ffffffa6;color:white;
+ font:650 clamp(10px,calc(var(--pad-d)*.19),20px)/1.05 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;
+ background:linear-gradient(150deg,#2d4569a8,#07152fb5);box-shadow:inset 0 1px 2px #ffffff45,0 3px 12px #00163e38;
+ text-shadow:0 1px 4px #0008;transition:background .09s,box-shadow .1s
+}
+.kartPad button>*{pointer-events:none;white-space:nowrap}
+.kartPad svg{width:43%;height:43%;display:block;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.kartPad button:is([data-key=left],[data-key=right]){border-radius:39%;background:linear-gradient(150deg,#15284985,#061734b0)}
+.kartPad button:is([data-key=left],[data-key=right]) svg{width:51%;height:51%;stroke-width:5}
+.kartPad button[data-key=reset]{background:#07162e8f;border-color:#fff9;color:#fff;font-weight:550}
+.kartPad button[data-key=reset] svg{width:40%;height:40%}
+.kartPad button[data-key=drift]{
+ background:linear-gradient(145deg,#355385a1,#10254cbf);border:2px solid #fffffff5;
+ box-shadow:inset 0 0 0 4px #ffffff29,0 4px 14px #05173757
+}
+.kartPad button[data-key=drift] svg{width:51%;height:42%}
+.kartPad button[data-key=boost]{background:#00284fa8;color:#abf5ff;border-color:#87edffdd}
+.kartPad button[data-key=gas]{color:#b4ffda;border-color:#8df9bf}
+.kartPad button[data-key=boost].ready{background:#59ebffed;color:#012441;border-color:white;text-shadow:none;box-shadow:0 0 18px #3de2ff8c,inset 0 0 0 3px #ffffff59}
+#hud.gold-ready .kartPad [data-key=boost].ready{background:var(--nitro-gold);color:#492600;box-shadow:0 0 18px #ffaf2980,inset 0 0 0 3px #fff5}
+#hud.gold-ready .kartPad [data-key=boost] span{font-size:calc(var(--pad-d)*.18)}
+#hud .kartPad button.down{--press:.94;background:#1979e8e6;color:white;box-shadow:0 0 12px #53d1ff77,inset 0 0 0 3px #fffa}
+#hud .kartPad [data-key=brake].down{background:#d73832dd}
+#hud .kartPad [data-key=boost].down{background:#00a5ceea}
+#hud.phased .kartPad [aria-disabled=true]{--press:1;background:#16233aba;border-color:#ffffff47;color:#cad3df;box-shadow:none}
+
+/* A full-size landscape canvas, with the same physical cutouts as the race. */
+#touchEditor{
+ position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;
+ border-radius:0;overflow:hidden;color:white;background:#09142c;container-type:size;
+ user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;
+ --inset-left:env(safe-area-inset-left,0px);--inset-right:env(safe-area-inset-right,0px);
+ --inset-top:env(safe-area-inset-top,0px);--inset-bottom:env(safe-area-inset-bottom,0px)
+}
+#touchEditor::backdrop{background:#09142c;backdrop-filter:none}
+.layoutView{
+ position:absolute;inset:0;overflow:hidden;
+ background:linear-gradient(#060f26da,#08183355 48%,#031028b0),url(duel.webp) 50% 48% / cover
+}
+.layoutView:before{content:"";position:absolute;inset:0;background:radial-gradient(#ffffff35 1px,transparent 1.25px) center/22px 22px;pointer-events:none}
+.layoutMark{position:absolute;bottom:max(2%,calc(var(--inset-bottom) + 4px));width:100%;text-align:center;opacity:.4;font:italic 600 11px/1 Arial,sans-serif;pointer-events:none}
+@media(orientation:portrait){
+ #touchEditor{
+  --inset-left:env(safe-area-inset-top,0px);--inset-right:env(safe-area-inset-bottom,0px);
+  --inset-top:env(safe-area-inset-right,0px);--inset-bottom:env(safe-area-inset-left,0px)
+ }
+ .layoutView{
+  inset:0 auto auto 100%;transform-origin:0 0;transform:rotate(90deg);
+  width:100vh;height:100vw;width:100dvh;height:100dvw
+ }
+ @supports(width:1cqh){.layoutView{width:100cqh;height:100cqw}}
+}
+.layoutBounds{container-type:size;font-size:clamp(13px,1.65vmax,16px);font-variant-numeric:tabular-nums}
+.layoutBounds .kartPad{inset:0}
+.layoutBounds .kartPad button{cursor:grab;touch-action:none}
+.layoutBounds .kartPad [aria-pressed=true]{
+ z-index:2;outline:2px solid #78f2ff;outline-offset:4px;background:#15538dcc;
+ box-shadow:0 0 0 5px #0524378c,0 0 26px #41d9ff70
+}
+#touchEditor.moving .kartPad [aria-pressed=true]{cursor:grabbing}
+.layoutHead,.layoutTools,.layoutAuto,.layoutKey{display:flex;align-items:center}
+.layoutHead{position:relative;z-index:4;gap:clamp(9px,2vw,24px);height:56px;padding:0 16px;font-weight:600}
+.layoutHead button{height:38px;padding-inline:12px;border-radius:20px;touch-action:manipulation}
+#layoutTitle{font-size:1.24em;letter-spacing:-.025em}
+#layoutCancel,#layoutReset{background:#172840a6;border:1px solid #ffffff40}
+#layoutSave{background:#fff;color:#092142;font-weight:700;padding-inline:23px}
+.layoutAuto{gap:8px;margin-left:auto;cursor:pointer}
+#layoutAuto{margin:0;appearance:none;-webkit-appearance:none;border:none;width:41px;height:24px;background:#8292a5;
+ border-radius:20px;padding:3px;cursor:pointer;touch-action:manipulation}
+#layoutAuto:before{content:"";display:block;width:18px;height:18px;border-radius:100%;background:white;box-shadow:0 2px 4px #0c183134}
+#layoutAuto:checked{background:#0985ff}
+#layoutAuto:checked:before{transform:translateX(17px)}
+.layoutTools{
+ position:absolute;top:clamp(59px,10%,94px);left:50%;transform:translateX(-50%);width:min(64%,560px);
+ background:#0c1931df;border:1px solid #ffffff36;border-radius:22px;padding:10px 12px 7px 17px;
+ gap:clamp(10px,1.8vmax,24px);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+ box-shadow:0 7px 28px #01143249;z-index:3;transition:opacity .13s
+}
+.layoutTools.lower{top:auto;bottom:clamp(41px,13%,98px)}
+.layoutKey{position:relative;gap:6px;align-self:center;flex:none}
+.layoutKey svg{position:absolute;right:0;pointer-events:none;color:#ace8ff}
+#layoutKey{cursor:pointer;background:transparent;border:0;appearance:none;-webkit-appearance:none;line-height:1.35;color:#b2f1ff;font:inherit;
+ font-weight:700;padding:7px 16px 7px 0;text-align:center}
+#layoutKey option{color:#101628;background:#fff}
+.layoutAdjust{display:grid;grid-template-columns:1fr auto;align-items:center;flex:1;min-width:0;font-size:.93em;font-weight:550}
+.layoutAdjust output{color:#a4eaff}
+.layoutAdjust input{grid-column:1/-1;appearance:none;-webkit-appearance:none;display:block;width:100%;min-width:0;margin:0;
+ height:28px;padding:0;border:0;touch-action:none;cursor:pointer;background:transparent;accent-color:#68deff}
+.layoutAdjust input::-webkit-slider-runnable-track{height:5px;border-radius:5px;background:linear-gradient(90deg,#68deff var(--fraction),#ffffff40 var(--fraction))}
+.layoutAdjust input::-webkit-slider-thumb{width:19px;height:19px;-webkit-appearance:none;border-radius:50%;background:white;margin-top:-7px;box-shadow:0 2px 5px #00163355}
+.layoutAdjust input::-moz-range-track{height:5px;border-radius:5px;background:#ffffff45}
+.layoutAdjust input::-moz-range-progress{height:5px;border-radius:5px;background:#68deff}
+.layoutAdjust input::-moz-range-thumb{width:19px;height:19px;border:none;border-radius:50%;background:white}
+#layoutOne{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:#ffffff1c}
+.layoutHint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-weight:550;
+ color:white;font-size:.95em;text-align:center;white-space:nowrap;padding:6px 15px;border-radius:28px;pointer-events:none;
+ background:#08132da6;text-shadow:0 1px 4px #0006;transition:opacity .15s}
+#touchEditor.moving :is(.layoutHint,.layoutTools){opacity:0;pointer-events:none}
+@container (max-width:700px) or (max-height:335px){
+ .layoutHead{height:48px;gap:8px;padding:0 8px;font-size:13px}
+ .layoutHead button{height:34px;padding-inline:10px}
+ #layoutSave{padding-inline:16px}
+ .layoutTools{width:min(77%,450px);top:49px;gap:11px;border-radius:16px;padding:5px 8px 3px 13px}
+ .layoutTools.lower{top:auto;bottom:38px}
+ .layoutAdjust,.layoutHint{font-size:12px}
+ .layoutKey select{font-size:13px}
+}
+@container (max-width:515px){
+ #layoutTitle{position:absolute;clip-path:inset(50%)}
+ .layoutHead{gap:5px}
+ .layoutTools{width:92%;gap:8px}
+}
+@container (max-width:390px){
+ .layoutHead button,#layoutSave{font-size:12px;padding-inline:8px}
+ .layoutAuto{gap:4px}
+ #layoutOne{width:26px}
+ #layoutKey{font-size:12px}
+}
+@container (max-height:250px){.layoutHint{top:54%}}
+.phoneScreen .layoutDemo{width:844px;height:390px;transform-origin:0 0;inset:0 auto auto 0;touch-action:pan-y;--inset-bottom:0px;color:#fff}
+.phoneScreen .layoutDemo button[data-key]{touch-action:manipulation}
+.layoutDemo .sampleNitro{position:absolute;bottom:22px;left:35%;width:30%;height:11px;border-radius:20px;border:2px solid #fff;background:linear-gradient(90deg,#45dcff,#72fff3 50%,#fff 50%,#fff 51%,#008fff 51%,#18e8ff 74%,#051c37dc 75%);box-shadow:0 1px 5px #00142b88}

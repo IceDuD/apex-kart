@@ -62,11 +62,11 @@ function invitations() {
 // Only browser resources in the game distribution are public. Extra files in
 // the project or assets directory are never implicitly downloadable.
 const staticFiles = new Set(['index.html', ...[
-  'mark.svg','style.css','race.css','app.js','lang.js','peer.js','match.js','netplay.js','bindings.js','island.js',
+  'mark.svg','style.css','race.css','app.js','lang.js','peer.js','match.js','netplay.js','bindings.js','touch-layout.js','touch.js','touch.css','island.js',
   'karts.js','render.js','rivals.js','road.js','sim.js','sound.js','timing.js','worlds.js',
   'tape.js','review.js','review.css','portable.js','friends.js','board.js','board.css',
   'alpine.webp','canyon.webp','circuit.webp','coast.webp','dusk.webp','neon.webp','sunset.webp',
-  'phone-zh.webp','phone-en.webp','duel.js','duel.webp'
+  'phone-zh.webp','phone-en.webp','duel.js','duel.webp','grid.webp'
 ].map(name => 'assets/' + name)]);
 const types = {
   '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8',

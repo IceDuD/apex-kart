@@ -32,24 +32,15 @@ function navigation(){
  anchors.forEach(a=>a.classList.toggle('active',a===cur&&pos<$('#start').offsetTop))
 }
 addEventListener('scroll',navigation,{passive:true});navigation();
-// Match the touch targets in the 844 x 390 race capture. These controls
-// explain the layout without starting a WebGL view or changing race inputs.
-const phoneScreen=$('.phoneScreen'),phoneKeys=$$('.phoneKeys button');
-phoneScreen.querySelector('img').src='assets/phone-'+window.kartLang+'.webp';
+// The illustration shares default race controls but never sends inputs.
+const phoneKeys=$$('.phoneKeys button');
 function explainPad(key){
  phoneKeys.forEach(b=>b.setAttribute('aria-pressed',b.dataset.pad===key));
  $$('.phoneScreen button').forEach(b=>b.classList.toggle('lit',b.dataset.pad===key));
  $$('.phoneTip').forEach(p=>p.hidden=p.dataset.for!==key)
 }
-phoneKeys.forEach(b=>{
- const spot=b.cloneNode(false);
- spot.tabIndex=-1;
- spot.removeAttribute('aria-pressed');
- spot.setAttribute('aria-label',b.textContent);
- spot.removeAttribute('data-en');
- phoneScreen.append(spot);
- spot.onclick=b.onclick=()=>explainPad(b.dataset.pad)
-});
+phoneKeys.forEach(b=>b.onclick=()=>explainPad(b.dataset.pad));
+TouchControls.illustrate($('.phoneScreen'),explainPad);
 explainPad('steer');
 const groups=$$('.features details');
 function updateKeys(i){$$('kbd').forEach(e=>e.classList.toggle('on',+e.dataset.group===i))}
@@ -281,28 +272,34 @@ function queueTap(wasBoosting){
 const active=k=>taps.has(k)||touchKeys.has(k)||Bindings.active(k,keys);
 function controls(){
  const brake=active('brake'),reset=active('reset');
- const auto=coarseInput.matches&&Bindings.autoGas()&&!paused&&!suspended&&!document.hidden&&cover.hidden;
+ const auto=coarseInput.matches&&TouchControls.autoGas()&&!paused&&!suspended&&!document.hidden&&cover.hidden;
  const gas=coarseInput.matches?(active('gas')||auto)&&!brake:active('gas');
  return {gas,brake,steer:+active('right')-active('left'),drift:active('drift'),boost:active('boost'),reset}
 }
 const keyLabel=k=>Bindings.label(k);
 function updateKeysUI(){
+ for(const button of $$('[data-bind]')){
+  const caption=button.querySelector('span')||button;
+  const guide=caption!==button;
+  caption.textContent=coarseInput.matches?(guide?T('自定义触控布局','Customize touch layout'):T('触控布局','Touch layout'))
+    :(guide?T('自定义键位','Customize Controls'):T('键位设置','Controls'))
+ }
  const [w,a,s,d,shift,space,r]=['gas','left','brake','right','drift','boost','reset'].map(keyLabel);
  $$('.keyset kbd').forEach((e,i)=>{e.textContent=[w,a,s,d,shift,space,r][i];e.classList.toggle('longKey',e.textContent.length>3)});
  $('#steeringText').textContent=T('按住 '+w+' 加速，用 '+a+' / '+d+' 转向。按住 '+s+' 刹车，停稳后继续按可倒车。','Hold '+w+' to accelerate. Steer with '+a+' / '+d+'. Hold '+s+' to brake, then keep holding to reverse.');
  $('#driftText').textContent=T('转向时按住 '+shift+' 漂移。松开后车尾还会滑一小段，轻压反方向就能收住。满一格按 '+space+' 加速，攒满两格会自动合成更强、更持久的超级氮气。加速中也能漂移蓄能，按键续喷。','Hold '+shift+' while turning to drift. The rear slides briefly after you release. Countersteer to straighten up. Press '+space+' with one full tank to boost, or fill both for a stronger, longer Super Nitro boost. Drift during a boost to recharge and press again to extend it.');
  $('#resetKey').textContent=r;
  if(coarseInput.matches){
-  $('#steeringText').textContent=Bindings.autoGas()
+  $('#steeringText').textContent=TouchControls.autoGas()
    ?T('发车后自动加速。左手按箭头转向，右手按住刹车减速，停稳后继续按可倒车。','Acceleration is automatic. Use the arrows to steer and hold Brake to slow down. Keep holding to reverse.')
    :T('右手按住油门加速，左手按箭头转向。按住刹车减速，停稳后继续按可倒车。','Hold Gas with your right thumb and steer with your left. Hold Brake to slow down, then keep holding to reverse.');
   $('#driftText').textContent=T('转向时按住漂移。松开后车尾还会滑一小段，轻点反方向就能收住。满一格点氮气加速，攒满两格会自动合成更强、更持久的超级氮气。加速中也能漂移蓄能，再点一次续喷。','Hold Drift as you turn. The rear slides briefly after you release. Tap the opposite arrow to straighten up. Tap Nitro with one full tank to boost, or fill both for a stronger, longer Super Nitro boost. Drift during a boost to recharge and tap again to extend it.');
-  $('#resetKey').textContent=T('左侧按钮','Reset')
+  $('#resetKey').textContent=T('回正键','Reset')
  }
  $('#hint').textContent=T(w+' 加速　 '+s+' 刹车　 '+a+' / '+d+' 转向　 '+shift+' 漂移　 '+space+' 氮气　 '+r+T(' 回正',' to reset'),w+' Gas　'+s+' Brake　'+a+' / '+d+' Steer　'+shift+' Drift　'+space+' Boost　'+r+' Reset')
 
 }
-$$('[data-bind]').forEach(b=>b.onclick=()=>{clearControls();Bindings.open()});
+$$('[data-bind]').forEach(b=>b.onclick=()=>{clearControls();(coarseInput.matches?TouchControls:Bindings).open()});
 addEventListener('bindingschange',updateKeysUI);updateKeysUI();
 coarseInput.addEventListener?.('change',updateKeysUI);
 
@@ -326,7 +323,7 @@ function sendInput(neutral=false){
  send(sync.input(neutral?{}:controls(),lastSent))
 }
 addEventListener('keydown',e=>{
- if(race.hidden||Bindings.isOpen()||KartBoard.open)return;
+ if(race.hidden||Bindings.isOpen()||TouchControls.isOpen()||KartBoard.open)return;
  if(KartReview.active){KartReview.keyboard(e);return}
  if(raceOver)return;
  if(watchingAI){
@@ -346,7 +343,7 @@ addEventListener('keydown',e=>{
  }
 },true);
 addEventListener('keyup',e=>{
- if(!race.hidden&&!Bindings.isOpen()&&keys.size&&Bindings.readEvent(e,keys,false))sendInput()
+ if(!race.hidden&&!Bindings.isOpen()&&!TouchControls.isOpen()&&keys.size&&Bindings.readEvent(e,keys,false))sendInput()
 },true);
 addEventListener('blur',()=>{suspended=true;clearControls();sendInput(true)});
 addEventListener('focus',()=>{suspended=false;sendInput()});
@@ -355,11 +352,8 @@ document.addEventListener('visibilitychange',()=>{
  if(document.hidden){suspended=true;clearControls();sendInput(true);if(practice()&&cover.hidden&&!watchingAI)pauseSolo();if(phase)sound.mute(true)}
  else {suspended=false;if(phase&&!paused)sound.mute(muted);last=performance.now();sendInput()}
 });
-const pad=$('.touch'),pedal=$('.touch [data-key="gas"]');
+const pad=$('#hud .touch');
 const padButtons=$$('.touch [data-key]');
-function updatePedal(){pedal.hidden=Bindings.autoGas()}
-updatePedal();
-addEventListener('bindingschange',updatePedal);
 coarseInput.addEventListener?.('change',()=>{clearControls();sendInput()});
 // Scope long-press suppression to the race so invitations remain selectable.
 for(const name of ['contextmenu','selectstart','dragstart'])
@@ -393,7 +387,7 @@ for(const b of padButtons){
  b.onpointermove=e=>{
   const key=pointers.get(e.pointerId)?.dataset.key;
   if(key!=='left'&&key!=='right')return;
-  const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest('.wheelPad [data-key]');
+  const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest('.touch [data-key]');
   if(hit&&hit.dataset.key!==key&&['left','right'].includes(hit.dataset.key)){
    pointers.set(e.pointerId,hit);readPad()
   }
@@ -573,7 +567,7 @@ function prepare(){
  catch(e){console.error(e);openLobby(T('无法启动 3D 画面，请用 Chrome 或 Edge 开启图形加速后重试。','WebGL 2 is unavailable. Enable graphics acceleration in Chrome or Edge and try again.'));return false}
 }
 function start(mode,s){
- KartBoard.close();
+ TouchControls.close();KartBoard.close();
  if(mode==='solo')updateLock();
  KartReview.stop();raceOver=false;resetResults();
  if(!prepare())return;
@@ -585,6 +579,7 @@ function start(mode,s){
  $('#leave').blur();player=mode==='online'?player:0;
  const cinema=mode==='demo'||mode==='tour';
  $('#hud').hidden=cinema;$('#cinema').hidden=!cinema;
+ if(!cinema)TouchControls.refresh();
  state=s||Sim.create(mode==='trial'?'trial':'pve');if(cinema)state.time=0;
  trialTape=mode==='trial'?new KartTape.Trial(Sim,guests.get(Sim.id)):null;
  replayTape=mode==='online'||mode==='solo'?new KartTape.Replay():null;
@@ -603,7 +598,7 @@ function start(mode,s){
  loop(last)
 }
 function stop(toLobby=false){
- KartBoard.close();
+ TouchControls.close();KartBoard.close();
  KartReview.stop();trialTape=replayTape=null;raceOver=false;resetResults();
  phase='';disconnect();cancelAnimationFrame(anim);clearTimeout(endTimer);
  leaveLandscape();

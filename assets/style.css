@@ -4,7 +4,7 @@ body,h1,h2,h3,p{margin:0}body{background:#fff;color:var(--ink);font:16px/1.55 -a
 button:active,.launch:active{transform:scale(.95)}button:focus-visible,a:focus-visible,canvas:focus-visible{outline:3px solid #53aeff;outline-offset:4px}
 svg{display:block}.ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.wrap{width:min(86%,1160px);margin:auto}
 header{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.94);backdrop-filter:saturate(1.9) blur(20px);box-shadow:0 1px 0 #0000000c}
-.nav,nav,.brand,.launch,.heroBar,.watch,.arrows,.dots,.round,.pill,.colors,.sectionTitle,.stats,footer,#toolbar,.touch,.touch>div,#cinema{display:flex;align-items:center}
+.nav,nav,.brand,.launch,.heroBar,.watch,.arrows,.dots,.round,.pill,.colors,.sectionTitle,.stats,footer,#toolbar,#cinema{display:flex;align-items:center}
 .nav{height:var(--nav);width:min(89%,1440px);margin:auto;justify-content:space-between}.brand svg{width:150px;aspect-ratio:8.2;height:21px}
 nav{gap:clamp(30px,3.5vw,62px);position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
 nav a{font-size:14px;color:#515159;position:relative;line-height:var(--nav)}nav a:hover,nav .active{color:#030305}nav .active{font-weight:650}
@@ -88,15 +88,13 @@ button:disabled{opacity:.55;cursor:default}
 @media(prefers-reduced-motion:no-preference){.tank.ready:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#fff9,transparent);animation:nitroFlash .53s ease-out forwards}}
 .fuelLine{display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:13px;line-height:18px;text-shadow:0 1px 5px #001129,0 1px 12px #001129}
 .fuelLine.firing #fuel{color:#ffe27d}.fuelLine.harvest #boostInfo{color:#79fff8}
-.touch button[data-key=boost].ready:not(.down){background:#2ce7fbdf;color:#041e42;box-shadow:0 0 18px #2ce7fb80}
 @media(max-width:800px),(max-height:520px){.meter{gap:4px;margin:5px 1px 4px}.tank{height:21px;border-radius:5px}.tank span{font-size:11px;gap:2px}.tank svg{height:12px;width:10px}.fuelLine{font-size:11px;line-height:15px}}
 
 #count{top:32%;left:50%;transform:translate(-50%,-50%);font-size:clamp(78px,10vw,166px)}
 #hint{top:auto;bottom:5%;font-size:13px;font-weight:500}#alert{top:19%;font-size:16px}#alert:empty{display:none}
 #cinema{position:absolute;bottom:6%;left:5%;right:5%;justify-content:space-between;text-shadow:0 2px 8px #001d3faa}#shotTitle{font-size:clamp(20px,3vw,48px)}
 #cover{display:grid;place-items:center}.pad:has(#result){background:white;border-radius:26px;color:var(--ink);width:min(390px,88vw);max-height:96%;overflow:auto}
-.touch{display:none;pointer-events:auto;position:absolute;inset:auto 4% 4%;justify-content:space-between}.touch>div{gap:9px}.touch button{border-radius:50%;width:59px;height:59px;background:#10162b7d;border:1px solid #ffffffaa;color:white;font-weight:bold;user-select:none;touch-action:none}
-.touch button.down{background:#0275ec}.touch button[data-key=KeyA],.touch button[data-key=KeyD]{font-size:40px;line-height:1}
+.touch{display:none}
 @media(min-aspect-ratio:21/10){.art{width:100%;height:116%;top:-9%}.heroTitle{top:14%}.heroTitle h1{width:79svh}.heroTitle p{margin-top:1.5svh}}
 @media(max-aspect-ratio:3/2){.art img{object-fit:cover;object-position:38% 50%}.art img+img{object-position:60% 50%}.art img:last-child{object-position:50% 50%}.heroTitle h1{width:70vw}}
 @media(max-aspect-ratio:1/1){.art{top:auto;height:88%;bottom:0}.art:after{background:linear-gradient(0deg,#10182e99,transparent 22%)}.art img{mask-image:linear-gradient(transparent,black 22%)}.hero{background:linear-gradient(#0062ce,#2799fc 49%);transition:background .6s}.hero[data-scene="1"]{background:#2c377c}.hero[data-scene="2"]{background:#050954}.heroTitle{top:20%}.heroTitle h1{width:86vw}.heroTitle p{font-size:clamp(17px,3.75vw,28px)}}
@@ -118,7 +116,7 @@ button:disabled{opacity:.55;cursor:default}
  #map{width:74px}.score #rank{font-size:40px}#toolbar .round{width:34px;height:34px}#toolbar{gap:6px}
 }
 @media(pointer:coarse){
- .touch{display:flex}#hint{display:none}.speed,#map{bottom:26%}.touch button{width:clamp(43px,7vw,70px);height:clamp(43px,7vw,70px);font-size:14px}.touch>div{gap:4px}
+ #hint{display:none}
 }
 @media(max-height:520px){html{--nav:46px}.hero{min-height:340px}.heroTitle p{font-size:15px}.heroBar{bottom:16px}.score #rank,.speed b{font-size:37px}.lap,.timer{font-size:13px}.timer{padding:7px 16px}#toolbar .round{width:34px;height:34px}#map{width:62px}.speed{min-width:120px}.meter{margin:3px 0}.speed i,.speed span{font-size:11px}.banner{display:none}.pad{padding:12px 22px}.pad h3{font-size:22px}.pad p{margin-bottom:10px}.action{height:38px;margin-top:7px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important}}
@@ -192,13 +190,8 @@ html:lang(en) .finish p{text-wrap:balance}
 .phoneRim:before{inset:-1.45% -.67%;border-radius:6.55% / 13.6%;background:linear-gradient(146deg,#393a3e,#dadbe1 14%,#353538 32%,#111219 62%,#999ba6 86%,#393a3e);box-shadow:0 0 0 1px #38393f,0 2px 3px #1d233233,0 18px 36px -14px #101b3b3d}
 .phoneRim:after{inset:-.88% -.4%;border-radius:6.3% / 13.2%;background:#09090b}
 .phoneScreen{position:relative;border-radius:5.4% / 11.7%;overflow:hidden;background:#101217;outline:solid min(.66vw,7px) #09090b}
-.phoneScreen img{display:block;width:100%;height:auto;aspect-ratio:844/390;user-select:none;-webkit-user-drag:none}
+.phoneScreen img{display:block;width:100%;height:auto;aspect-ratio:844/390;object-fit:cover;object-position:50% 55%;user-select:none;-webkit-user-drag:none}
 .phoneScreen button{position:absolute;display:block;border-radius:50%;touch-action:manipulation}
-.phoneScreen [data-pad=steer]{left:4%;top:75%;width:21.5%;height:20.3%;border-radius:15% / 34%}
-.phoneScreen [data-pad=reset]{left:4%;top:63.4%;width:8.2%;height:8.9%;border-radius:999px}
-.phoneScreen [data-pad=drift]{left:84.94%;top:71.28%;width:11.02%;height:23.85%}
-.phoneScreen [data-pad=boost]{left:78.55%;top:60.5%;width:7.47%;height:16.15%}
-.phoneScreen [data-pad=brake]{left:76.54%;top:79%;width:7.35%;height:16%}
 .phoneScreen button:before{content:"";position:absolute;inset:-3px;border-radius:inherit;border:2px solid white;box-shadow:0 0 0 2px #1682ff,0 0 14px 3px #006effa1;opacity:0;transition:opacity .2s,transform .26s;transform:scale(1.1)}
 .phoneScreen button.lit:before{opacity:1;transform:scale(1)}
 @media(hover:hover){.phoneScreen button:hover:before{opacity:1;transform:scale(1)}}
@@ -428,17 +421,117 @@ html:lang(en) #duel p{line-height:1.54}
  .duelScoreTop strong{font-size:17px}
  .duelScoreTop span{font-size:12px}
 }
-@media(pointer:coarse) and (orientation:landscape) and (max-height:500px){
- #duel{padding-block:42px}
- #duel .duelIntro{display:flex;align-items:end;gap:6%}
- .duelIntro h2,html:lang(en) #duel .duelIntro h2{font-size:clamp(23px,4vw,36px)}
- .duelIntro p{width:48%;font-size:14px}
- .duelFilm img{height:76svh;aspect-ratio:auto}
-}
 /* Keep the nine-character second line inside its own column, including the punctuation. */
 html:lang(zh) .duelIntro>div{container-type:inline-size;min-width:0;flex:1}
 html:lang(zh) #duelTitle{white-space:nowrap;font-size:min(4.25vw,58px);font-size:min(10.8cqi,60px)}
 @media(max-width:800px){html:lang(zh) #duelTitle{font-size:min(8.8vw,46px)}}
-@media(pointer:coarse) and (orientation:landscape) and (max-height:500px){
- html:lang(zh) #duelTitle{font-size:min(4.1vw,36px);font-size:min(10.8cqi,36px)}
+
+/* Short touch viewports: keep the subject and its controls together, even
+   with the browser bars visible. Use the same safe gutter on either side. */
+@media(pointer:coarse) and (orientation:landscape) and (min-width:540px) and (max-height:540px){
+ html{
+  --nav:clamp(42px,11svh,50px);
+  --page-edge:max(4.5vw,calc(env(safe-area-inset-left,0px) + 12px),calc(env(safe-area-inset-right,0px) + 12px))
+ }
+ main{
+  --section-space:clamp(14px,5.5svh,30px);
+  --panel-height:clamp(160px,min(30vw,100svh - var(--nav) - 2 * var(--section-space) - env(safe-area-inset-bottom,0px)),380px);
+  --heading:clamp(23px,min(4vw,8.8svh),42px);
+  --body-size:clamp(13px,min(1.75vw,3.8svh),16px)
+ }
+ header .nav,main>section.wrap,main>section:not(#mobile)>.wrap,footer.wrap{width:min(1160px,100% - 2 * var(--page-edge))}
+ header .nav{padding:0}
+ header .nav nav{display:none}
+ .nav .brand svg{width:clamp(102px,14vw,140px)}
+ #overview{min-height:0}
+ #overview .art{inset:0;width:100%;height:100%}
+ #overview .art img{object-fit:cover;object-position:center 62%}
+ #overview .heroTitle{top:17%}
+ #overview h1{width:min(54vw,85svh)}
+ #overview .heroTitle p{margin-top:1.6svh;font-size:clamp(13px,3.8svh,18px)}
+ #overview .heroBar{left:var(--page-edge);right:var(--page-edge);bottom:max(12px,env(safe-area-inset-bottom,0px))}
+ #overview .round{width:40px;height:40px}
+ #overview .dots{bottom:auto;height:30px}
+ #overview .watch{gap:8px;font-size:14px}
+ main :is(#karts,#circuit,#duel,#guide),#timing .lapFeature{padding-block:var(--section-space)}
+ main .eyebrow{font-size:clamp(13px,3.5svh,16px);line-height:1.25;margin-bottom:6px}
+ main :is(#karts,#timing,#guide,#start) h2,html #circuit #trackTitle,html #duel .duelCopy h2{font-size:var(--heading)}
+ main :is(#karts,#timing) h2 br{display:block}
+ main :is(#karts,#timing,#duel,#guide) p,html #circuit #trackStory{font-size:var(--body-size);line-height:1.45}
+ #karts .copy p,#timing .lapFeature p,#duel .duelCopy p{margin:12px 0}
+ #karts,#circuit>.wrap,#duel>.wrap{
+  display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);column-gap:4%;align-items:center
+ }
+ #karts .studio{height:var(--panel-height)}
+ #karts .number{font-size:min(25vw,55svh)}
+ #karts .rotate{bottom:-5px;font-size:12px}
+ #karts .colors{gap:14px}
+ #karts .colors b{font-size:13px}
+
+ /* The track selector stays beside the changing view, not above it. */
+ #circuit .sectionTitle{display:block;margin:0;align-self:end}
+ #circuit #trackStory,#duel .duelIntro p{margin:10px 0 0}
+ html:lang(zh) #trackStory br{display:none}
+ #circuit .switcher{
+  align-self:start;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;
+  border-radius:19px;padding:4px;margin:clamp(10px,3.5svh,20px) 0 0
+ }
+ #circuit .switcher button{flex-flow:row;gap:6px;min-height:42px;padding:5px 3px;border-radius:15px;font-size:clamp(13px,1.6vw,15px)}
+ #circuit .switcher svg{width:clamp(20px,3vw,30px);height:clamp(20px,3vw,30px);flex:none}
+ html:lang(en) #circuit .switcher button{font-size:clamp(12px,1.45vw,14px);gap:4px}
+ html:lang(en) #circuit .switcher button span{display:block;max-width:none;min-height:0}
+ #circuit .vista{grid-column:2;grid-row:1/3}
+ #circuit .vista,#duel .duelFilm{height:var(--panel-height);max-height:none;min-height:0;border-radius:clamp(16px,2.5vw,26px)}
+ #circuit .stats{left:5%;right:5%;gap:4%;flex-wrap:wrap;font-size:13px}
+ #circuit #distance{font-size:clamp(21px,3.4vw,34px)}
+ #circuit #grade{font-size:clamp(16px,2.5vw,24px)}
+ #circuit .tour{left:5%;bottom:7%;padding:9px 16px;font-size:14px;min-height:40px}
+ #circuit .circuitMap{width:15%}
+
+ #duel .duelIntro{display:block}
+ html:lang(zh) #duelTitle{font-size:min(3.62vw,36px);font-size:min(10.8cqi,36px)}
+ html:lang(en) #duel #duelTitle{font-size:clamp(19px,min(3.65vw,8svh),36px)}
+ #duel .duelFilm{margin:0;--film-edge:clamp(12px,2vw,22px)}
+ #duel .duelFilm img{height:100%;aspect-ratio:auto}
+ #duel .duelCaption{font-size:var(--body-size)}
+ #duel .duelActions{right:var(--film-edge);gap:4%}
+ #duel .duelActions button{min-height:40px;font-size:clamp(12px,1.65vw,15px);text-wrap:balance}
+ #duel .duelActions .ico{flex:none}
+ #duel #duelFinal{padding:9px 14px;gap:6px;border-radius:24px}
+ #duel .duelBoard,#timing .lapFeature{grid-template-columns:minmax(0,43fr) minmax(0,53fr);gap:4%}
+ #duel .duelBoard{grid-column:1/-1;margin-top:calc(2 * var(--section-space))}
+ #duel .duelCopy h2{margin:0}
+ #duelRank,#boardHow summary,#timing #tryTime,#timing #timeBoard{font-size:var(--body-size);min-height:40px}
+ #duelRank,#boardHow{margin:0}
+ #timing #timeBoard{margin-left:8px}
+ #duel .duelScore,#timing .instrument{padding:clamp(14px,2.5vw,28px);border-radius:22px}
+ #duel .duelScoreTop{flex-wrap:wrap;gap:4px}
+ #duel .duelScoreTop strong{font-size:clamp(16px,2.3vw,21px)}
+ #duel .duelLaps{margin:12px 0 2px}
+ #duel .duelLaps button{font-size:13px;min-height:36px}
+ #duel .duelRow{gap:8px;font-size:13px;padding:12px 0}
+ #duel .duelRow i{padding:4px 7px;font-size:14px}
+ #duel .duelRow b{font-size:clamp(18px,2.8vw,30px)}
+ #duel .duelDiff{margin-top:12px}
+ #timing .digits{font-size:min(7vw,14svh);margin:14px 0}
+ #timing .insFoot{margin-top:12px;padding-top:12px}
+ #timing .legend{margin-top:12px;font-size:clamp(11px,1.4vw,13px);gap:8px;flex-wrap:wrap}
+ #guide .guideBody{margin-top:16px}
+ #guide .features summary{padding:12px 0;font-size:17px}
+ #guide .features p{margin-bottom:14px}
+ #start{min-height:max(280px,100svh - var(--nav));padding-top:8svh;background-size:cover}
+ #start p{font-size:var(--body-size);margin:10px auto 16px}
+ footer.wrap{height:calc(60px + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px)}
+}
+@media(pointer:coarse) and (orientation:landscape) and (min-width:540px) and (max-height:350px){
+ main{--section-space:12px}
+ #circuit #trackStory{margin-top:6px}
+ html:lang(en) #circuit #trackStory{line-height:1.3}
+ #duel .duelCopy p,#timing .lapFeature p{margin-block:7px}
+ #duel .duelRow{padding-block:8px}
+ #circuit .switcher button{min-height:38px}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-width:640px){
+ #duel #duelFinal{padding-inline:10px}
+ #duel #duelFull .ico{display:none}
 }
