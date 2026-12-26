@@ -18,14 +18,15 @@
   // smooth weights curvature vs distance, line is the fraction of that
   // line to use. The other settings tune steering and pedal inputs only.
   const awakening=[
-    {smooth:408.104,line:.161,look:1.02,gain:2.699,slip:.678,corner:113.44,brakeLead:6.862,
-      swing:1.203,band:.35,amplify:3.235,damping:-.06,extend:.69,margin:3.213},
+    {smooth:408.104,line:.191,look:1.134,gain:2.499,slip:.732,corner:113.44,brakeLead:6.862,
+      swing:1.699,band:.527,amplify:2.501,damping:-.012,extend:.389,margin:3.213,
+      chargeRate:.564,saveAt:1.73,recoverBelow:42.587,fireBelow:52.383},
     {smooth:824.08,line:.811,look:.773,gain:2.49,slip:.768,corner:92.678,brakeLead:7.748,
       swing:.376,band:.213,amplify:3.004,damping:.11,extend:.69,margin:1.921},
-    {smooth:479.857,line:.766,look:.708,gain:2.158,slip:1.173,corner:101.787,brakeLead:6.953,
-      swing:.251,band:.171,amplify:3.627,damping:.18,extend:.21,margin:2.433,entry:44,lead:0,handoff:-7},
+    {smooth:479.857,line:.723,look:.7,gain:2.105,slip:1.155,corner:101.787,brakeLead:7.362,
+      swing:.251,band:.171,amplify:4.069,damping:.197,extend:.143,margin:2.433,entry:44,lead:0,handoff:-10.41},
     {smooth:624.902,line:.766,look:.662,gain:2.49,slip:.865,corner:75.28,brakeLead:5.036,
-      swing:.705,band:.261,amplify:2.052,damping:.172,extend:.31,margin:.533,entry:31.4,lead:1.1,handoff:10}
+      swing:.705,band:.261,amplify:2.052,damping:.172,extend:.31,margin:.533,entry:46,lead:3.6,handoff:10}
   ];
 
   // Fit a flexible closed racing line. The first differences shorten the path
@@ -105,9 +106,12 @@
     // Lead the narrowing entrance slightly to account for tyre slip. Once
     // through, let the strip do the work rather than braking against it.
     if(sim.inBoostLane(s,c.offset))return {gas:true,steer:0};
+    // At the higher Neon entry speed, start crossing toward the strip
+    // before the divider and distribute that move over a longer approach.
+    const early=attack && sim.id===3;
     const point=t=>{
       const aim=sim.shortcutAt(t)?.center||0;
-      const lead=(attack?.lead??(sim.id===3?.68:0))*max(0,1-abs(t-s+pos-cut.split)/23);
+      const lead=(attack?.lead??(sim.id===3?.68:0))*max(0,1-abs(t-s+pos-cut.split+(early?24:0))/(early?50:23));
       return sim.at(t,aim+cut.side*lead);
     };
     const a=point(s-.5),b=point(s+.5),look=4+.34*v;
@@ -136,27 +140,34 @@
     // Tighten the lookahead on approach to a stationary kart. Leave room
     // for a moving rival alongside before starting to weave on the grid.
     const slow=attack && rival && hypot(rival.vx,rival.vz)<5;
-    const alongside=coast && rival && rival.finish===null && !slow && abs(lead)<7 && s<99;
-    const launch=alongside && s<4;
-    const approach=coast && slow && s>1 && lead<79 && lead>-5;
-    const ahead=6+(approach ? .46 : spec.look)*v;
+    const snowStart=attack && sim.id===2 && s<98;
+    const canyonStart=attack && sim.id===1 && !slow && s<47;
+    const canyonGrid=canyonStart && s<35;
+    const moving=rival && rival.finish===null && !slow;
+    const alongside=moving && ((coast && s<178 && abs(lead)<12) || (snowStart && abs(lead)<7));
+    const launch=alongside && s<(snowStart?4:6);
+    const approach=coast && slow && s>1 && lead<60 && lead>-5;
+    const ahead=6+(approach ? .63 : spec.look)*v;
     let lane=spec.line*info.lane(s+ahead);
     if(level===0)lane+=.87*sin(s*.042+index);
     lane=clamp(passing(sim,c,rival,lane,index,v),-5.23,5.23);
     // Commit early to a clear side when passing a stationary kart.
-    const reach=coast?83:74;
+    const reach=74;
     const standing=slow && lead>=(coast?-4:-5) && lead<reach;
     if(standing && (!coast || s>0)){
-      const clearance=coast?4.8:4.7;
+      const clearance=4.7;
       const goal=clamp(rival.offset+(rival.offset>0?-clearance:clearance),-4.5,4.5);
       lane+=clamp((reach-lead)/(coast?36:31),0,1)*(goal-lane);
     }
-    if(alongside)lane=index?3.7:-3.7;
+    if(coast && slow && s<=0 && v>5 && abs(lead)<6)lane=index?2:-2;
+    if(alongside)lane=snowStart?(index?3.7:-1.6):(index?4.2:-4.2);
+    // The outside kart needs more space through the opening Neon bend.
+    if(attack && sim.id===3 && moving && abs(lead)<7 && s<(index?135:20))lane=index?5:-1;
     const to=sim.at(s+ahead,lane),bearing=atan2(to.x-c.x,to.z-c.z);
     const err=wrap(bearing-c.angle);
     const rate=max(.79,1.47*Math.tanh(v/8)/(1+.0105*v));
     const slip=abs(c.drift),grip=10.8-7.95*slip;
-    const k=info.bend(s+ahead*.4);
+    const k=info.bend(s+ahead*(coast?.347:.4));
     // The nose leads the tyre velocity when the rear slides. Anticipate that
     // angle using the oncoming bend instead of chasing the centre of the road.
     const angle=err+(spec.slip??(level===3?.99:.86))*clamp(k*v/grip,-.28,.28);
@@ -187,41 +198,49 @@
       const brake=v>speed+2.5 || (canyon && pos>103 && pos<113 && v>48.3);
       // A small held-input bias builds a slide on low-curvature sections.
       // Countersteer once the line error overcomes it, and damp excess yaw.
-      if(!launch && (!standing || (coast && lead>79)) && v>8 && abs(err)<.6 && abs(c.offset)<5.2 && !brake){
+      if(!launch && (!standing || (coast && lead>35)) && v>8 && abs(err)<.6 && abs(c.offset)<5.2 && !brake){
         // Build more charge on open straights. Return to the narrower
         // steering band as soon as the approaching corner needs that grip.
-        const band=coast?spec.band+.267*clamp(1-abs(k)*100,0,1):spec.band;
+        let band=canyonGrid?.682:snowStart?.65:spec.band;
+        if(coast)band+=.364*clamp(1-abs(k)*96.817,0,1);
         const room=clamp((band-abs(steer))/band,0,1);
-        const push=(sign(c.steer)||1)*spec.swing*room;
+        const swing=canyonGrid?1.52:snowStart?1.35:spec.swing;
+        // Trade some late charge for a straighter run to the finish.
+        const sprint=coast && s>sim.length*sim.laps-225;
+        const push=(sign(c.steer)||1)*swing*room*(sprint?.25:1);
         let bias=spec.damping*(c.yaw-k*v);
         if(coast)bias+=.02*(c.steer+sign(k)*min(.9,abs(k)*v*.73));
         steer=clamp((steer+push+bias)*(1+spec.amplify*room),-1,1);
       }
       // At Super Nitro speeds, check where the slide is taking us before
       // adding more steering lock. The tyres can lag behind the nose.
-      if(coast){
-        const horizon=.441,mid=sim.at(s+horizon*v*.56).angle;
+      if(coast || canyonStart || snowStart){
+        const horizon=coast?.4:snowStart?.41:.441;
+        const mid=sim.at(s+horizon*v*(coast?.66:.56)).angle;
         const projected=c.offset+horizon*v*(sin(mid-c.angle)*.5+sin(mid-atan2(c.vx,c.vz))*.5-horizon*.16*c.yaw);
-        const correction=clamp((abs(projected)-4.657)*2.5,0,1);
+        const edge=coast?4.113:snowStart?4.04:4.657;
+        const correction=clamp((abs(projected)-edge)*2.5,0,1);
         if(correction>0){
           const side=sign(projected);
           steer=side*min(side*steer,1-2*correction);
         }
         // While side by side on the grid straight, catch the slide before
         // crossing into the other kart's lane, even while building charge.
-        if(alongside){
+        if(alongside || (canyonGrid && rival && abs(lead)<7)){
           const side=index?1:-1;
-          const clearance=clamp((1.9-side*projected)*1.8,0,1);
+          const clearance=clamp(((coast?2:1.9)-side*projected)*1.8,0,1);
           steer=side*max(side*steer,2*clearance-1);
         }
       }
-      // On Coast use a single tank at launch, before the hairpin, after a
-      // slow exit or on the final sprint. Save for Super Nitro elsewhere.
-      const spendNow=!coast || c.charge>=sim.boostCapacity || s<115 || v<36 ||
-        (pos>206.5 && pos<242.5) || s>sim.length*sim.laps-100;
+      // Estimate how much charge will be available as the current burst ends.
+      // Wait for two tanks only if the remaining gap is small at racing speed.
+      const save=coast && c.charge<sim.boostCapacity && v>=spec.recoverBelow &&
+        s>=58.632 && s<=sim.length*sim.laps-100 && c.charge+c.boost*spec.chargeRate>=spec.saveAt;
+      const holdForExit=canyon && pos>=625 && pos<=690;
       const ready=c.charge>=1 && !c.boostHeld && !c.phased && !reset && !brake;
       return {gas:!brake,brake,steer,reset,drift:v>8&&!brake,
-        boost:ready && !(canyon && pos>=625 && pos<=690) && spendNow && v<53 && c.boost<=spec.extend && bend<.05 && speed>v-spec.margin};
+        boost:ready && !holdForExit && !save && v<(coast?spec.fireBelow:53) &&
+          c.boost<=spec.extend && bend<.05 && speed>v-spec.margin};
     }
     // Require more room to accelerate before committing both tanks.
     // The next corner, not cruising pace, sets the braking point under boost.

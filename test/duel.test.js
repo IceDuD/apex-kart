@@ -114,14 +114,21 @@ test('Awakening uses both nitro strategies and legal inputs from either Coast gr
   }
 });
 
-test('Coast flying laps stay below 18.5 s without a tow at 30, 60 and 120 Hz', () => {
+test('Coast mixes more singles than Super Nitro and stays below 18.5 s per flying lap without a tow', () => {
   for(const hz of [30,60,120]) for(const seat of [0,1]){
     const state=Sim.create(), kart=state.cars[seat];
     state.cars=[kart];
+    let single=0, superNitro=0;
     while(kart.finish===null && state.time<62){
-      Sim.step(state,[Sim.bot(state,0,4)],1/hz);
+      const input=Sim.bot(state,0,4);
+      if(input.boost){
+        if(kart.charge>=Sim.boostCapacity)superNitro++;
+        else single++;
+      }
+      Sim.step(state,[input],1/hz);
       assert.equal(kart.impact,0,`contact at ${kart.progress} m, grid ${seat}, ${hz} Hz`);
     }
+    assert.ok(single>superNitro && superNitro>0, `${single} single, ${superNitro} super at ${hz} Hz`);
     assert.ok(kart.finish>0 && kart.finish<58.5);
     assert.equal(kart.splits.length,9);
     assert.ok(kart.lapTimes.slice(1).every(lap=>lap<18.5));

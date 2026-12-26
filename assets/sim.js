@@ -6,11 +6,11 @@
   const mod = (v, n) => ((v % n) + n) % n;
   const wrap = v => atan2(sin(v),cos(v));
   const laps = 3, halfWidth = .84, halfLength = 1.30;
-  const boostDuration=1.85, boostCapacity=2, goldDuration=3.2;
+  const boostDuration=1.85, boostCapacity=2, goldDuration=2.8;
   const resetDistance=10, phaseDuration=3;
   const draftDuration=2, slipDuration=.65;
   // Shared room rules, independent of the track and visual ghost format.
-  const rules='awakening-v2';
+  const rules='awakening-v3';
 
   // Arc-length parameterization keeps lap timing and scenery spacing consistent.
   const circuits = [

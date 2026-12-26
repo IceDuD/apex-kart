@@ -69,8 +69,8 @@ test('gold spends both tanks for higher acceleration and speed, without a sudden
   assert.ok(b.vz > before - 1);
 });
 
-test('nitro B preserves the two launch forces and carries overspeed after a tow', () => {
-  for (const [tanks, motor, duration] of [[1,27.5,1.85],[2,33,3.2]]) {
+test('shorter Super Nitro keeps both B launch forces and carries overspeed after a tow', () => {
+  for (const [tanks, motor, duration] of [[1,27.5,1.85],[2,33,2.8]]) {
     const state = trial(), c = state.cars[0];
     c.charge = tanks;
     Sim.step(state, [{gas:true, boost:true}], 1/120);
@@ -79,6 +79,21 @@ test('nitro B preserves the two launch forces and carries overspeed after a tow'
     c.vz = 54;
     Sim.step(state, [{gas:true}], 1/120);
     assert.ok(c.vz > 53.9 && c.vz <= 54);
+  }
+});
+
+test('Super Nitro expires after 2.8 seconds, leaving only the 1.85 s normal extension', () => {
+  for (const hz of [30,60,120]) {
+    const state = trial(), c = state.cars[0];
+    c.charge = 2;
+    for (let frame = 0; frame < Math.round(2.8*hz); frame++) {
+      if (frame === 2) c.charge = 1;
+      if (frame > 0) assert.ok(c.gold > 0);
+      Sim.step(state, [{boost:frame === 0 || frame === 2, gas:true}], 1/hz);
+    }
+    assert.equal(c.gold, 0);
+    close(c.boost, 1.85);
+    close(c.charge, 0);
   }
 });
 

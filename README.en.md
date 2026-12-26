@@ -15,7 +15,7 @@
 
 ## Boost now or save for Super Nitro?
 
-Use a full tank for **1.85 seconds** of nitro and keep any progress toward the next tank. Two separate boosts cover **3.7 seconds**, handy for successive corner exits. Save both tanks and they merge into **Super Nitro**, a stronger **3.2-second** burst for a long straight. Drifting recharges nitro even during a boost. Press again with another full tank to extend the boost.
+Use a full tank for **1.85 seconds** of nitro and keep any progress toward the next tank. Two separate boosts cover **3.7 seconds**, handy for successive corner exits. Save both tanks and they merge into **Super Nitro**, a stronger **2.8-second** burst for a long straight. Drifting recharges nitro even during a boost. Press again with another full tank to extend the boost.
 
 At speed, the rear slides a little farther when you release drift. Countersteer briefly or tap the brake to settle the kart. If you brush the right barrier while boosting, steer left to pull away, and vice versa. Braking cuts the boost.
 
@@ -66,7 +66,7 @@ Each driver controls their own replay and can keep watching if the other leaves.
 | --- | --- |
 | <kbd>W</kbd> / <kbd>↑</kbd>　<kbd>S</kbd> / <kbd>↓</kbd> | Accelerate and brake. Keep braking after you stop to reverse. |
 | <kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd> | Steer. Hold <kbd>Shift</kbd> while turning to drift and charge nitro. |
-| <kbd>Space</kbd> | Spend one full tank for a 1.85-second boost. When both are full, one press uses both for 3.2 seconds of Super Nitro. |
+| <kbd>Space</kbd> | Spend one full tank for a 1.85-second boost. When both are full, one press uses both for 2.8 seconds of Super Nitro. |
 | <kbd>R</kbd> | Reset the kart 10 m back along the track. The active boost ends and you keep any unused nitro. |
 | <kbd>Esc</kbd> | Pause a solo run or open the exit prompt in multiplayer. |
 
