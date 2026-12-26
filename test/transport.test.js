@@ -28,6 +28,10 @@ async function setup(fallback) {
     c.send=s=>{let msg=JSON.parse(s);reliable.push(msg);
       if(fallback==='legacy' && !i) {delete msg.frames;delete msg.round;delete msg.ack;}
       if(fallback==='v1' && !i && msg.type==='room') msg.frames=1;
+      if(fallback==='v2' && !i && msg.type==='room') msg.frames=2;
+      if(['legacy','v1','v2'].includes(fallback) && !i && msg.state) {
+        for(const car of msg.state.cars) {delete car.draft;delete car.slip}
+      }
       if((fallback==='legacy'||fallback==='v1') && !i && msg.state) {
         for(const car of msg.state.cars) {delete car.gold;delete car.phased}
       }
@@ -74,7 +78,7 @@ async function basic() {
     d.setFloat64(8,s.time+10);
     d.setFloat64(16,v);deliver(bad);assert.equal(read.length,count)
   }
-  for(let i=0;i<=712;i++) {deliver(new ArrayBuffer(i));assert.equal(read.length,count)}
+  for(let i=0;i<=728;i++) {deliver(new ArrayBuffer(i));assert.equal(read.length,count)}
   guest.send(JSON.stringify({type:'state',state:s}));
   assert.equal(match.packets.length,1);
   match.emit({type:'end',state:s});
@@ -100,9 +104,10 @@ async function basic() {
   host.close();guest.close();
 }
 async function others(){
-  for(const fallback of ['none','one','error','legacy','v1']) {
+  for(const fallback of ['none','one','error','legacy','v1','v2']) {
     const {read,host,guest,binary,match,links}=await setup(fallback);
     if(fallback==='v1') links[1].send(JSON.stringify({type:'frames',round:1}));
+    if(fallback==='v2') links[1].send(JSON.stringify({type:'frames',round:1,version:2}));
     const s=sim.create('online');s.time=1;
     send(match,s,3);
     assert.equal(binary.length,0);assert.equal(read.at(-1).state.time,1);
@@ -118,6 +123,63 @@ async function others(){
 }
 test('packet loss, round separation, timing fidelity and fallback under congestion', basic);
 test('legacy peers and browsers without a second channel', others);
+test('a full timing history and two active wake timers fit into one snapshot',async()=>{
+  const {read,host,guest,binary,dcs,match}=await setup();
+  const state=sim.create('online');
+  state.time=100;
+  for(const c of state.cars) Object.assign(c,{
+    lapTimes:[30,31,32],invalidLaps:[1,2,3],splits:Array(9).fill(10)
+  });
+  state.cars[0].slip=.4;
+  state.cars[1].draft=.2;
+  send(match,state,1);
+  const data=binary[0];
+  assert.equal(data.byteLength,720);
+  dcs[1].onmessage({data});
+  assert.deepEqual(read.at(-1).state,JSON.parse(JSON.stringify(state)));
+  host.close();guest.close();
+});
+test('draft and slip survive a dropped frame, out-of-order delivery and reliable fallback',async()=>{
+  const {read,host,guest,binary,dcs,match}=await setup();
+  const s=sim.create('online'), c=s.cars[1];
+  s.time=9.9;
+  send(match,s,0);
+  assert.equal(binary.pop().byteLength,464);
+  s.time=10;
+  c.draft=1.98;
+  send(match,s,1);
+  assert.equal(binary[0].byteLength,472);
+  dcs[1].onmessage({data:binary[0]});
+  assert.equal(read.at(-1).state.cars[1].draft,c.draft);
+  s.time+=.02;
+  c.draft=0;
+  c.slip=sim.slipDuration;
+  send(match,s,2);
+  s.time+=.04;
+  c.slip-=.04;
+  send(match,s,3);
+  dcs[1].onmessage({data:binary[2]});
+  dcs[1].onmessage({data:binary[1]});
+  assert.deepEqual(read.at(-1).state,JSON.parse(JSON.stringify(s)));
+  for(const fallback of [false,true]){
+    if(fallback) now+=700;
+    const n=read.length;
+    for(const bad of [{draft:NaN},{draft:-.1},{draft:2.1},{slip:Infinity},{slip:-.1},{slip:.66},
+        {draft:1,slip:.2},{slip:undefined},{draft:undefined,slip:undefined}]) {
+      const invalid=structuredClone(s);
+      invalid.time+=1;
+      Object.assign(invalid.cars[0],bad);
+      send(match,invalid,4);
+      if(!fallback) dcs[1].onmessage({data:binary.at(-1)});
+      assert.equal(read.length,n);
+    }
+  }
+  s.time+=.1;
+  c.slip-=.1;
+  send(match,s,5);
+  assert.deepEqual(read.at(-1).state,JSON.parse(JSON.stringify(s)));
+  host.close();guest.close();
+});
 test('a lost activation frame cannot hide gold or protection, and malformed timers are ignored',async()=>{
   const {read,host,guest,binary,dcs,match}=await setup();
   const s=sim.create('online');

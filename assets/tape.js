@@ -22,7 +22,8 @@
   // Race effects are in-memory replay data. Keep the portable v1 ghost row
   // unchanged so old imports and saved personal bests remain interchangeable.
   function replayPose(c) {
-    return {...pose(c), gold:c.gold ?? 0, phased:c.phased ?? 0};
+    return {...pose(c), gold:c.gold ?? 0, phased:c.phased ?? 0,
+      draft:c.draft ?? 0, slip:c.slip ?? 0};
   }
 
   function interpolate(a, b, fraction, dt, step, time) {
@@ -38,6 +39,20 @@
       out.phased = Math.max(0, a.phased - elapsed);
       out.gold = Math.max(0, a.gold - elapsed);
       out.boost = Math.max(0, a.boost - elapsed);
+      out.slip = Math.max(0, a.slip - elapsed);
+      // A burst is an edge, not a fade. Recover its start from the next
+      // snapshot's countdown, even when the activation frame was dropped.
+      if (b.slip > 0) {
+        const remaining = b.slip + (dt - elapsed);
+        if (remaining <= globalThis.Sim.slipDuration + 1e-9) {
+          out.draft = 0;
+          out.slip = Math.min(globalThis.Sim.slipDuration, remaining);
+        } else if (a.draft > 0) {
+          out.draft = Math.min(globalThis.Sim.draftDuration, a.draft + elapsed);
+        }
+      } else if (b.draft > 0) {
+        out.draft = Math.max(0, b.draft - (dt - elapsed));
+      }
     }
     // Hold just this kart through a reset, or an implausible jump. With a missing
     // stretch of snapshots, cut to the next shot rather than driving through walls.

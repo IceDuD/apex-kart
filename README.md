@@ -11,7 +11,7 @@
 
 <a href="https://icedud.github.io/apex-kart/?lang=zh#start"><img src="./docs/race.webp" width="100%" alt="APEX KART 实机竞速画面，点击前往游戏入口"></a>
 
-> **试玩分支**　[下载加速带试玩版](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/alpine-exit.zip)。解压后打开 `index.html` 体验单人模式。和朋友一起测试请使用下方的局域网玩法。官网链接通往稳定版。
+> **试玩分支**　[下载觉悟与尾流试玩版](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/awakening.zip)。解压后打开 `index.html` 体验单人模式。和朋友一起测试请使用下方的局域网玩法。官网链接通往稳定版。
 
 ## 攒满一格就用，还是等超级氮气？
 
@@ -36,11 +36,13 @@
 
 第一次跑，推荐选 **蔚蓝海岸 → 人机对战 → 新秀**。在第一个左弯按住漂移，等车头对准出弯方向再松开。攒满一格氮气后，在直道上按空格加速。
 
-- [**人机对战**](https://icedud.github.io/apex-kart/?lang=zh&setup=solo)　从新秀到极限共四档。双方赛车的动力和抓地力相同，先跑完三圈获胜。
+- [**人机对战**](https://icedud.github.io/apex-kart/?lang=zh&setup=solo)　共五档。任选一条赛道，在三圈比赛中战胜极限 AI，即可在当前浏览器解锁全部赛道的**觉悟**。它会在直道小幅摆车蓄气，并根据赛道选择走线和续喷时机。极限与觉悟在困难赛道从第一圈就会尝试近道。
 - [**单人计时**](https://icedud.github.io/apex-kart/?lang=zh&setup=trial)　过起点开始计时，不限圈数。紫色表示最快分段，把三段最佳成绩相加，就能看到自己的理论最快圈。
 - [**双人联机**](https://icedud.github.io/apex-kart/?lang=zh&setup=online)　房主选好赛道，点击「创建双人房间」并分享邀请链接。好友打开链接加入，倒计时后发车。
 
 ## 与自己较量，和好友复盘
+
+**尾流超车**　人机与双人对战中，沿对手的走线保持约 4–18 米车距。连续跟车 2 秒，冰蓝气流会触发 0.65 秒免费加速。变线脱离或刹车会清空进度。车车相撞仍有推挤，但不会中断氮气。加速带外重撞护栏会中断喷射。
 
 **单人计时 · 最佳圈影子**　在单人计时中打开「显示最佳圈影子」。暂停页先列出当前影子的来源和圈速，下方可切换「显示影子车」。第一圈有效成绩会留下路线，从下一圈起，浅蓝色的影子车和你一起过起点。它不会碰撞，也不参与计时。试试在同一个弯晚一点刹车，看出弯时谁更靠前。
 
@@ -80,7 +82,7 @@
 
 **局域网** 两台设备接入同一个允许互访的 Wi-Fi 时，可以让比赛数据只在本地传输，减少外网波动的影响。只有房主需要下载游戏。
 
-1. 房主安装 [Node.js](https://nodejs.org/) 22.6 或更高版本，[下载试玩版 ZIP](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/alpine-exit.zip) 并解压。Windows 下双击 `启动游戏.cmd`，或在项目根目录运行 `npm start`。比赛期间保留终端窗口。
+1. 房主安装 [Node.js](https://nodejs.org/) 22.6 或更高版本，[下载试玩版 ZIP](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/awakening.zip) 并解压。Windows 下双击 `启动游戏.cmd`，或在项目根目录运行 `npm start`。比赛期间保留终端窗口。
 2. 房主在启动器打开的本地网页中选择「双人联机」→「创建双人房间」，复制邀请链接发给好友。
 3. 好友在浏览器中打开链接，点击「加入比赛」。也可打开房主终端显示的「同网联机」地址，输入六位房间号。局域网和官网的房间号不互通。
 

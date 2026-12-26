@@ -8,6 +8,7 @@
   const laps = 3, halfWidth = .84, halfLength = 1.30;
   const boostDuration=1.85, boostCapacity=2, goldDuration=3.2;
   const resetDistance=10, phaseDuration=3;
+  const draftDuration=2, slipDuration=.65;
 
   // Arc-length parameterization keeps lap timing and scenery spacing consistent.
   const circuits = [
@@ -211,7 +212,7 @@
   function car(i,trial=false) {
     const offset=trial ? 0 : i ? 1.95 : -1.95;
     return {...at(-5,offset),vx:0,vz:0,yaw:0,steer:0,roll:0,impact:0,hitX:0,hitZ:0,
-      drift:0,recovery:0,charge:0,boost:0,gold:0,phased:0,progress:-5,offset,lap:1,finish:null,lapTimes:[],
+      drift:0,recovery:0,charge:0,boost:0,gold:0,draft:0,slip:0,phased:0,progress:-5,offset,lap:1,finish:null,lapTimes:[],
       startTime:trial?null:0,splits:[],invalid:false,invalidLaps:[],
       gas:false,brake:false,boostHeld:false,resetHeld:false,stuck:0};
   }
@@ -233,7 +234,43 @@
       c.invalidLaps.push(c.lap);
     }
     Object.assign(c,p,{offset:o,vx:0,vz:0,yaw:0,steer:0,roll:0,impact:0,hitX:0,hitZ:0,
-      drift:0,recovery:0,boost:0,gold:0,phased:phaseDuration,stuck:0});
+      drift:0,recovery:0,boost:0,gold:0,draft:0,slip:0,phased:phaseDuration,stuck:0});
+  }
+
+  // Use race progress for ordering and the road-relative line for alignment.
+  // This follows bends without granting a tow across a hairpin or a divider.
+  function following(c,leader) {
+    const gap=leader.progress-c.progress;
+    if(gap<=0 || gap>34 || abs(c.offset-leader.offset)>2.25) return false;
+    const distance=hypot(leader.x-c.x,leader.z-c.z);
+    if(distance<4 || distance>18 ||
+       inBoostLane(c.progress,c.offset)!==inBoostLane(leader.progress,leader.offset)) return false;
+    const a=at(c.progress).angle,b=at(leader.progress).angle;
+    const forward=(k,t)=>k.vx*sin(t)+k.vz*cos(t)>12 && cos(k.angle-t)>.65;
+    return forward(c,a) && forward(leader,b) && cos(a-b)>.62;
+  }
+  function updateDraft(c,leader,h) {
+    if(c.finish!==null || c.phased>0 || c.brake) {
+      c.draft=c.slip=0;
+      return;
+    }
+    if(c.slip>0) {
+      c.slip=c.slip>h+1e-9 ? c.slip-h : 0;
+      c.draft=0;
+      return;
+    }
+    c.slip=0;
+    if(leader.phased>0 || leader.finish!==null || !following(c,leader)) {
+      c.draft=0;
+      return;
+    }
+    c.draft=(c.draft||0)+h;
+    if(c.draft+1e-9<draftDuration) return;
+    c.draft=0;
+    c.slip=slipDuration;
+    // A short kick along the existing velocity, independent of both tanks.
+    const speed=hypot(c.vx,c.vz), scale=1+clamp(58-speed,0,4.5)/speed;
+    c.vx*=scale; c.vz*=scale;
   }
 
   function turnRate(v) {
@@ -303,9 +340,11 @@
     // A strip is a track force, independent of the two nitro timers.
     // Braking still takes precedence, including the normal nitro cutoff.
     const strip=boostingInLane(c);
-    const limit=c.gold>0?55:clamp(v,strip?(c.boost>0?53:50):49,55);
+    const tow=c.slip>0 && !c.brake;
+    const limit=tow?58:c.gold>0?55:clamp(v,strip?(c.boost>0?53:50):49,55);
     let motor=c.gold>0 ? 35.5 : c.boost>0 ? 26 : c.gas ? 13.7 : 0;
     if(strip) motor=43+(c.boost>0?5:0)+(c.gold>0?4:0);
+    if(tow) motor+=12;
     if(c.brake) motor=v>0 ? -25 : c.gas ? 0 : -6.5;
     const drag=.0096*v*abs(v)+.035*v;
     v+=h*(motor-drag);
@@ -384,11 +423,13 @@
     c.vx+=x*j; c.vz+=z*j;
     c.yaw=clamp(c.yaw+lever(r,x,z)*j*invI,-4.6,4.6);
   }
-  function markHit(c,r,approach) {
+  function markHit(c,r,approach,rail) {
     const intensity=clamp((approach-1.25)/13,0,1);
+    // A kart-to-kart impulse still moves and rotates both bodies. Only
+    // an actual hard barrier strike interrupts a running burst.
+    if(rail && intensity>.55) c.boost=c.gold=c.slip=c.draft=0;
     if(intensity>c.impact) {
       c.impact=intensity; c.hitX=r.x; c.hitZ=r.z;
-      if(intensity>.55) c.boost=c.gold=0;
     }
   }
   function impulse(a,ra,b,rb,nx,nz,restitution,friction) {
@@ -402,8 +443,8 @@
     const jt=clamp(-speed(nz,-nx)/inverseMass(nz,-nx),-j*friction,j*friction);
     kick(a,ra,nz,-nx,jt);
     if(b) kick(b,rb,nz,-nx,-jt);
-    markHit(a,ra,approach);
-    if(b) markHit(b,rb,approach);
+    markHit(a,ra,approach,!b);
+    if(b) markHit(b,rb,approach,false);
   }
   function axes(c) {
     const x=sin(c.angle),z=cos(c.angle);
@@ -606,6 +647,10 @@
         c.progress=p.s;
         timing(c,old,state.time-h*(substeps-k-1),h,state.mode==='trial');
       }
+      if(cars.length===2 && state.mode!=='trial') {
+        updateDraft(cars[0],cars[1],h);
+        updateDraft(cars[1],cars[0],h);
+      }
     }
     return state;
   }
@@ -615,7 +660,7 @@
     const choose=globalThis.rivalInput||externalAI;
     return typeof choose==='function'?choose(sim,state,index,level):basicBot(state,index);
   }
-  const sim={id,recordId,track,width,length,laps,boostCapacity,boostDuration,goldDuration,resetDistance,phaseDuration,spacing,bounds,cuts,forTrack,at,height,shortcut,shortcutAt,inBoostLane,boostingInLane,laneOffset,create,basicBot,bot,step};
+  const sim={id,recordId,track,width,length,laps,boostCapacity,boostDuration,goldDuration,draftDuration,slipDuration,resetDistance,phaseDuration,spacing,bounds,cuts,forTrack,at,height,shortcut,shortcutAt,inBoostLane,boostingInLane,laneOffset,create,basicBot,bot,step};
   return sim;
   }
   const Sim=forTrack();

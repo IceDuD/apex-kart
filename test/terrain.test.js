@@ -193,15 +193,15 @@ for (const id of [2, 3]) {
     assert.ok(b.phased > 2.9 && !b.gold && !b.boost);
   });
 
-  test('circuit ' + (id+1) + ' fastest rival takes the shortcut on lap two only', () => {
+  for (const level of [3,4]) test('circuit ' + (id+1) + ' level '+level+' takes the shortcut from lap one', () => {
     const state = sim.create(), c = state.cars[1], laps = new Set();
     while (!c.finish && state.time < 160) {
-      sim.step(state, [{}, sim.bot(state, 1, 3)]);
+      sim.step(state, [{}, sim.bot(state, 1, level)]);
       assert.equal(c.impact, 0);
       if (sim.inBoostLane(c.progress, c.offset)) laps.add(c.lap);
     }
     assert.ok(c.finish);
     assert.equal(c.splits.length, 9);
-    assert.deepEqual([...laps], [2]);
+    assert.deepEqual([...laps], [1,2,3]);
   });
 }

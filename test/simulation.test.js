@@ -351,7 +351,7 @@ for (const [id, name] of ['Coast', 'Canyon', 'Alpine', 'City'].entries()) {
     });
   });
 
-  test(`${name}: closed loop, ordered sectors, four progressively faster rivals`, () => {
+  test(`${name}: closed loop, ordered sectors, five progressively faster rivals`, () => {
     const sim = Sim.forTrack(id);
     assert.equal(sim.id, id);
     const a = sim.at(0), b = sim.at(sim.length);
@@ -359,11 +359,15 @@ for (const [id, name] of ['Coast', 'Canyon', 'Alpine', 'City'].entries()) {
     close(a.z, b.z);
     assert.ok(0 < sim.cuts[0] && sim.cuts[0] < sim.cuts[1] && sim.cuts[1] < sim.length);
     let previous = Infinity;
-    for (let level = 0; level < 4; level++) {
+    for (let level = 0; level < 5; level++) {
       const state = sim.create(), c = state.cars[1];
       while (c.finish === null && state.time < 300) {
         const input = sim.bot(state, 1, level);
-        if (input.boost) assert.ok(c.charge >= 1 && c.boost === 0);
+        if (input.boost) {
+          assert.ok(c.charge >= 1 && !c.boostHeld && !input.brake && !c.phased);
+          // Awakening can chain nitro just before the previous tank expires.
+          assert.ok(level === 4 ? c.boost < .7 : c.boost === 0);
+        }
         sim.step(state, [{}, input], dt);
         assert.equal(c.impact, 0, `unexpected contact at ${c.progress} m, level ${level}`);
       }

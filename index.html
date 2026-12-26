@@ -8,7 +8,7 @@
 <link rel="preload" href="assets/lang.js?v=2" as="script">
 <link rel="icon" href="assets/mark.svg">
 <link rel="preload" href="assets/coast.webp" as="image" fetchpriority="high">
-<link rel="stylesheet" href="assets/style.css?v=4"><link rel="stylesheet" href="assets/race.css?v=7"><link rel="stylesheet" href="assets/review.css?v=4">
+<link rel="stylesheet" href="assets/style.css?v=4"><link rel="stylesheet" href="assets/race.css?v=8"><link rel="stylesheet" href="assets/review.css?v=4">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -118,13 +118,14 @@
    <div class="features">
     <details open><summary data-en="Start and steer">起步与转向</summary><p id="steeringText"></p></details>
     <details><summary data-en="Drift and boost">漂移与氮气</summary><p id="driftText"></p></details>
-    <details><summary data-en="Recover after a hit">碰撞与回正</summary><p><span data-en="If you scrape a rail, steer away from it, even under boost. Outside a boost strip, a hard hit cuts the boost. Press ">擦墙时，向赛道内侧转向，即使在加速时也能驶离。在加速带外，猛烈碰撞会中断喷射。按 </span><span id="resetKey"></span><span data-en=" to reset 10 m back. For 3 s you can drive through rivals while Nitro and Reset are locked. In multiplayer and AI races, the clock keeps running and all lap and sector times count. Only Time Trial excludes the lap from best times."> 回正会后退 10 米。虚化 3 秒内可正常驾驶、穿过对手，不能使用氮气或再次回正。双人联机和人机对战都继续计时，分段和圈速依然有效。只有单人计时赛会将本圈排除在最佳成绩之外。</span></p></details>
+    <details><summary data-en="Draft and overtake">尾流与超车</summary><p data-en="In AI and multiplayer races, follow the same line 4–18 m behind a moving rival. Hold the blue trail for 2 seconds to get a 0.65-second burst without spending nitro. Pull out to pass as it kicks in. Breaking formation or braking resets the timer.">人机或双人对战时，跟在对手身后约 4–18 米，沿着同一条线高速行驶。保持冰蓝气流 2 秒，自动获得 0.65 秒加速，不消耗氮气。等加速触发再变线超车，提前离开尾流或刹车会重新计时。</p></details>
+    <details><summary data-en="Recover after a hit">碰撞与回正</summary><p><span data-en="If you scrape a rail, steer away from it, even under boost. Kart contact keeps nitro running. A hard wall hit outside a boost strip interrupts it. Press ">擦墙时，向赛道内侧转向，即使在加速时也能驶离。两车相撞时，氮气继续喷射。在加速带外重撞护栏才会中断。按 </span><span id="resetKey"></span><span data-en=" to reset 10 m back. For 3 s you can drive through rivals while Nitro and Reset are locked. In multiplayer and AI races, the clock keeps running and all lap and sector times count. Only Time Trial excludes the lap from best times."> 回正会后退 10 米。虚化 3 秒内可正常驾驶、穿过对手，不能使用氮气或再次回正。双人联机和人机对战都继续计时，分段和圈速依然有效。只有单人计时赛会将本圈排除在最佳成绩之外。</span></p></details>
    <details><summary data-en="Read your splits">计时与刷紫</summary><p data-en="Purple means the fastest sector of the session. Green marks a new personal best for this session. Yellow means you didn’t improve. In a time trial, purple also takes your best sectors saved in this browser into account.">紫色代表本场最快分段，绿色代表刷新本场个人最佳，黄色代表未提升。单人计时赛会把这条赛道在当前浏览器保存的历史最快分段也算入紫色目标。</p></details></div>
    <div class="keyPanel"><div class="keyset"><div><kbd data-group="0">W</kbd></div><div><kbd data-group="0">A</kbd><kbd data-group="0">S</kbd><kbd data-group="0">D</kbd></div><div><kbd data-group="1">Shift</kbd><kbd data-group="1" data-en="Space">空格</kbd><kbd data-group="2">R</kbd></div></div><button class="keyLink" data-bind><span data-en="Customize Controls">自定义键位 </span><svg class="ico"><use href="#next"/></svg></button></div>
   </div>
  </section>
  <section id="start" class="finish">
-  <div><h2 data-en="Your turn at the wheel.">下一场，你来开。</h2><p data-en="Chase your best lap, take on four AI levels, or race a friend online.">单人刷圈，挑战四档 AI，或邀请好友联机。</p><button class="pill" id="enter"><span data-en="Enter Game">进入游戏 </span><svg class="ico"><use href="#next"/></svg></button></div>
+  <div><h2 data-en="Your turn at the wheel.">下一场，你来开。</h2><p data-en="Chase your best lap, beat Extreme to unlock Awakening, or race a friend online.">单人刷圈，战胜极限解锁觉悟，或邀请好友联机。</p><button class="pill" id="enter"><span data-en="Enter Game">进入游戏 </span><svg class="ico"><use href="#next"/></svg></button></div>
  </section>
 </main>
 <footer class="wrap">
@@ -165,7 +166,7 @@
     <details id="lanGuide" hidden>
      <summary><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 16a4.6 4.6 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor" stroke="none"/></svg><span data-en="Same Wi-Fi? Play over LAN">局域网联机 · 同一 Wi-Fi</span></summary>
      <ol>
-      <li><span data-en="Connect both devices to the same Wi-Fi. Only the host needs ">双方连同一 Wi-Fi。房主安装 </span><a href="https://nodejs.org/" target="_blank" rel="noopener noreferrer">Node.js 22.6+</a><span data-en=" and the ">，下载并解压</span><a href="https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/alpine-exit.zip" data-en="game ZIP">游戏压缩包</a><span data-en=".">。</span></li>
+      <li><span data-en="Connect both devices to the same Wi-Fi. Only the host needs ">双方连同一 Wi-Fi。房主安装 </span><a href="https://nodejs.org/" target="_blank" rel="noopener noreferrer">Node.js 22.6+</a><span data-en=" and the ">，下载并解压</span><a href="https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/awakening.zip" data-en="game ZIP">游戏压缩包</a><span data-en=".">。</span></li>
       <li><span data-en="Unzip the game. On Windows, run ">在 Windows 双击「</span><code>启动游戏.cmd</code><span data-en=". Alternatively, run ">」，或在游戏目录运行 </span><code>npm start</code><span data-en=" in the game folder. Keep the terminal open.">。保留启动窗口。</span></li>
       <li data-en="Create a room at the local address shown in the terminal. Your friend just opens the invite link. No download needed.">房主打开启动窗口显示的本机网址，建房并分享邀请链接。好友点开链接即可，无需下载。</li>
      </ol>
@@ -292,5 +293,5 @@
  </div>
 </div>
 <script src="assets/lang.js?v=2"></script>
-<script src="assets/rivals.js?v=5"></script><script src="assets/sim.js?v=8"></script><script src="assets/karts.js"></script><script src="assets/island.js"></script><script src="assets/road.js?v=4"></script><script src="assets/render.js?v=10"></script><script src="assets/sound.js?v=2"></script><script src="assets/worlds.js?v=3"></script><script src="assets/bindings.js?v=3"></script><script src="assets/timing.js?v=3"></script><script src="assets/tape.js?v=7"></script><script src="assets/review.js?v=6"></script><script src="assets/match.js?v=3"></script><script src="assets/netplay.js?v=3"></script><script src="assets/peer.js?v=7"></script><script src="assets/app.js?v=11"></script>
+<script src="assets/rivals.js?v=6"></script><script src="assets/sim.js?v=9"></script><script src="assets/karts.js"></script><script src="assets/island.js"></script><script src="assets/road.js?v=4"></script><script src="assets/render.js?v=11"></script><script src="assets/sound.js?v=2"></script><script src="assets/worlds.js?v=3"></script><script src="assets/bindings.js?v=3"></script><script src="assets/timing.js?v=3"></script><script src="assets/tape.js?v=8"></script><script src="assets/review.js?v=6"></script><script src="assets/match.js?v=3"></script><script src="assets/netplay.js?v=4"></script><script src="assets/peer.js?v=8"></script><script src="assets/app.js?v=12"></script>
 </body></html>

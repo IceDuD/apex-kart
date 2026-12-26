@@ -269,12 +269,63 @@ layout(location=1) in vec4 color;
 uniform mat4 matrix;
 uniform float size;
 out vec4 c;
-void main(){gl_Position=matrix*vec4(coord.xyz,1.); gl_PointSize=clamp(size*coord.w/gl_Position.w,1.,210.);c=color;}`;
+out float edge;
+void main(){gl_Position=matrix*vec4(coord.xyz,1.); gl_PointSize=clamp(size*coord.w/gl_Position.w,1.,210.);c=color;edge=coord.w;}`;
 const particlesF=`#version 300 es
 precision highp float;
 in vec4 c;
+in float edge;
+uniform bool ribbon;
 out vec4 pixel;
-void main(){float d=length(gl_PointCoord-vec2(.5))*2.; pixel=vec4(c.rgb,c.a*(1.-smoothstep(.1,1.,d)));}`;
+void main(){
+ if(ribbon){
+  float d=abs(edge),core=1.-smoothstep(.04,.29,d);
+  pixel=vec4(mix(c.rgb,vec3(.88,.99,1.),core),c.a*(.65*core+.35*(1.-smoothstep(0.,1.,d))));
+ }else{
+  float d=length(gl_PointCoord-vec2(.5))*2.;
+  pixel=vec4(c.rgb,c.a*(1.-smoothstep(.1,1.,d)));
+ }
+}`;
+
+// Camera-facing ribbons with a soft blue fringe. The wake is reconstructed
+// from the two current poses and race timers, including when seeking a replay.
+function slipstream(out,particle,eye,scale,sim,c,lead){
+ const burst=c.slip>0,charge=clamp((c.draft||0)/(sim.draftDuration||2),0,1);
+ if((!burst&&!charge)||c.phased>0||c.finish!=null)return;
+ const gap=hypot(lead.x-c.x,lead.z-c.z);
+ if(!burst&&(gap<2.6||gap>24||lead.phased>0))return;
+ const t=burst?clamp(1-c.slip/(sim.slipDuration||.65),0,1):charge;
+ const power=burst?min(1,.45+6*t,3*(1-t)):min(1,t*8)*(.28+.58*t);
+ const angle=burst?c.angle:lead.angle,turn=wrap(c.angle-angle);
+ const steps=burst?12:24;
+ for(const side of [-1,1])for(let band=0;band<2;band++){
+  let prev,prevL,prevR;
+  for(let j=0;j<=steps;j++){
+   const f=j/steps,arc=sin(PI*f),a=angle+turn*f;
+   const wave=f*2*PI+side*.8+band*2-t*(burst?5:16);
+   const spread=burst?.9+f*(.44+band*.7):.66+.63*f+.39*arc+.1*band;
+   const lateral=side*(spread+.09*sin(wave)*arc);
+   // Anchor the flow to the leader's rear wing and peel around the
+   // follower's outside tyres. The burst leaves both exhaust jets clear.
+   const along=burst?.49-band*.71-f*(3.6+.36*band):-1.18+.72*f;
+   const x=c.x+(burst?0:(lead.x-c.x)*(1-f))+cos(a)*lateral+sin(a)*along;
+   const z=c.z+(burst?0:(lead.z-c.z)*(1-f))-sin(a)*lateral+cos(a)*along;
+   const y=sim.height(x,z)+.49+.27*band+.12*arc*cos(wave)+.18*(1-f);
+   const p=[x,y,z],toEye=sub(eye,p),depth=hypot(...toEye);
+   const pulse=.5+.5*cos(1.5*wave);
+   const strength=power*arc*(.40+.60*pulse)*clamp((depth-1.6)/2,0,1);
+   // Keep the white core readable in the wide two-kart aerial view.
+   const width=max(min(.27,3.6*depth/scale),(burst?.17:.122)*(.48+.52*arc)*(band?.64:1));
+   const dir=prev?sub(p,prev):[-sin(a),0,-cos(a)];
+   const axis=norm(cross(dir,toEye));
+   const point=k=>[x+axis[0]*k*width,y+axis[1]*k*width,z+axis[2]*k*width,k,.10,.68,1,strength];
+   const l=point(-1),r=point(1);
+   if(prev)out.push(...prevL,...prevR,...l,...l,...prevR,...r);
+   if(pulse>.91)particle(x,y,z,burst?.21:.125,.58,.92,1,strength*.6);
+   prev=p;prevL=l;prevR=r;
+  }
+ }
+}
 function compile(gl,v,f){
  function shader(type,src){
   const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
@@ -387,7 +438,7 @@ class RaceView {
   this.boostMix=0;this.boostRate=0;this.drone=null;this.dualActive=false;
   this.ghostTrails=[];this.lastGhost=null;
  }
- effects(cars,dt,program,poses,strip){
+ effects(cars,dt,program,poses,strip,eye){
   const {gl,fx,marks,sim}=this,height=sim.height;
   const rnd=Math.random;
   const points=[];
@@ -460,13 +511,25 @@ class RaceView {
    if(p.hot){p.vy-=12*dt;particle(p.x,p.y,p.z,.22,1,.39,.025,.96);particle(p.x,p.y,p.z,.094,1,.95,.58,1)}
    else particle(p.x,p.y,p.z,1.95-p.life*2,.96,.977,1,p.life*.52)
   }
+  const ribbons=[];
+  if(cars.length===2&&!this.reducedMotion?.matches){
+   for(let i=0;i<2;i++)slipstream(ribbons,particle,eye,this.size,sim,cars[i],cars[1-i]);
+  }
+  const count=points.length/8;
+  if(ribbons.length)points.push(...ribbons);
   if(!points.length)return;
   gl.useProgram(fx.p);gl.bindBuffer(gl.ARRAY_BUFFER,this.fxBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(points),gl.DYNAMIC_DRAW);
   gl.vertexAttribPointer(0,4,gl.FLOAT,false,32,0);gl.vertexAttribPointer(1,4,gl.FLOAT,false,32,16);
   gl.disableVertexAttribArray(2);
   gl.uniformMatrix4fv(fx.u.matrix,false,this.matrix);gl.uniform1f(fx.u.size,this.size);
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-  gl.drawArrays(gl.POINTS,0,points.length/8);gl.depthMask(true);gl.disable(gl.BLEND);
+  if(count)gl.drawArrays(gl.POINTS,0,count);
+  if(ribbons.length){
+   gl.uniform1i(fx.u.ribbon,1);
+   gl.drawArrays(gl.TRIANGLES,count,ribbons.length/8);
+   gl.uniform1i(fx.u.ribbon,0);
+  }
+  gl.depthMask(true);gl.disable(gl.BLEND);
  }
  ghostSkids(g,program){
   // Project both recorded rear wheels onto the road. Never join a new lap,
@@ -587,7 +650,8 @@ class RaceView {
   target=[c.x+sin(a)*4,.76+v*.24,c.z+cos(a)*4],fov=57+v*5+clamp(1.-state.time*.65,0,1)*7;
   // Exact critically damped response. Base the goal on whether the jet is
   // burning, so extending a burst never restarts the camera transition.
-  const goal=this.reducedMotion?.matches ? 0 : c.boost>0 ? 1 : strip[index] ? .64 : 0;
+  const slip=cars.length===2&&c.slip>0 ? min(1,c.slip/.22) : 0;
+  const goal=this.reducedMotion?.matches ? 0 : max(c.boost>0?1:strip[index]?.64:0,slip*.83);
   const w=10.8, decay=exp(-w*dt), delta=this.boostMix-goal;
   const slope=this.boostRate+w*delta;
   this.boostMix=goal+(delta+slope*dt)*decay;
@@ -695,7 +759,7 @@ class RaceView {
    }else this.draw(this.karts[i],pose,scene)
   }
   if(fade[0]||fade[1])gl.uniform4f(u.phase,0,0,0,0);
-  this.effects(cars,dt,scene,poses,strip);
+  this.effects(cars,dt,scene,poses,strip,eye);
   if(ghost&&cars.length===1)this.drawGhost(ghost,eye);
   else if(this.lastGhost||this.ghostTrails.length){this.ghostTrails=[];this.lastGhost=null}
  }

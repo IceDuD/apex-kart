@@ -73,11 +73,52 @@ test('a quick reset snaps back once, and protection rejects predicted boost and 
   assert.equal(s.cars[1].progress,old);
 });
 
+test('predict the slipstream trigger between packets without spending nitro or altering the room',()=>{
+  const {s,net}=setup();
+  const [front,rear]=s.cars;
+  for(const [index,c] of s.cars.entries()){
+    const progress=index?5:15, p=sim.at(progress);
+    Object.assign(c,p,{progress,offset:0,gas:true,vx:30*Math.sin(p.angle),vz:30*Math.cos(p.angle)});
+  }
+  rear.draft=sim.draftDuration-.05;
+  const initial=structuredClone(s);
+  const charging=net.sample(25).cars[1];
+  assert.ok(charging.draft>rear.draft && charging.slip===0);
+  const predicted=net.sample(75).cars[1];
+  assert.equal(predicted.draft,0);
+  assert.ok(predicted.slip>.58 && predicted.slip<=sim.slipDuration);
+  assert.equal(predicted.charge,2);
+  assert.equal(predicted.boost,0);
+  assert.equal(front.slip,0);
+  assert.deepEqual(s,initial);
+  const next=structuredClone(s);
+  sim.step(next,[{gas:true},{gas:true}],.08);
+  net.accept({state:next,ack:[0,0]},80);
+  assert.ok(net.sample(100).cars[1].slip<predicted.slip);
+});
+
+test('a v2 room predicts Super Nitro but never fabricates slipstream progress',()=>{
+  const s=sim.create('online');
+  s.time=1;
+  for(const [i,c] of s.cars.entries()) {
+    const progress=i?5:15;
+    Object.assign(c,sim.at(progress),{progress,offset:0,gas:true,vz:30,charge:2});
+    delete c.draft;
+    delete c.slip;
+  }
+  const net=new KartSync(sim,1,s,0);
+  net.input({gas:true,boost:true},1);
+  const rear=net.sample(100).cars[1];
+  assert.ok(rear.gold>0);
+  assert.equal(rear.draft,0);
+  assert.equal(rear.slip,0);
+});
+
 test('older rooms wait for authoritative reset and nitro rules while predicting driving',()=>{
   const s=sim.create('online');
   s.time=2;
   s.cars[1].charge=2;
-  for(const c of s.cars){ delete c.gold; delete c.phased }
+  for(const c of s.cars){ delete c.gold; delete c.phased; delete c.draft; delete c.slip }
   const net=new KartSync(sim,1,s,0);
   net.input({gas:true,boost:true},1);
   net.input({gas:true,reset:true},20);
@@ -86,6 +127,8 @@ test('older rooms wait for authoritative reset and nitro rules while predicting 
   assert.equal(c.charge,2);
   assert.equal(c.gold,0);
   assert.equal(c.phased,0);
+  assert.equal(c.draft,0);
+  assert.equal(c.slip,0);
 });
 
 test('the visual prediction cannot award a lap, sector, or finish',()=>{

@@ -11,7 +11,7 @@
 
 <a href="https://icedud.github.io/apex-kart/?lang=en#start"><img src="./docs/race.webp" width="100%" alt="APEX KART gameplay. Click to open the game page."></a>
 
-> **Preview branch** — [Download the boost strip preview](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/alpine-exit.zip). Extract the ZIP and open `index.html` for solo play. To test with a friend, use the LAN instructions below. The website links open the stable version.
+> **Preview branch** — [Download the Awakening preview](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/awakening.zip). Extract the ZIP and open `index.html` for solo play. To test with a friend, use the LAN instructions below. The website links open the stable version.
 
 ## Boost now or save for Super Nitro?
 
@@ -36,11 +36,13 @@ Take the shortcut for an automatic boost that costs no nitro. On the strip, hitt
 
 For a first run, choose **Azure Coast → Race AI → Rookie**. Hold drift through the first left turn and release as the kart lines up with the exit. Once you have a full nitro charge, hit Space on the straight.
 
-- [**Race AI**](https://icedud.github.io/apex-kart/?lang=en&setup=solo) — Four difficulty levels, from Rookie to Extreme. Both karts use the same physics. The first to complete three laps wins.
+- [**Race AI**](https://icedud.github.io/apex-kart/?lang=en&setup=solo) — Five levels. Win a three-lap race against Extreme on any circuit to unlock **Awakening** on all tracks in this browser. It uses short drifts to charge on straights and links boosts to suit each racing line. Both top levels attempt shortcuts from lap one.
 - [**Time Trial**](https://icedud.github.io/apex-kart/?lang=en&setup=trial) — Cross the start line and run as many laps as you like. Purple marks the fastest time for a sector. Your three best sector times add up to your theoretical best lap.
 - [**Multiplayer**](https://icedud.github.io/apex-kart/?lang=en&setup=online) — Pick a circuit, select **Create Room**, then **Copy Invite Link**. Send it to a friend. The countdown starts when they join.
 
 ## Chase your ghost and review a race
+
+**Drafting** — Follow the same line 4–18 m behind your rival in an AI or multiplayer race. Hold the blue trail for 2 seconds to trigger a free 0.65-second burst. Moving out of the wake or braking resets the timer. Kart contact still transfers momentum but keeps nitro running. Hard wall strikes outside a boost strip interrupt it.
 
 **Time Trial · Best lap ghost** — Turn on **Show best lap ghost** before the start. The pause menu lists the current ghost’s source and lap time above the **Show ghost** switch. Complete a valid lap, then cross the line alongside a translucent blue kart on your next lap. It cannot collide with you or affect the clock. Try braking a little later and see who pulls ahead on the exit.
 
@@ -80,7 +82,7 @@ Use the same version to make sure you both see the same circuit layout. To try t
 
 **Local network** — If both devices can reach each other on the same Wi-Fi, a LAN race keeps traffic local and can reduce the impact of an unstable internet connection. Only the host needs to download the game.
 
-1. The host installs [Node.js](https://nodejs.org/) 22.6 or later, [downloads the preview ZIP](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/alpine-exit.zip) and extracts it. On Windows, double-click `启动游戏.cmd`. Alternatively, run `npm start` in the project root. Leave the terminal open.
+1. The host installs [Node.js](https://nodejs.org/) 22.6 or later, [downloads the preview ZIP](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/awakening.zip) and extracts it. On Windows, double-click `启动游戏.cmd`. Alternatively, run `npm start` in the project root. Leave the terminal open.
 2. On the local page opened by the launcher or listed in the terminal, select **Multiplayer → Create Room** and send your friend the invite link.
 3. Your friend opens the link in a browser and selects **Join Race**. They can also open the LAN address marked **同网联机** in the host’s terminal and enter the six-digit code. LAN and public rooms use separate codes.
 

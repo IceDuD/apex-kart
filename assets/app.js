@@ -103,12 +103,15 @@ const ai=[
  [T('新秀','Rookie'),T('会提前收油，适合熟悉路线。','Lifts early. Ideal for learning a circuit.')],
  [T('职业','Pro'),T('更晚刹车，出弯会用氮气加速。','Brakes later and boosts out of turns.')],
  [T('专家','Expert'),T('主动切弯，利用漂移蓄能，直道全速冲刺。','Clips the apex, drifts to charge, then goes flat out.')],
- [T('极限','Extreme'),T('贴近弯心，争抢每一次出弯的加速机会。','Hugs the apex and attacks every exit.')]
+ [T('极限','Extreme'),T('从第一圈就抢占内线，全力出弯。','Attacks the inside line from lap one.')],
+ [T('觉悟','Awakening'),T('针对每条赛道调整走线和氮气时机。','Tunes its line and nitro timing for each track.')]
 ];
+const EXTREME=3,AWAKENING=4;
 const demoSplits=[[8.619,8.202,8.591],[11.368,12.617,11.479],[13.201,12.507,14.764],[13.301,12.046,12.815]];
-const getPref=(k,d)=>{try{const v=localStorage.getItem('apex.'+k);return v!==null&&/^[0-3]$/.test(v)?+v:d}catch{return d}};
-function keep(k,v){try{localStorage.setItem('apex.'+k,v)}catch{}}
-let Sim=window.Sim.forTrack(getPref('map',0)),level=getPref('level',2),modeChoice='solo',chronos;
+const getPref=(k,d,max=3)=>{try{const v=localStorage.getItem('apex.'+k);return v!==null&&/^[0-9]$/.test(v)&&+v<=max?+v:d}catch{return d}};
+function keep(k,v){try{localStorage.setItem('apex.'+k,v);return true}catch{return false}}
+let awakened=getPref('awakening',0)===1;
+let Sim=window.Sim.forTrack(getPref('map',0)),level=getPref('level',2,awakened?AWAKENING:EXTREME),modeChoice='solo',chronos;
 let trialTape=null,replayTape=null,raceOver=false;
 let showGhost=getPref('showGhost',0)===1;
 // Imported laps live only in this tab and are never eligible for records.
@@ -230,13 +233,30 @@ function chooseMap(n,save=false){
  }
  showcaseTimes()
 }
+const lockHint=document.createElement('small');
+lockHint.id='unlockHint';
+lockHint.textContent=T('任一赛道战胜极限 AI，即可解锁觉悟。','Beat Extreme on any track to unlock Awakening.');
+$('#levelDescription').after(lockHint);
 ai.forEach(([name],i)=>{
  const b=document.createElement('button');b.textContent=name;b.dataset.level=i;
- b.onclick=()=>{keep('level',i);chooseLevel(i)};
+ if(i===AWAKENING){
+  b.className='awakening';
+  b.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2"/><rect x="2.5" y="7" width="11" height="8" rx="2"/><path d="M8 10v2"/></svg>');
+ }
+ b.onclick=()=>{if(!phase)chooseLevel(i,true)};
  $('.levels').append(b)
 });
-function chooseLevel(i){
+function updateLock(){
+ const button=$('.levels .awakening');
+ button.disabled=!awakened;
+ lockHint.hidden=awakened;
+ if(awakened)button.removeAttribute('aria-describedby');
+ else button.setAttribute('aria-describedby',lockHint.id)
+}
+function chooseLevel(i,save=false){
+ if(i===AWAKENING&&!awakened)return;
  level=i;
+ if(save)keep('level',i);
  $$('.levels button').forEach((b,k)=>b.setAttribute('aria-pressed',k===level));
  $('#levelDescription').textContent=T('AI 强度 · ','AI · ')+ai[i][1];
  $('#solo').textContent=T('开始比赛 · 3 圈','Start Race · 3 Laps')
@@ -248,7 +268,7 @@ function setMode(m){
  $('#info').textContent=''
 }
 $$('.modes button').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
-chooseMap(Sim.id);chooseLevel(level);setMode('solo');
+updateLock();chooseMap(Sim.id);chooseLevel(level);setMode('solo');
 const keys=new Set(),touchKeys=new Set(),taps=new Set(),pointers=new Map();
 const coarseInput=matchMedia('(pointer:coarse)');
 let suspended=false;
@@ -398,6 +418,7 @@ function lobbyCopy(){
   : T('请打开在线版，或双击「启动游戏.cmd」进行局域网联机。','Open the web edition or run 启动游戏.cmd to host a LAN race.');
 }
 function openLobby(message=''){
+ if(!awakened&&getPref('awakening',0)===1){awakened=true;updateLock()}
  disconnect();panel('choices',message);showcaseTimes();lobbyCopy()
 }
 function showInvitation(){
@@ -591,7 +612,16 @@ if(!race.requestFullscreen||document.fullscreenEnabled===false)$('#full').hidden
 on('#full',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await race.requestFullscreen()}catch{$('#full').hidden=true}});
 on('#leave',()=>{if(KartReview.active)$('#replayBack').click();else if(phase==='online')confirmLeave();else if(practice())pauseSolo();else stop()});
 const practice=()=>phase==='trial'||phase==='solo';
+const challenge=document.createElement('button');
+challenge.id='challengeAwakening';challenge.className='action';challenge.hidden=true;
+challenge.textContent=T('挑战觉悟','Race Awakening');
+challenge.onclick=()=>{
+ if(!awakened||phase!=='solo'||!raceOver||cover.hidden)return;
+ chooseLevel(AWAKENING,true);start('solo')
+};
+$('.finishActions').prepend(challenge);
 function modal(title,copy,label,fn){
+ challenge.hidden=true;
  $('#ghostPause').hidden=!(phase==='trial'&&paused);
  $('#ghostSavePause').hidden=!(trialTape?.duration&&paused);
  $('#watchReplay').hidden=!(raceOver&&replayTape?.duration>0);
@@ -625,6 +655,18 @@ function finish(){
  modal(win?T('率先冲线！','You win!'):T('第 2 名','2nd place'),T('你的用时　','Your time　')+(c.finish===null?T('未完赛','DNF'):duration(c.finish))+'\n'+vs+T('用时　',' time　')+other+fastest,T('再来一局','Race Again'),()=>{
   if(phase==='online')send({type:'rematch'});else start('solo')
  });
+ // Only an outright win in a completed Extreme race counts. A tie can
+ // display first place on the red grid slot, but cannot earn the unlock.
+ if(!awakened&&phase==='solo'&&level===EXTREME&&c.lapTimes.length===Sim.laps&&
+    Number.isFinite(c.finish)&&(o.finish===null||c.finish<o.finish)){
+  awakened=true;updateLock();
+  const saved=keep('awakening',1);
+  const prize=document.createElement('span');
+  prize.className='unlockBadge';
+  prize.textContent=T('觉悟已解锁','Awakening unlocked')+(saved?'':T(' · 仅本页',' · This tab only'));
+  $('#result').append(prize);
+  challenge.hidden=false
+ }
  endTimer=setTimeout(()=>sound.stop(),1200)
 }
 on('#watchReplay',()=>{
@@ -641,6 +683,25 @@ const nitroCells=$$('.tank').map(node=>({node,fill:node.firstElementChild,text:n
 const fuelLine=$('.fuelLine'), fuelLabel=$('#fuel'), boostInfo=$('#boostInfo'), boostKey=$('.touch [data-key="boost"]');
 const hud=$('#hud'),resetKey=$('.touch [data-key="reset"]'),boostCaption=boostKey.querySelector('span');
 const secondsLeft=t=>(Math.ceil(t*10-1e-8)/10).toFixed(1)+' s';
+// The HUD only reads the current car's timers. The host/physics engine
+// decides when a slipstream opens, breaks or triggers the burst.
+const draftCue=document.createElement('div');
+draftCue.id='draftCue';draftCue.hidden=true;
+draftCue.innerHTML='<svg viewBox="0 0 24 20" aria-hidden="true"><path d="M2 10h17a3.5 3.5 0 1 0-3.5-3.5M4 6h4a2.5 2.5 0 1 0-2.5-2.5M6 14h8a2.5 2.5 0 1 1-2.5 2.5"/></svg><strong></strong><small></small><div><div></div></div>';
+$('.speed').append(draftCue);
+const draftLabel=draftCue.querySelector('strong'),draftTime=draftCue.querySelector('small'),draftBar=draftCue.querySelector('div div');
+function updateDraft(c){
+ const burst=c.slip>0;
+ const active=(phase==='solo'||phase==='online')&&!raceOver&&c.finish===null&&!(c.phased>0)&&(burst||c.draft>0);
+ if(draftCue.hidden===active)draftCue.hidden=!active;
+ if(!active)return;
+ draftCue.classList.toggle('burst',burst);
+ setText(draftLabel,burst?T('尾流加速','Draft boost'):T('尾流','Draft'));
+ setText(draftTime,burst?'':(Math.floor(c.draft*10)/10).toFixed(1)+' / '+Sim.draftDuration+' s');
+ const progress=burst?c.slip/Sim.slipDuration:c.draft/Sim.draftDuration;
+ const bar='scaleX('+Math.min(1,progress).toFixed(3)+')';
+ if(draftBar.style.transform!==bar)draftBar.style.transform=bar
+}
 function updateNitro(c){
  const count=Math.floor(c.charge),burn=c.boost>0,gold=count===Sim.boostCapacity,phased=c.phased>0;
  const charging=!gold&&Math.abs(c.drift)>.15&&Math.abs(Sim.laneOffset(c.progress,c.offset))<5.7&&active('drift')&&!active('brake')&&active('left')!==active('right');
@@ -712,6 +773,7 @@ function updateHud(){
  setText($('#speed'),Math.round(Math.hypot(c.vx,c.vz)*3.6));
  setText($('#count'),t<0?Math.ceil(-t):t<.8?'GO!':'');
  updateNitro(c);
+ updateDraft(c);
  $('#hint').hidden=t>6;
  const wrong=Math.cos(c.angle-Sim.at(c.progress).angle)<-.15;
  const onStrip=c.finish==null&&Sim.boostingInLane(c);

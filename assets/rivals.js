@@ -5,7 +5,7 @@
   const {abs,min,max,sin,cos,hypot,atan2,sqrt,sign,round,floor}=Math;
   const clamp=(v,a,b)=>max(a,min(b,v));
   const wrap=t=>atan2(sin(t),cos(t));
-  const cache=new WeakMap();
+  const cache=new WeakMap(), attackLines=new WeakMap();
   const profiles=[
     {pace:24,corner:14,line:.12,look:.61,drift:.35,boost:.005},
     {pace:31,corner:23,line:.44,look:.55,drift:.48,boost:.007},
@@ -13,16 +13,31 @@
     {pace:49,corner:59,line:1,look:.71,drift:.18,boost:.042},
   ];
 
+  // Awakening. Minimise three-lap time with both grid slots, rejecting
+  // lines with wall contacts or missed shortcuts at 30/60/120 Hz.
+  // smooth weights curvature vs distance, line is the fraction of that
+  // line to use. The other settings tune steering and pedal inputs only.
+  const awakening=[
+    {smooth:408.104,line:.626,look:.834,gain:2.384,slip:.760,corner:113.44,brakeLead:6.862,
+      swing:.590,band:.292,amplify:1.398,damping:-.026,extend:.681,margin:3.213},
+    {smooth:824.08,line:.794,look:.757,gain:2.466,slip:.739,corner:88.454,brakeLead:7.922,
+      swing:.3733,band:.203,amplify:3.191,damping:.115,extend:.650,margin:.91},
+    {smooth:479.857,line:.744,look:.708,gain:2.114,slip:1.173,corner:101.787,brakeLead:7.543,
+      swing:.199,band:.171,amplify:3.627,damping:.172,extend:.21,margin:2.757,entry:31.36},
+    {smooth:624.902,line:.744,look:.662,gain:2.446,slip:.865,corner:75.28,brakeLead:5.626,
+      swing:.653,band:.261,amplify:2.052,damping:.164,extend:.31,margin:.857,entry:29.799}
+  ];
+
   // Fit a flexible closed racing line. The first differences shorten the path
   // while the second differences penalise abrupt curvature at turn entries.
-  function plan(sim){
+  function plan(sim,lines,smooth){
     const N=round(sim.length/5), step=sim.length/N, limit=4.43;
     const points=Array.from({length:N},(_,j)=>{
       const p=sim.at(j*step);
       return {x:p.x,z:p.z,dx:-cos(p.angle),dz:sin(p.angle),o:0};
     });
     const get=j=>points[(j%N+N)%N];
-    const w=400/(step*step);
+    const w=smooth/(step*step);
     for(let k=0;k<430;k++) for(let i=0;i<N;i++){
       const j=k%2?i:N-1-i, p=points[j], a=get(j-2), b=get(j-1), c=get(j+1), d=get(j+2);
       const dx=b.x+c.x-2*p.x, dz=b.z+c.z-2*p.z;
@@ -43,7 +58,7 @@
     });
     function bend(s){return curves[(round(s/step)%N+N)%N];}
     const info={lane,bend};
-    cache.set(sim,info);
+    lines.set(sim,info);
     return info;
   }
 
@@ -84,7 +99,7 @@
     const pos=s-(c.lap-1)*sim.length;
     if(pos<cut.start-30 || pos>cut.end+5) return null;
     const entered=c.offset*cut.side>sim.width/2;
-    const take=level===3 && c.lap===2;
+    const take=level===3 || level===4;
     if(!entered && (!take || (pos>=cut.split && pos<cut.merge))) return null;
     // Lead the narrowing entrance slightly to account for tyre slip. Once
     // through, let the strip do the work rather than braking against it.
@@ -97,15 +112,16 @@
     const a=point(s-.5),b=point(s+.5),look=4+.34*v;
     const to=point(s+look/max(.45,hypot(b.x-a.x,b.z-a.z)));
     const err=wrap(atan2(to.x-c.x,to.z-c.z)-c.angle);
-    const cap=min((profiles[level]||profiles[1]).pace,sim.id===2?30:27);
+    const cap=level===4?awakening[sim.id].entry:min((profiles[level]||profiles[1]).pace,sim.id===2?30:27);
     const rate=max(.79,1.47*Math.tanh(v/8)/(1+.0105*v));
     return {gas:v<cap,brake:v>cap+2,steer:clamp(-2*err*v/(look*rate),-1,1),
       drift:false,boost:false,reset:c.stuck>2&&!c.resetHeld&&!c.phased};
   }
 
   function rivalInput(sim,state,index,level=1){
-    const spec=profiles[level]||profiles[1],c=state.cars[index];
-    const info=cache.get(sim)||plan(sim),s=c.progress,v=hypot(c.vx,c.vz);
+    const attack=level===4,lines=attack?attackLines:cache;
+    const spec=attack?awakening[sim.id]:profiles[level]||profiles[1],c=state.cars[index];
+    const info=lines.get(sim)||plan(sim,lines,spec.smooth??400),s=c.progress,v=hypot(c.vx,c.vz);
     if(sim.shortcut){
       const branch=insideLine(sim,c,v,level);
       if(branch)return branch;
@@ -113,7 +129,15 @@
     const ahead=6+spec.look*v;
     let lane=spec.line*info.lane(s+ahead);
     if(level===0)lane+=.87*sin(s*.042+index);
-    lane=clamp(passing(sim,c,state.cars[1-index],lane,index,v),-5.23,5.23);
+    const rival=state.cars[1-index];
+    lane=clamp(passing(sim,c,rival,lane,index,v),-5.23,5.23);
+    // Commit early to a clear side when passing a stationary kart.
+    const gap=rival?rival.progress-s:0,lead=gap-round(gap/sim.length)*sim.length;
+    const standing=attack && rival && lead>=-5 && lead<74 && hypot(rival.vx,rival.vz)<5;
+    if(standing){
+      const goal=clamp(rival.offset+(rival.offset>0?-4.7:4.7),-4.5,4.5);
+      lane+=clamp((74-lead)/31,0,1)*(goal-lane);
+    }
     const to=sim.at(s+ahead,lane),bearing=atan2(to.x-c.x,to.z-c.z);
     const err=wrap(bearing-c.angle);
     const rate=max(.79,1.47*Math.tanh(v/8)/(1+.0105*v));
@@ -121,8 +145,8 @@
     const k=info.bend(s+ahead*.4);
     // The nose leads the tyre velocity when the rear slides. Anticipate that
     // angle using the oncoming bend instead of chasing the centre of the road.
-    const angle=err+(level===3?.99:.86)*clamp(k*v/grip,-.28,.28);
-    const steer=clamp(-angle*2*max(9,v)/(ahead*rate*(1+.52*slip)),-1,1);
+    const angle=err+(spec.slip??(level===3?.99:.86))*clamp(k*v/grip,-.28,.28);
+    let steer=clamp(-angle*(spec.gain??2)*max(9,v)/(ahead*rate*(1+.52*slip)),-1,1);
     // A spin has very little turning room. Slow down first, then drive out
     // toward the open side rather than scrubbing backwards along the rail.
     const back=wrap(c.angle-sim.at(s).angle);
@@ -137,9 +161,24 @@
     for(let j=0;j<=9;j++){
       const dist=j*8,b=abs(info.bend(s+dist));
       bend=max(bend,b);
-      speed=min(speed,sqrt(spec.corner/max(.001,b)+max(0,dist-8)*35));
+      speed=min(speed,sqrt(spec.corner/max(.001,b)+max(0,dist-(spec.brakeLead??8))*35));
     }
     if(abs(err)>.72 || c.impact>.35) speed=min(speed,19);
+    if(attack){
+      if(!c.boost) speed=min(speed,55);
+      const brake=v>speed+2.5;
+      // A small held-input bias builds a slide on low-curvature sections.
+      // Countersteer once the line error overcomes it, and damp excess yaw.
+      if(!standing && v>8 && abs(err)<.6 && abs(c.offset)<5.2 && !brake){
+        const room=clamp((spec.band-abs(steer))/spec.band,0,1);
+        const push=(sign(c.steer)||1)*spec.swing*room;
+        const bias=spec.damping*(c.yaw-k*v);
+        steer=clamp((steer+push+bias)*(1+spec.amplify*room),-1,1);
+      }
+      const ready=c.charge>=1 && !c.boostHeld && !c.phased && !reset && !brake;
+      return {gas:!brake,brake,steer,reset,drift:v>8&&!brake,
+        boost:ready && v<53 && c.boost<=spec.extend && bend<.05 && speed>v-spec.margin};
+    }
     // Require more room to accelerate before committing both tanks.
     // The next corner, not cruising pace, sets the braking point under boost.
     const full=c.charge>=(sim.boostCapacity||2);

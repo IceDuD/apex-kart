@@ -281,6 +281,35 @@ test('gold never fades in before a tap and expires on time even through missing 
   assert.equal(tape.sample(4).cars[0].boost,0);
 });
 
+test('a slipstream burst starts at the threshold on both replay seeks and lost activation frames', () => {
+  const tape = new Replay(), state = Sim.create('online'), c = state.cars[1];
+  tape.record(state);
+  state.time = .2;
+  c.draft = .12;
+  tape.record(state);
+  state.time = 2;
+  c.draft = 1.92;
+  tape.record(state);
+  state.time = 2.2;
+  c.draft = 0;
+  c.slip = Sim.slipDuration - .12;
+  tape.record(state);
+  state.time = 4;
+  c.slip = 0;
+  tape.finish(state);
+  const car=t=>tape.sample(t).cars[1];
+  assert.equal(car(.07).draft,0);
+  assert.ok(Math.abs(car(.1).draft-.02)<1e-8);
+  assert.equal(car(2.07).slip,0);
+  assert.ok(Math.abs(car(2.07).draft-1.99)<1e-8);
+  assert.equal(car(2.08).draft,0);
+  assert.ok(Math.abs(car(2.08).slip-Sim.slipDuration)<1e-8);
+  assert.ok(Math.abs(car(2.58).slip-.15)<1e-8);
+  assert.equal(car(2.74).slip,0);
+  assert.equal(tape.sample(2.18).cars[0].slip,0);
+  assert.equal(car(2.05).slip,0);
+});
+
 test('a missed reset press leaves a clean cut at the timer edge, with no second cut on a blocked tap', () => {
   const tape = new Replay(), state = Sim.create('online');
   const [a,b] = state.cars;

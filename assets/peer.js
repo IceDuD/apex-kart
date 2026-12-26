@@ -2,8 +2,8 @@
 (() => {
   'use strict';
   const t = window.kartT;
-  // Drivers must share the same geometry, including the split lanes.
-  const prefix = 'apex-kart-icedud-alpine-exit-v1-';
+  // Both drivers must share the same geometry and slipstream physics.
+  const prefix = 'apex-kart-icedud-awakening-v1-';
   const random = () => crypto.getRandomValues(new Uint32Array(1))[0];
   const code = () => String(100000 + random() % 900000);
   const sources = [
@@ -39,32 +39,46 @@
   }
   // Only opt into the unordered channel if both ends use the same layout.
   // Older releases keep exchanging ordered JSON, which carries named fields.
-  const frameVersion = 2;
+  const frameVersion = 3;
   const physics = ['x','z','vx','vz','yaw','angle','roll','progress','offset','drift',
     'charge','boost','lap','impact','hitX','hitZ','steer','stuck','startTime','recovery'];
   const frameFields = [...physics,'gold','phased'];
   const switches = ['invalid','gas','brake','boostHeld','resetHeld'];
+  const draftFlag = 1 << switches.length, slipFlag = draftFlag << 1;
   const records = [['lapTimes',3],['invalidLaps',3],['splits',9]];
   const validAck = a => Array.isArray(a) && a.length === 2 && a.every(n => Number.isSafeInteger(n) && n >= 0);
-  function validState(s, legacy) {
+  function validState(s, layout) {
     const number = v => Number.isFinite(v) && Math.abs(v) < 1e7;
     return s?.mode === 'online' && number(s.time) && Array.isArray(s.cars) && s.cars.length === 2 &&
       s.cars.every(c => c && physics.every(k => number(c[k])) &&
-        (legacy ? c.gold === undefined && c.phased === undefined :
+        (layout < 2 ? c.gold === undefined && c.phased === undefined :
           number(c.gold) && c.gold >= 0 && c.gold <= c.boost &&
           number(c.phased) && c.phased >= 0 && c.phased <= globalThis.Sim.phaseDuration) &&
+        (layout < 3 ? c.draft === undefined && c.slip === undefined :
+          number(c.draft) && c.draft >= 0 && c.draft <= globalThis.Sim.draftDuration &&
+          number(c.slip) && c.slip >= 0 && c.slip <= globalThis.Sim.slipDuration &&
+          (c.draft === 0 || c.slip === 0)) &&
         switches.every(k => typeof c[k] === 'boolean') &&
         (c.finish === null || (number(c.finish) && c.finish >= 0)) &&
         records.every(([k,max]) => Array.isArray(c[k]) && c[k].length <= max && c[k].every(number)));
   }
 
-  // Each snapshot is independent. 464–704 bytes, including both karts, their
-  // acknowledged inputs and all sector times. Preserve the exact JS doubles.
+  // A four-word header, then both karts with their finish, switch mask and
+  // record lengths. Each independent snapshot preserves exact JS doubles.
+  // The two wake timers are mutually exclusive. Only an active kart uses
+  // another word, so the usual two-car packet keeps its original size.
+  const minFrameBytes = 8 * (4 + 2 * (frameFields.length + 2 + records.length));
+  const maxFrameBytes = minFrameBytes + 16 * (1 + records.reduce((n,[,limit]) => n+limit,0));
   function encodeFrame(round, {state,ack}) {
     const values = [round, state.time, ...ack];
     for (const car of state.cars) {
       for (const key of frameFields) values.push(car[key]);
-      values.push(car.finish ?? -1, switches.reduce((mask,k,i) => mask | (+car[k] << i),0));
+      let mask = switches.reduce((bits,k,i) => bits | (+car[k] << i),0);
+      if (car.draft !== 0) mask |= draftFlag;
+      if (car.slip !== 0) mask |= slipFlag;
+      values.push(car.finish ?? -1, mask);
+      if (mask & draftFlag) values.push(car.draft);
+      if (mask & slipFlag) values.push(car.slip);
       for (const [key] of records) values.push(car[key].length,...car[key]);
     }
     const data = new DataView(new ArrayBuffer(values.length*8));
@@ -72,7 +86,7 @@
     return data.buffer;
   }
   function decodeFrame(buffer) {
-    if (!(buffer instanceof ArrayBuffer) || buffer.byteLength < 464 || buffer.byteLength > 704 || buffer.byteLength % 8) return;
+    if (!(buffer instanceof ArrayBuffer) || buffer.byteLength < minFrameBytes || buffer.byteLength > maxFrameBytes || buffer.byteLength % 8) return;
     const data = new DataView(buffer);
     let pos = 0;
     const read = () => pos < data.byteLength ? data.getFloat64((pos+=8)-8) : NaN;
@@ -81,9 +95,11 @@
       const car = {};
       for (const key of frameFields) car[key] = read();
       const finish = read(), mask = read();
-      if (!Number.isInteger(mask) || mask < 0 || mask >= (1 << switches.length)) return;
+      if (!Number.isInteger(mask) || mask < 0 || mask >= (draftFlag | slipFlag)) return;
       car.finish = finish === -1 ? null : finish;
       switches.forEach((k,j) => car[k] = !!(mask & (1 << j)));
+      car.draft = mask & draftFlag ? read() : 0;
+      car.slip = mask & slipFlag ? read() : 0;
       for (const [key,max] of records) {
         const length = read();
         if (!Number.isInteger(length) || length < 0 || length > max) return;
@@ -194,7 +210,7 @@
       this.transmit({type:'frames',round:this.round,version:frameVersion});
     }
     snapshot({round=0,state,ack}) {
-      if (!this.started || round !== this.round || !validState(state,this.legacy) ||
+      if (!this.started || round !== this.round || !validState(state,this.layout) ||
           state.time <= this.latest || (ack !== undefined && !validAck(ack))) return false;
       this.latest = state.time;
       this.dispatch({type:'state',track:this.track,state,ack});
@@ -238,13 +254,17 @@
           this.dispatch({type:'ready',ready:msg.ready.map(Boolean)});
         if (msg.type === 'state') return this.snapshot(msg);
         if (msg.type === 'start' || msg.type === 'end') {
-          const legacy = msg.type === 'start' ? msg.state?.cars?.[0]?.phased === undefined : this.legacy;
-          if (!validState(msg.state,legacy)) return;
+          const first = msg.state?.cars?.[0];
+          // Bind the named JSON layout once per race so a dropped field in a
+          // later packet cannot silently downgrade the timing rules.
+          const layout = msg.type === 'start' ?
+            (first?.phased === undefined ? 1 : first.draft === undefined ? 2 : 3) : this.layout;
+          if (!validState(msg.state,layout)) return;
           if (msg.type === 'start') {
             if (this.started || (msg.round !== undefined &&
                 (!Number.isSafeInteger(msg.round) || msg.round <= this.round))) return;
             this.round = msg.round ?? 0;
-            this.legacy = legacy;
+            this.layout = layout;
             this.started = true;
             this.latest = msg.state.time;
             clearTimeout(this.pending);
