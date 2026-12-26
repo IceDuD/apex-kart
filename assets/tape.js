@@ -168,9 +168,10 @@
   }
 
   class Trial {
-    constructor(sim) {
+    constructor(sim, guest = null) {
       this.sim = sim;
       this.best = load(sim);
+      this.guest = guest;
     }
     get duration() { return this.best?.duration ?? null; }
     get temporary() { return !!this.best && temporary.get(key(this.sim)) === this.best; }
@@ -181,7 +182,7 @@
       this.previous = {time:now, car:pose(c)};
       if (c.startTime == null) return false;
       const count = c.lapTimes.length;
-      let improved = false;
+      let changed = false;
       if (count !== this.count) {
         // Both ends of a lap share one interpolated pose at the exact timing gate.
         const crossing = c.startTime + c.lapTimes.reduce((a,b) => a + b, 0);
@@ -198,8 +199,14 @@
               this.current.append(duration, [{...line, progress:this.sim.length}], true);
               this.best = {duration, track:this.current};
               save(this.sim, this.best);
-              improved = true;
+              changed = true;
             }
+          }
+          // A valid lap can beat the imported target without beating an
+          // earlier local best. Use the fastest recorded path in either case.
+          if (this.guest && faster(duration, this.guest)) {
+            this.guest = null;
+            changed = true;
           }
         }
         this.count = count;
@@ -215,10 +222,10 @@
         this.current.append(now - this.start, [{...this.previous.car,
           progress:c.progress - count * this.sim.length}]);
       }
-      return improved;
+      return changed;
     }
 
-    sample(state, extraGhost = null) {
+    sample(state, extraGhost = this.guest) {
       const car = state.cars[0];
       const lap = extraGhost || this.best;
       if (!lap || car.startTime == null) return null;

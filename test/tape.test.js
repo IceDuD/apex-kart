@@ -64,6 +64,40 @@ test('an invalid reset lap cannot make a ghost, and the next valid lap can', () 
   assert.ok(tape.sample(state).progress < 1);
 });
 
+test('only a strictly faster valid lap switches the imported reference to a local path', () => {
+  const api = tab(), sender = tab(), practice = Sim.create('trial');
+  const source = new sender.Trial(Sim);
+  lap(Sim, source, practice);
+  const guest = api.readGhost(Sim, sender.exportGhost(Sim));
+  const tape = new api.Trial(Sim, guest), state = Sim.create('trial');
+  lap(Sim, tape, state);
+  assert.equal(tape.guest, guest, 'matching the imported time keeps the target');
+  lap(Sim, tape, state, true);
+  assert.deepEqual(state.cars[0].invalidLaps, [2]);
+  assert.equal(tape.guest, guest, 'reset laps never change the target');
+  assert.equal(lap(Sim, tape, state), true);
+  assert.ok(tape.duration < guest.duration);
+  assert.equal(tape.guest, null);
+  assert.ok(tape.sample(state).progress < 1);
+  assert.equal(api.best(Sim), tape.duration);
+});
+
+test('beating an import without setting a PB switches to the earlier fastest recording', () => {
+  const api = tab(), home = new api.Trial(Sim), original = Sim.create('trial');
+  lap(Sim, home, original);
+  const first = home.duration;
+  lap(Sim, home, original);
+  assert.ok(home.duration < first);
+  const oldFile = api.exportGhost(Sim);
+  const guest = {duration:first + 1, track:home.best.track};
+  const tape = new api.Trial(Sim, guest), state = Sim.create('trial');
+  assert.equal(tape.guest, guest, 'a deliberate import can be slower than the local best');
+  assert.equal(lap(Sim, tape, state), true);
+  assert.equal(tape.guest, null);
+  assert.equal(tape.duration, home.duration);
+  assert.equal(api.exportGhost(Sim), oldFile);
+});
+
 test('the faster valid lap survives slower runs and a stale recorder in another tab', () => {
   const data = new Map(), api = tab(data), earlier = new (tab(data).Trial)(Sim);
   const tape = new api.Trial(Sim), state = Sim.create('trial');

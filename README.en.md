@@ -32,17 +32,17 @@ For a first run, choose **Azure Coast → Race AI → Rookie**. Hold drift throu
 
 ## Chase your ghost and review a race
 
-**Time Trial · Best lap ghost** — Turn on **Show best lap ghost** before the start or in the pause menu. Complete a valid lap, then cross the line alongside a translucent blue kart on your next lap. It cannot collide with you or affect the clock. Try braking a little later and see who pulls ahead on the exit.
+**Time Trial · Best lap ghost** — Turn on **Show best lap ghost** before the start. The pause menu lists the current ghost’s source and lap time above the **Show ghost** switch. Complete a valid lap, then cross the line alongside a translucent blue kart on your next lap. It cannot collide with you or affect the clock. Try braking a little later and see who pulls ahead on the exit.
 
 The switch starts off and controls visibility only. This browser saves the fastest recorded valid lap for each circuit at the current site address, even with the ghost hidden. Reset laps never replace it. Times from earlier versions still count, but you need to drive a new valid lap to record a path.
 
-**Swap ghosts** — The ghost stays translucent at close range. Twin cyan tire marks trace each drift. Select **Export my ghost** in Time Trial or **Export ghost** while paused to save your fastest recorded lap as a `.ghost.json` file. Friends can select the same circuit and choose **Import ghost**. Imported runs last only for the current page and never replace personal records.
+**Swap ghosts** — The ghost stays translucent at close range. Twin cyan tire marks trace each drift. Select **Export my ghost** in Time Trial or **Export ghost** while paused to save your fastest recorded lap as a `.ghost.json` file. Friends can select the same circuit and choose **Import ghost**. Imported runs last only for the current page and never replace personal records. Beat an imported time on a valid lap and your fastest recorded ghost takes over at the line. Ties and invalid laps keep the imported target.
 
-**Multiplayer · Watch replay** — After a race with a friend or the AI, select **Watch replay** on the results screen. Tap the red or blue kart number to change focus. Use the slider, mouse wheel or pinch gesture to zoom in any of the five views. Tap the percentage to reset the zoom.
+**Multiplayer · Watch replay** — After a race with a friend or the AI, select **Watch replay** on the results screen. Replays start with **Both** selected and a clean view. Tap **Details** on the playback bar to see speed and both nitro tanks for the red kart (01) on the left and blue kart (02) on the right. Tap **Simple** to hide them. Tap the red or blue kart number to change focus. Use the slider, mouse wheel or pinch gesture to zoom in any of the five views. Tap the percentage to reset the zoom.
 
 Choose **Both** to frame both karts from the air when their distance and race progress differ by at most 32 m. If either gap exceeds 36 m, the camera follows your selected kart until they close up again. Scrub to an overtake and tap the speed button to choose from 0.25× to 2×. Choosing a speed pauses the replay, then restores your previous play or pause state.
 
-**Save a video** — Choose **Export video** on the right of the playback bar. Record the whole race or start at the current position. The browser records in real time at the chosen speed. You can change cameras, zoom and finish early. Keep the tab in front, then select **Save video**. The recording includes the racing view and game audio. Mute before recording for a silent clip. The browser uses MP4 when available, with WebM as a fallback.
+**Save a video** — Tap the export icon to the left of the sound button in the top right. Record the whole race or start at the current position. The browser records in real time at the chosen speed. You can change cameras, zoom and finish early. Keep the tab in front, then select **Save video**. The recording includes the racing view and game audio. Controls and stats stay off the video. Mute before recording for a silent clip. The browser uses MP4 when available, with WebM as a fallback.
 
 Each driver controls their own replay and can keep watching if the other leaves. Use the arrow keys to skip five seconds or press Esc to return to results. The replay stays in memory until you start another race, return to the lobby or reload.
 

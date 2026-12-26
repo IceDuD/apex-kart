@@ -115,7 +115,7 @@ let showGhost=getPref('showGhost',0)===1;
 const guests=new Map();
 function ghostOptions(){
  const own=trialTape?trialTape.duration:KartTape.best(Sim);
- const guest=guests.get(Sim.id),lap=guest?.duration??own;
+ const guest=trialTape?trialTape.guest:guests.get(Sim.id),lap=guest?.duration??own;
  const note=guest?T('导入的影子　','Imported ghost　')+duration(lap)+T(' · 仅本页',' · This tab only')
   :lap?T('影子圈速　','Ghost lap　')+duration(lap)+(trialTape?.temporary?T(' · 仅本页',' · This tab only'):'')
   :T('首个有效圈会录在本机，下圈起可追。','Your first valid lap becomes a local ghost for the next lap.');
@@ -125,8 +125,13 @@ function ghostOptions(){
  $('#ghostClear').textContent=own?T('切回我的影子','Use my ghost'):T('移除导入','Remove ghost');
  $('#ghostMessage').textContent='';
  const label=guest?T('显示导入的影子','Show imported ghost'):T('显示最佳圈影子','Show best lap ghost');
- for(const el of $$('.ghostOption')){el.querySelector('b').textContent=label;el.querySelector('input').setAttribute('aria-label',label)}
- $('#ghostNote').textContent=$('#pauseGhostNote').textContent=note;
+ $('#ghostToggle').setAttribute('aria-label',label);
+ $('#ghostToggle').closest('label').querySelector('b').textContent=label;
+ $('#ghostNote').textContent=note;
+ $('#pauseGhostSource').textContent=guest?T('导入','Imported'):lap?T('本机最佳','Personal best'):'';
+ $('#pauseGhostSource').hidden=!lap;
+ $('#pauseGhostTime').textContent=lap?duration(lap):T('等待首个有效圈','No valid lap yet');
+ $('#pauseGhostNote').classList.toggle('empty',!lap);
  $('#ghostToggle').checked=$('#ghostInRace').checked=showGhost;
  $('#ghostTime').hidden=!showGhost||!trialTape||!lap;
  $('#ghostTime').textContent=lap?(guest?T('导入  ','Guest  '):T('影子  ','Ghost  '))+duration(lap):'';
@@ -536,7 +541,7 @@ function start(mode,s){
  const cinema=mode==='demo'||mode==='tour';
  $('#hud').hidden=cinema;$('#cinema').hidden=!cinema;
  state=s||Sim.create(mode==='trial'?'trial':'pve');if(cinema)state.time=0;
- trialTape=mode==='trial'?new KartTape.Trial(Sim):null;
+ trialTape=mode==='trial'?new KartTape.Trial(Sim,guests.get(Sim.id)):null;
  replayTape=mode==='online'||mode==='solo'?new KartTape.Replay():null;
  replayTape?.record(state);
  ghostOptions();
@@ -698,7 +703,10 @@ function loop(now){
    if(practice()){
     const local=controls();local.boostPresses=boostPresses;
     Sim.step(state,phase==='solo'?[local,Sim.bot(state,1,level)]:[local]);
-    if(trialTape?.record(state))ghostOptions();
+    if(trialTape?.record(state)){
+     if(!trialTape.guest)guests.delete(Sim.id);
+     ghostOptions()
+    }
     replayTape?.record(state)
    }else autoDrive();
    boostPresses=0;taps.clear();acc-=1/60
@@ -709,7 +717,7 @@ function loop(now){
   if(state.cars[0].progress>=Sim.length){state=Sim.create();state.time=0;view.reset()}
   shot=phase==='tour'?4:[1,0,2,0,3,4,0,1][Math.floor(state.time/4.1)%8];
  }else updateHud();
- const ghost=showGhost&&trialTape?trialTape.sample(state,guests.get(Sim.id)):null;
+ const ghost=showGhost&&trialTape?trialTape.sample(state):null;
  if(trialTape){
   dots[1].style.display=ghost?'':'none';
   if(ghost){dots[1].setAttribute('cx',104-ghost.x);dots[1].setAttribute('cy',-ghost.z)}

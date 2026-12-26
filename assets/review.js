@@ -140,6 +140,11 @@
  const shots=Array.from(panel.querySelectorAll('[data-shot]'));
  const rates=[.25,.5,1,1.5,2],menu=$('rateMenu'),zoom=$('replayZoom');
  const sheet=$('filmSheet'),exportButton=$('replayExport'),save=$('filmDownload');
+ const details=$('replayDetails'),stats=$('replayStats');
+ const cars=Array.from(stats.querySelectorAll('.replayCar'),node=>({
+  speed:node.querySelector('.carSpeed'),charge:node.querySelector('.carCharge'),
+  bars:Array.from(node.querySelectorAll('.carTank i'))
+ }));
  const preview=$('track'),surface=$('raceSurface');
  const stamp=t=>RaceTiming.time(t).slice(0,-2);
  let tape,view,result,backToResults,frame,last,at,seat,shot,rate,playing,muted,drag;
@@ -164,6 +169,7 @@
   }
  }
  function buttons(){
+  exportButton.hidden=!!recording;
   const current=running();
   play.dataset.playing=String(current);
   play.title=current?T('暂停','Pause'):at>=tape.duration?T('从头回放','Replay from start'):T('播放','Play');
@@ -192,9 +198,34 @@
    marker.style.left=100*total/tape.duration+'%';node.append(marker);
   }
  }
+ // Bind each readout to a car, never to camera focus or playback speed.
+ function showStats(state){
+  cars.forEach(({speed,charge,bars},index)=>{
+   const car=state.cars[index],kmh=String(Math.round(Math.hypot(car.vx,car.vz)*3.6));
+   if(speed.textContent!==kmh)speed.textContent=kmh;
+   const value=Math.min(2,Math.max(0,car.charge));
+   const level=String(Math.floor(value*10000)/10000);
+   if(!bars[0].style.width||charge.getAttribute('aria-valuenow')!==level){
+    charge.setAttribute('aria-valuenow',level);
+    bars.forEach((bar,i)=>{
+     const fraction=Math.max(0,Math.min(1,value-i));
+     bar.style.width=Math.floor(fraction*10000)/100+'%';
+     bar.classList.toggle('full',fraction===1)
+    })
+   }
+  })
+ }
+ function setDetails(on){
+  stats.hidden=!on;details.setAttribute('aria-expanded',String(on));
+  details.querySelector('span').textContent=on?T('简洁','Simple'):T('详细','Details');
+  details.title=on?T('隐藏双车数据','Hide both karts’ stats'):T('显示双车时速和氮气','Show speed and nitro for both karts');
+  if(on)showStats(tape.sample(at))
+ }
+ details.onclick=()=>{if(active()&&!recording)setDetails(stats.hidden)};
  function draw(dt){
   const state=tape.sample(at);
   view.race(state,seat,dt,shot,null,zoom.valueAsNumber/100);
+  if(!stats.hidden)showStats(state);
   const note=$('dualNote');
   note.hidden=shot!==6||view.dualActive;
   if(!note.hidden){
@@ -411,7 +442,7 @@
   if(!active())return;
   cancelAnimationFrame(frame);
   recording?.encoder?.cancel();recording=pinch=null;releaseDownload();
-  menu.hidden=sheet.hidden=$('filmProgress').hidden=true;panel.removeAttribute('data-recording');
+  exportButton.hidden=menu.hidden=sheet.hidden=$('filmProgress').hidden=true;panel.removeAttribute('data-recording');
   drag=tape=view=result=backToResults=null;panel.hidden=true;sound.stop()
  }
  back.onclick=()=>{if(active()&&!recording){const done=backToResults;stop();done()}};
@@ -461,8 +492,8 @@
  function start(args){
   stop();
   tape=args.tape;view=args.view;seat=args.player;result=args.state;muted=args.muted;backToResults=args.back;
-  shot=5;at=0;rate=rates.indexOf(1);playing=true;panel.hidden=false;trackName=args.track;
-  setZoom(100);
+  shot=Number(shots[0].dataset.shot);at=0;rate=rates.indexOf(1);playing=true;panel.hidden=false;trackName=args.track;
+  setDetails(false);setZoom(100);
   $('replayEnd').textContent=stamp(tape.duration);
   seek.setAttribute('aria-valuemax',String(Math.round(tape.duration*1000)/1000));
   view.reset();sound.start();marks();buttons();draw(0);schedule();

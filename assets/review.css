@@ -9,7 +9,12 @@
 .ghostSwitch:checked:before{transform:translateX(18px)}
 .ghostSwitch:focus-visible,#replaySeek:focus-visible{outline:3px solid #66baff;outline-offset:2px}
 .controlsPane #trialCopy{margin:6px 0 13px}
-#ghostPause{border-top:1px solid #e8e8ed;padding:8px 2px;margin:6px 0 0}
+#ghostPause{border-top:1px solid #e8e8ed;padding:13px 2px 6px;margin:6px 0 0}
+#pauseGhostNote{display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;font-size:15px;font-weight:600;line-height:1.3}
+#pauseGhostSource{color:#086b7b;background:#e1f6fa;font-size:12px;padding:3px 7px;border-radius:8px;white-space:nowrap}
+#pauseGhostTime{margin-left:auto;font:650 18px/1.2 "Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;color:#086b7b}
+#pauseGhostNote.empty strong{font-size:13px;color:#72727b;font-weight:500}
+#ghostPause .ghostOption{margin-top:6px;min-height:36px}
 #race[data-phase=trial] #map circle+circle{fill:#80edf7;stroke:#072e40;stroke-width:4;r:12px}
 #ghostTime{font-size:clamp(10px,1.1vw,14px);font-weight:650;color:#98f5ff;text-shadow:0 1px 6px #001526,0 0 2px #001526;font-variant-numeric:tabular-nums}
 .finishActions{display:flex;gap:10px}
@@ -23,6 +28,10 @@
  .ghostOption b{font-size:14px}
  .ghostOption small{font-size:12px;margin-top:2px}
  #ghostPause{padding-block:5px}
+ #pauseGhostNote{font-size:14px}
+ #pauseGhostTime{font-size:16px}
+ #pauseGhostSource{padding:2px 6px;font-size:11px}
+ #ghostPause .ghostOption{margin-top:1px;min-height:32px}
  .controlsPane #trialCopy{font-size:12px;margin:4px 0 8px}
  #cover .finishActions button{font-size:14px}
  #cover .pad #times{margin-bottom:10px}
@@ -34,8 +43,29 @@
  #trialBest{font-size:13px;padding:7px}
 }
 
+/* Keep the lap list scrollable without pushing the controls off short screens. */
+@media(pointer:coarse) and (max-height:440px),(pointer:coarse) and (max-width:440px){
+ #race[data-phase=trial] #cover #times{line-height:1.3;font-size:13px;margin-bottom:6px}
+ #race[data-phase=trial] #cover .pad{display:grid;grid-template-columns:3fr 1fr;column-gap:6px}
+ #race[data-phase=trial] #cover .pad:has(#ghostSavePause[hidden]){grid-template-columns:2fr 1fr}
+ #race[data-phase=trial] #cover .pad > *{grid-column:span 2}
+ #race[data-phase=trial] #cover .pad .subactions{grid-column:1;gap:6px}
+ #race[data-phase=trial] #cover .pad #exitGame{grid-column:2;margin-top:7px}
+ #race[data-phase=trial] #cover :is(.subactions button,#exitGame){font-size:13px;line-height:1.2}
+ #race[data-phase=trial] #cover #lapSheet{margin-bottom:4px}
+ #race[data-phase=trial] .chrono{max-height:max(62px, calc(100 * var(--race-vh,1vh) - 281px))}
+}
+@media(pointer:coarse) and (max-height:342px),(pointer:coarse) and (max-width:342px){
+ #race[data-phase=trial] #cover h3{font-size:18px;margin:0 0 2px}
+ #race[data-phase=trial] #cover #times{font-size:12px;line-height:1.2}
+ #race[data-phase=trial] #cover #ghostPause{margin-top:1px}
+ #race[data-phase=trial] #cover .pad{padding-block:6px}
+ #race[data-phase=trial] #cover #exitGame{height:34px}
+}
+
 /* Replay controls share the race surface, including its portrait rotation. */
 #race[data-phase=replay] #leave{display:none}
+#race[data-phase=replay] #toolbar{top:max(3.5%,var(--inset-top,0px));right:max(3.5%,var(--sideR,0px))}
 #race[data-phase=replay] .makerMark{left:auto;right:max(4%,var(--sideR,0px));bottom:clamp(0px,4% - 12px,1%);transform:none}
 #replayPanel{
  --edge:max(3.5%,var(--sideL,0px));--high:max(3.5%,var(--inset-top,0px));
@@ -74,6 +104,8 @@
 #replayFocus .ico{width:17px}
 @media(hover:hover){#replayPanel button:not(#replayPlay):not([aria-pressed=true]):hover{background:#346595c9}}
 @media(max-width:930px),(max-height:540px),(pointer:coarse){
+ #race[data-phase=replay] #toolbar{top:max(3%,var(--inset-top,0px));gap:6px}
+ #race[data-phase=replay] #toolbar .round{width:34px;height:34px}
  #replayPanel{--button:36px;--label:13px;--high:max(3%,var(--inset-top,0px))}
  #replayPanel .replayShots button{padding:0 13px;min-height:32px}
  #replayBack{padding:0 12px 0 8px;gap:2px}
@@ -148,9 +180,35 @@
 #replayZoom{writing-mode:vertical-lr;direction:rtl;appearance:auto;cursor:pointer;touch-action:none;width:30px;height:clamp(44px,15cqh,125px);accent-color:#82e2ff;margin:0}
 #dualNote{position:absolute;top:calc(var(--high) + var(--button) + 10px);left:50%;transform:translateX(-50%);border-radius:22px;font-size:13px;font-weight:600;padding:5px 13px;white-space:nowrap;pointer-events:none}
 .replayDock{width:min(920px,89%);z-index:1}
-#replayPanel #replayExport{gap:6px;padding:0 14px;background:#def5ff;color:#11293e;flex:none}
-#replayExport .ico{width:17px;height:17px}
-#replayPanel #replayExport:hover{background:#fff}
+#toolbar #replayExport .ico{width:19px;height:19px}
+#replayPanel #replayDetails{gap:7px;padding:0 16px;background:#def5ff;color:#11293e;flex:none}
+#replayPanel #replayDetails:hover{background:#fff}
+#replayDetails .ico{width:16px;height:16px;stroke-width:2.6}
+#replayDetails[aria-expanded=true] .ico{display:none}
+#replayDetails[aria-expanded=true]:before{content:"";width:16px;height:2px;background:currentColor;border-radius:2px}
+#replayStats{
+ position:absolute;top:calc(var(--high) + var(--button) + 20px);
+ left:var(--edge);right:max(3.5%,var(--sideR,0px));
+ display:flex;justify-content:space-between;pointer-events:none;
+ font-variant-numeric:tabular-nums;line-height:1
+}
+.replayCar{
+ --accent:#ff5363;--light:#ff99a3;
+ width:clamp(153px,14cqw,196px);border-radius:19px;padding:13px 15px;
+ background:linear-gradient(120deg,#162340df,#081326de);
+ box-shadow:inset 0 0 0 1px #ffffff38,0 4px 14px #0002;
+ backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)
+}
+.replayCar+.replayCar{--accent:#398bff;--light:#86caff}
+.carLine,.carCharge{display:flex;align-items:center;gap:6px}
+.carLine b{padding:4px 7px;border-radius:7px;background:var(--accent);font:italic 800 15px/1 "Segoe UI",Arial,sans-serif;letter-spacing:.015em}
+.carLine strong{margin-left:auto;font:italic 750 clamp(26px,2.3cqw,35px)/1 "Segoe UI",Arial,sans-serif;letter-spacing:-.04em}
+.carLine span{font:700 10px/1 Arial,sans-serif;color:#d2dced;align-self:flex-end;margin-bottom:3px}
+.carCharge{margin-top:8px}
+.carCharge svg{height:15px;width:12px;fill:var(--light)}
+.carTank{flex:1;background:#ffffff36;height:7px;border-radius:9px;overflow:hidden}
+.carTank i{display:block;background:var(--accent);width:0;height:100%;border-radius:inherit}
+.carTank i.full{background:var(--light)}
 #replayPanel[data-recording] .replayDock>:not(#filmProgress,#replayFocus),
 #replayPanel[data-recording] #replayBack{display:none}
 #filmProgress{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
@@ -175,8 +233,16 @@
 #filmSheet b{font-size:13px;font-variant-numeric:tabular-nums;opacity:.75}
 #filmDownload{justify-content:center;font-size:15px}
 @container (max-width:900px) or (max-height:540px){
- #replayPanel #replayExport{width:var(--button);padding:0}
- #replayExport span{display:none}
+ #replayPanel #replayDetails{gap:5px;padding:0 12px}
+ #replayStats{top:calc(var(--high) + var(--button) + 10px)}
+ .replayCar{width:123px;padding:8px 10px;border-radius:14px}
+ .carLine,.carCharge{gap:4px}
+ .carLine b{padding:3px 5px;border-radius:5px;font-size:12px}
+ .carLine strong{font-size:23px}
+ .carLine span{font-size:9px;margin-bottom:2px}
+ .carCharge{margin-top:5px}
+ .carCharge svg{width:10px;height:11px}
+ .carTank{height:6px}
  .replayDock{gap:10px}
  .replayZoom{width:42px}
  #replayPanel .replayZoom button{min-height:32px}
@@ -186,6 +252,8 @@
  #rateMenu{width:90px;bottom:calc(100% + 13px)}
 }
 @container (max-width:640px){
+ #replayPanel #replayDetails{padding:0 10px}
+ #replayDetails .ico,#replayDetails[aria-expanded=true]:before{display:none}
  #replayPanel #replayBack{width:34px;padding:0}
  #replayBack span,#replayEnd{display:none}
  .replayDock{gap:7px;width:90%}
@@ -198,15 +266,25 @@
  #replayPanel .replayShots button{padding-inline:6px}
  #replayPanel .replayShots{left:46%}
  .replayTime{display:none}
+ .replayCar{width:108px;padding:7px 8px}
+ .carLine strong{font-size:21px}
+ .carLine span{font-size:8px}
+ #dualNote{font-size:10px;padding:4px 7px}
+}
+@container (max-height:410px){
+ #replayStats:not([hidden])~.replayZoom{top:56%}
 }
 @container (max-height:350px){
- #replayZoom{height:44px}
+ #replayStats:not([hidden])~.replayDock #rateMenu{left:calc(50% - 23px)}
+ #replayZoom{height:38px}
+ #replayPanel .replayZoom button{min-height:29px}
+ #replayPanel #zoomReset{min-height:24px}
  #filmSheet section{padding:17px 20px}
  #filmTitle{font-size:19px}
  #filmDetails{margin-block:9px 13px;font-size:13px}
  #replayPanel #filmClose{top:10px}
 }
-@container (max-height:284px){
- #replayZoom{display:none}
- #replayPanel #rateMenu button{min-height:26px}
+@container (max-height:320px){
+ #replayPanel #rateMenu button{min-height:clamp(26px,9cqh,29px)}
 }
+@container (max-height:310px){#replayZoom{display:none}}
