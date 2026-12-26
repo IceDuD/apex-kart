@@ -11,7 +11,7 @@
 
 <a href="https://icedud.github.io/apex-kart/?lang=en#start"><img src="./docs/race.webp" width="100%" alt="APEX KART gameplay. Click to open the game page."></a>
 
-> **Preview branch** — [Download the Awakening preview](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/awakening.zip). Extract the ZIP and open `index.html` for solo play. To test with a friend, use the LAN instructions below. The website links open the stable version.
+> **Preview branch** — [Download the leaderboard preview](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/leaderboard.zip). Extract it and launch the server with `启动游戏.cmd` or `npm start` for shared boards. Open `index.html` for offline solo play. Website links lead to the stable version.
 
 ## Boost now or save for Super Nitro?
 
@@ -39,6 +39,17 @@ For a first run, choose **Azure Coast → Race AI → Rookie**. Hold drift throu
 - [**Race AI**](https://icedud.github.io/apex-kart/?lang=en&setup=solo) — Five levels. Beat Extreme in a three-lap race to unlock **Awakening** on that circuit. This browser saves each circuit’s progress separately. The old global unlock did not record which track you won, so each circuit starts locked on upgrade. It uses short drifts to charge on straights and links boosts to suit each racing line. Both top levels attempt shortcuts from lap one.
 - [**Time Trial**](https://icedud.github.io/apex-kart/?lang=en&setup=trial) — Cross the start line and run as many laps as you like. Purple marks the fastest time for a sector. Your three best sector times add up to your theoretical best lap.
 - [**Multiplayer**](https://icedud.github.io/apex-kart/?lang=en&setup=online) — Pick a circuit, select **Create Room**, then **Copy Invite Link**. Send it to a friend. The countdown starts when they join.
+
+## Compare a lap with friends
+
+One host starts the Node game server. Choose **Leaderboard** on the lobby photo, then **Copy link** to invite friends on the same network. You can also share the LAN address from the launcher. Keep the server running. Each host has a separate board. Offline HTML and the stable GitHub Pages site do not share results.
+
+1. Each circuit has **AI & multiplayer** and **Time trial** standings. Choose **Post lap** on the results screen or pause a time trial. Pick a valid lap, or post a local best from the board.
+2. Claim a permanent nickname on the first post. Names are unique per server, case insensitive and 2–16 letters, digits, underscores or hyphens. The account key lives in this browser at this address. Clearing site data loses access. Other devices or addresses do not sign in automatically.
+3. Visitors can see your name and time. Sharing a ghost is optional and includes only your kart on that lap. A recording gap may leave only the time available. Each board keeps your fastest lap. A tie to the millisecond lets you add a missing replay. A faster time replaces the old entry and replay.
+4. Select a name or search for an exact nickname to see all of that driver's ranks. Replay a lap with camera, speed and seek controls, then return to the same list.
+
+These are self-reported laps between friends. The server checks basic timing bounds, rule versions and submitted trajectories. It cannot verify all driving inputs. Use a trusted host. See [DEPLOY.md](DEPLOY.md) for storage and deployment.
 
 ## Chase your ghost and review a race
 
@@ -84,7 +95,7 @@ Use the same version to make sure you both see the same circuit layout. To try t
 
 **Local network** — If both devices can reach each other on the same Wi-Fi, a LAN race keeps traffic local and can reduce the impact of an unstable internet connection. Only the host needs to download the game.
 
-1. The host installs [Node.js](https://nodejs.org/) 22.6 or later, [downloads the preview ZIP](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/awakening.zip) and extracts it. On Windows, double-click `启动游戏.cmd`. Alternatively, run `npm start` in the project root. Leave the terminal open.
+1. The host installs [Node.js](https://nodejs.org/) 22.6 or later, [downloads the preview ZIP](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/leaderboard.zip) and extracts it. On Windows, double-click `启动游戏.cmd`. Alternatively, run `npm start` in the project root. Leave the terminal open.
 2. On the local page opened by the launcher or listed in the terminal, select **Multiplayer → Create Room** and send your friend the invite link.
 3. Your friend opens the link in a browser and selects **Join Race**. They can also open the LAN address marked **同网联机** in the host’s terminal and enter the six-digit code. LAN and public rooms use separate codes.
 

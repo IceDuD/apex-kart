@@ -328,8 +328,13 @@ void main(){
 function slipstream(out,particle,eye,scale,sim,c,lead){
  const burst=c.slip>0,charge=clamp((c.draft||0)/(sim.draftDuration||2),0,1);
  if((!burst&&!charge)||c.phased>0||c.finish!=null)return;
- const gap=hypot(lead.x-c.x,lead.z-c.z);
- if(!burst&&(gap<2.6||gap>24||lead.phased>0))return;
+ // In a shared lap the leader's pose is private. Draw only the recorded
+ // burst, since the approaching wake needs both positions.
+ if(!burst){
+  if(!lead||lead.phased>0)return;
+  const gap=hypot(lead.x-c.x,lead.z-c.z);
+  if(gap<2.6||gap>24)return;
+ }
  const t=burst?clamp(1-c.slip/(sim.slipDuration||.65),0,1):charge;
  const power=burst?min(1,.45+6*t,3*(1-t)):min(1,t*8)*(.28+.58*t);
  const angle=burst?c.angle:lead.angle,turn=wrap(c.angle-angle);
@@ -549,8 +554,8 @@ class RaceView {
    else particle(p.x,p.y,p.z,1.95-p.life*2,.96,.977,1,p.life*.52)
   }
   const ribbons=[];
-  if(cars.length===2&&!this.reducedMotion?.matches){
-   for(let i=0;i<2;i++)slipstream(ribbons,particle,eye,this.size,sim,cars[i],cars[1-i]);
+  if(!this.reducedMotion?.matches){
+   for(let i=0;i<cars.length;i++)slipstream(ribbons,particle,eye,this.size,sim,cars[i],cars[1-i]);
   }
   const count=points.length/8;
   if(ribbons.length)points.push(...ribbons);
@@ -736,7 +741,7 @@ class RaceView {
   target=[c.x+sin(a)*4,.76+v*.24,c.z+cos(a)*4],fov=57+v*5+clamp(1.-state.time*.65,0,1)*7;
   // Exact critically damped response. Base the goal on whether the jet is
   // burning, so extending a burst never restarts the camera transition.
-  const slip=cars.length===2&&c.slip>0 ? min(1,c.slip/.22) : 0;
+  const slip=c.slip>0 ? min(1,c.slip/.22) : 0;
   const goal=this.reducedMotion?.matches ? 0 : max(c.boost>0?1:strip[index]?.64:0,slip*.83);
   const w=10.8, decay=exp(-w*dt), delta=this.boostMix-goal;
   const slope=this.boostRate+w*delta;
@@ -816,7 +821,7 @@ class RaceView {
   this.begin(eye,target,fov,shot?0:c.roll*.53,scene);
   const poses=cars.map(k=>kartPose(Sim,k));
   // Only one driver can have completed a two-second tow in the last .65 s.
-  const tow=cars.length===2?cars.findIndex(k=>k.slip>0&&!k.phased&&k.finish==null):-1;
+  const tow=cars.findIndex(k=>k.slip>0&&!k.phased&&k.finish==null);
   const rim=tow>=0&&this.prepareRim(tow,cars[tow],poses[tow]);
   if(tow>=0)gl.useProgram(scene.p);
   const {u}=scene;

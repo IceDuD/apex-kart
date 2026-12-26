@@ -334,7 +334,7 @@ function sendInput(neutral=false){
  send(sync.input(neutral?{}:controls(),lastSent))
 }
 addEventListener('keydown',e=>{
- if(race.hidden||Bindings.isOpen())return;
+ if(race.hidden||Bindings.isOpen()||KartBoard.open)return;
  if(KartReview.active){KartReview.keyboard(e);return}
  if(raceOver)return;
  if(watchingAI){
@@ -581,6 +581,7 @@ function prepare(){
  catch(e){console.error(e);openLobby(T('无法启动 3D 画面，请用 Chrome 或 Edge 开启图形加速后重试。','WebGL 2 is unavailable. Enable graphics acceleration in Chrome or Edge and try again.'));return false}
 }
 function start(mode,s){
+ KartBoard.close();
  if(mode==='solo')updateLock();
  KartReview.stop();raceOver=false;resetResults();
  if(!prepare())return;
@@ -610,6 +611,7 @@ function start(mode,s){
  loop(last)
 }
 function stop(toLobby=false){
+ KartBoard.close();
  KartReview.stop();trialTape=replayTape=null;raceOver=false;resetResults();
  phase='';disconnect();cancelAnimationFrame(anim);clearTimeout(endTimer);
  leaveLandscape();
@@ -640,6 +642,8 @@ function modal(title,copy,label,fn){
  $('#ghostSavePause').hidden=!(trialTape?.duration&&paused);
  $('#watchReplay').hidden=!(raceOver&&replayTape?.duration>0);
  $('#openAnalysis').hidden=!raceOver;
+ $('#postLap').hidden=!(raceOver||phase==='trial'&&paused)||
+  !state.cars[player].lapTimes.some((t,i)=>t>0&&!state.cars[player].invalidLaps.includes(i+1));
  $('#analysisNotice').hidden=true;
  $('#cover .pad').scrollTop=0;
  $('#raceNotice').hidden=true;
@@ -725,6 +729,7 @@ function finish(){
  watchingAI=false;$('#aiWatch').hidden=true;$('#hud').hidden=false;
  cancelAnimationFrame(anim);paused=false;raceOver=true;replayTape.finish(state);updateHud();
  const c=state.cars[player],o=state.cars[1-player],win=ahead(c,o);
+ KartBoard.keepRace(Sim,phase,replayTape,player,c);
  const fastest=Number.isFinite(chronos.pb)?T('\n个人最快圈　','\nBest lap　')+duration(chronos.pb):'';
  const vs=opponentName(),other=o.finish===null?T('未完赛','DNF'):duration(o.finish);
  modal(win?T('率先冲线！','You win!'):T('第 2 名','2nd place'),T('你的用时　','Your time　')+(c.finish===null?T('未完赛','DNF'):duration(c.finish))+'\n'+vs+T('用时　',' time　')+other+fastest,T('再来一局','Race Again'),()=>{
@@ -749,6 +754,39 @@ on('#watchReplay',()=>{
   race.dataset.phase=phase;$('#hud').hidden=false;cover.hidden=false;
   $('#watchReplay').focus({preventScroll:true})
  }})
+});
+// Board playback borrows the renderer, never the active race or the trial ghost.
+function watchLap(sim,tape,row,restore){
+ if(phase)throw Error('busy');
+ const fromLobby=lobby.open;
+ if(view)view.select(sim);else view=new RaceView($('#track'),false,sim);
+ phase='board';
+ if(fromLobby)lobby.close();
+ race.dataset.phase='replay';race.hidden=false;cover.hidden=true;
+ $('#cinema').hidden=true;$('#hud').hidden=true;enterLandscape();
+ const back=()=>{
+  phase='';leaveLandscape();race.hidden=true;$('#hud').hidden=false;
+  if(fromLobby)openLobby();
+  paintStudio();restore()
+ };
+ try{
+  const car={...tape.sample(0).cars[0],finish:tape.duration,lapTimes:[tape.duration]};
+  KartReview.start({view,tape,player:0,state:{cars:[car]},muted,
+   track:courses[sim.id][2],single:{name:row.name,timeMs:row.timeMs},back})
+ }catch(err){KartReview.stop();back();throw err}
+}
+KartBoard.init(courses,watchLap);
+on('#openBoard',()=>KartBoard.show(Sim,modeChoice==='trial'?'trial':'race'));
+on('#timeBoard',()=>KartBoard.show(Sim,'trial'));
+const boardLink=new URLSearchParams(location.search);
+if(!invited&&['race','trial'].includes(boardLink.get('board'))&&/^[0-3]$/.test(boardLink.get('track'))){
+ const mode=boardLink.get('board');
+ chooseMap(Number(boardLink.get('track')));setMode(mode==='trial'?'trial':'solo');
+ openLobby();KartBoard.show(Sim,mode)
+}
+on('#postLap',()=>{
+ if(cover.hidden||!(raceOver||phase==='trial'&&paused))return;
+ KartBoard.post(Sim,phase,state.cars[player],player,replayTape,trialTape)
 });
 const setText=(e,t)=>{if(e.textContent!==String(t))e.textContent=t};
 const nitroCells=$$('.tank').map(node=>({node,fill:node.firstElementChild,text:node.querySelector('em')}));

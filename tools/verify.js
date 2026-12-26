@@ -83,7 +83,7 @@ const watchdog=setTimeout(()=>{console.error('Timed out');process.exit(1)},10000
     'mark.svg','style.css','race.css','app.js','lang.js','peer.js','match.js','netplay.js','bindings.js','island.js','karts.js','render.js',
     'rivals.js','road.js','sim.js','sound.js','timing.js','worlds.js','alpine.webp','canyon.webp',
     'circuit.webp','coast.webp','dusk.webp','neon.webp','sunset.webp','phone-zh.webp','phone-en.webp',
-    'tape.js','review.js','review.css'
+    'tape.js','review.js','review.css','board.js','board.css'
   ].map(f=>'assets/'+f)];
   // Verify the actual versioned URLs too, including newly added scripts and
   // styles that an existing server might reject before they reach the page.
@@ -104,7 +104,7 @@ const watchdog=setTimeout(()=>{console.error('Timed out');process.exit(1)},10000
   assert.equal((await request(pub,'/',{method:'HEAD'})).body.length,0);
   assert.equal((await request(pub,'/',{method:'POST'})).status,405);
   assert.equal((await request(pub,'/assets/coast.webp',{headers:{Range:'bytes=0-30'}})).status,206);
-  for(const name of ['/.env','/.git/config','/assets/','/assets/server.js','/assets/%73erver.js',
+  for(const name of ['/.env','/.git/config','/assets/','/assets/server.js','/assets/%73erver.js','/assets/board-store.js','/board-v1.json',
     '/assets/hidden.js','/assets/settings.json','/package.json','/assets/../index.html','/%','/assets/sim.js.map',
     '/foo/index.html','/assets%5Capp.js','/assets/app.js%00']){
     assert.equal((await request(pub,name)).status,404,name);

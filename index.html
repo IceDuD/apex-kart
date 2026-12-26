@@ -8,7 +8,7 @@
 <link rel="preload" href="assets/lang.js?v=2" as="script">
 <link rel="icon" href="assets/mark.svg">
 <link rel="preload" href="assets/coast.webp" as="image" fetchpriority="high">
-<link rel="stylesheet" href="assets/style.css?v=4"><link rel="stylesheet" href="assets/race.css?v=9"><link rel="stylesheet" href="assets/review.css?v=5">
+<link rel="stylesheet" href="assets/style.css?v=4"><link rel="stylesheet" href="assets/race.css?v=9"><link rel="stylesheet" href="assets/review.css?v=6"><link rel="stylesheet" href="assets/board.css?v=1">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -29,6 +29,10 @@
  </symbol>
  <symbol id="flag" viewBox="0 0 36 26"><path fill="currentColor" d="M8 1h9l-3 8H5zm15 0h9l-3 8h-9zM14 9h7l-3 8h-7zM2 17h9l-3 8H0zm16 0h9l-3 8h-9z"/></symbol>
  <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+ <symbol id="trophy" viewBox="0 0 24 24"><path d="M6 3h12v6a6 6 0 1 1-12 0zM6 5H2v2a5 5 0 0 0 5 5M18 5h4v2a5 5 0 0 1-5 5M12 15v5m-4 1h8"/></symbol>
+ <symbol id="uploadLap" viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M4 14v6h16v-6"/></symbol>
+ <symbol id="findDriver" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.7"/><path d="m15 15 6 6"/></symbol>
+ <symbol id="refreshBoard" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></symbol>
  <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v17m-7-7 7 7 7-7"/></symbol>
  <symbol id="play" viewBox="0 0 24 24"><path d="M6 4.8q0-2 1.8-1l12.1 7.1q1.7 1.1 0 2.2L7.8 20.2Q6 21.2 6 19.2Z" fill="currentColor" stroke="none"/></symbol>
  <symbol id="exit" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
@@ -76,6 +80,7 @@
    <div><strong class="eyebrow" data-en="Time Trial">单人计时赛</strong><h2><span data-en="Three sectors.">这一圈，</span><br><span data-en="Go for purple.">争取全紫。</span></h2>
    <p data-en="The track is yours for as many laps as you like. Check your split at each gate. Add your three best sectors together to see how fast your perfect lap could be.">独享赛道，不限圈数。每圈拆成三段，过门就能看到快慢。把三个最快分段加起来，看看离理想圈速还差多少。</p>
    <button id="tryTime"><span data-en="Start Time Trial">挑战计时赛 </span><svg class="ico"><use href="#next"/></svg></button>
+   <button id="timeBoard"><svg class="ico" aria-hidden="true"><use href="#trophy"/></svg><span data-en="Leaderboard">圈速榜</span></button>
    </div>
    <div class="instrument">
     <div class="insTitle"><span id="timingTitle"></span><span id="sample" data-en="Sample lap">示例圈速</span></div>
@@ -138,6 +143,7 @@
  <div id="choices">
   <div class="lobbyPhoto"><img alt="" id="lobbyImage"><div><span id="lobbyMeta"></span><b id="lobbyName"></b></div></div>
   <div class="controlsPane">
+   <button type="button" id="openBoard"><svg class="ico" aria-hidden="true"><use href="#trophy"/></svg><span data-en="Leaderboard">排行榜</span></button>
    <div class="readyTitle"><h3 data-en="Race Setup">准备发车</h3><div class="setupActions"><button type="button" class="langToggle" aria-label="切换至英文" data-en-label="Switch to Chinese"><svg class="ico" aria-hidden="true"><use href="#globe"/></svg><span lang="en" data-en="中文">English</span></button><button class="keyLink" data-bind data-en="Controls">键位设置</button></div></div>
    <div class="routePicker" aria-label="选择赛道" data-en-label="Choose a track"></div>
    <div class="modes"><button id="pve" data-mode="solo" data-en="Race AI">人机对战</button><button id="timed" data-mode="trial" data-en="Time Trial">单人计时</button><button id="multi" data-mode="online" data-en="Multiplayer">双人联机</button></div>
@@ -166,7 +172,7 @@
     <details id="lanGuide" hidden>
      <summary><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 16a4.6 4.6 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor" stroke="none"/></svg><span data-en="Same Wi-Fi? Play over LAN">局域网联机 · 同一 Wi-Fi</span></summary>
      <ol>
-      <li><span data-en="Connect both devices to the same Wi-Fi. Only the host needs ">双方连同一 Wi-Fi。房主安装 </span><a href="https://nodejs.org/" target="_blank" rel="noopener noreferrer">Node.js 22.6+</a><span data-en=" and the ">，下载并解压</span><a href="https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/awakening.zip" data-en="game ZIP">游戏压缩包</a><span data-en=".">。</span></li>
+      <li><span data-en="Connect both devices to the same Wi-Fi. Only the host needs ">双方连同一 Wi-Fi。房主安装 </span><a href="https://nodejs.org/" target="_blank" rel="noopener noreferrer">Node.js 22.6+</a><span data-en=" and the ">，下载并解压</span><a href="https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/leaderboard.zip" data-en="game ZIP">游戏压缩包</a><span data-en=".">。</span></li>
       <li><span data-en="Unzip the game. On Windows, run ">在 Windows 双击「</span><code>启动游戏.cmd</code><span data-en=". Alternatively, run ">」，或在游戏目录运行 </span><code>npm start</code><span data-en=" in the game folder. Keep the terminal open.">。保留启动窗口。</span></li>
       <li data-en="Create a room at the local address shown in the terminal. Your friend just opens the invite link. No download needed.">房主打开启动窗口显示的本机网址，建房并分享邀请链接。好友点开链接即可，无需下载。</li>
      </ol>
@@ -296,11 +302,25 @@
   <div id="raceNotice" role="status" hidden></div>
   <div id="analysisNotice" role="status" hidden data-en="Race analysis couldn't open. Your results are still here. Try again or watch the replay.">赛后分析暂时无法打开。成绩已保留，可以重试或观看回放。</div>
   <div class="subactions"><button id="restart" data-en="Restart">重新开始</button><button data-bind data-en="Controls">键位设置</button><button id="ghostSavePause" hidden data-en="Export ghost">导出影子</button></div>
-  <button type="button" class="action ghost" id="openAnalysis" hidden><svg viewBox="0 0 20 20" class="ico" aria-hidden="true"><path d="M3 16v-5m5 5V4m5 12V8m5 8V6"/></svg><span data-en="Race analysis">赛后分析</span></button>
-  <button class="action ghost" id="exitGame" data-en="Back to Lobby">返回大厅</button>
+  <div class="lapActions">
+   <button type="button" class="action ghost" id="openAnalysis" hidden><svg viewBox="0 0 20 20" class="ico" aria-hidden="true"><path d="M3 16v-5m5 5V4m5 12V8m5 8V6"/></svg><span data-en="Race analysis">赛后分析</span></button>
+   <button type="button" class="action ghost" id="postLap" hidden><svg class="ico" aria-hidden="true"><use href="#uploadLap"/></svg><span data-en="Post lap">上传圈速</span></button>
+   <button class="action ghost" id="exitGame" data-en="Back to Lobby">返回大厅</button>
+  </div>
  </div><div id="raceAnalysis" hidden></div></div>
  </div>
 </div>
+<dialog id="leaderboard" aria-labelledby="boardTitle">
+ <div class="boardHead">
+  <button id="boardBack" hidden data-en-label="Back to leaderboard" aria-label="返回排行榜"><svg class="ico"><use href="#next"/></svg></button>
+  <h3 id="boardTitle" data-en="Leaderboard">圈速排行榜</h3>
+  <button id="boardMe" hidden></button>
+  <button id="boardRefresh" hidden data-en-label="Refresh leaderboard" aria-label="刷新排行榜"><svg class="ico"><use href="#refreshBoard"/></svg></button>
+  <button id="boardClose" data-en-label="Close" aria-label="关闭"><svg class="ico"><use href="#exit"/></svg></button>
+ </div>
+ <div id="boardBody"></div>
+ <p id="boardMsg" role="status"></p>
+</dialog>
 <script src="assets/lang.js?v=2"></script>
-<script src="assets/rivals.js?v=9"></script><script src="assets/sim.js?v=11"></script><script src="assets/karts.js"></script><script src="assets/island.js"></script><script src="assets/road.js?v=4"></script><script src="assets/render.js?v=12"></script><script src="assets/sound.js?v=2"></script><script src="assets/worlds.js?v=3"></script><script src="assets/bindings.js?v=3"></script><script src="assets/timing.js?v=5"></script><script src="assets/tape.js?v=8"></script><script src="assets/review.js?v=6"></script><script src="assets/match.js?v=3"></script><script src="assets/netplay.js?v=4"></script><script src="assets/peer.js?v=9"></script><script src="assets/app.js?v=16"></script>
+<script src="assets/rivals.js?v=9"></script><script src="assets/sim.js?v=11"></script><script src="assets/karts.js"></script><script src="assets/island.js"></script><script src="assets/road.js?v=4"></script><script src="assets/render.js?v=13"></script><script src="assets/sound.js?v=2"></script><script src="assets/worlds.js?v=3"></script><script src="assets/bindings.js?v=3"></script><script src="assets/timing.js?v=5"></script><script src="assets/tape.js?v=9"></script><script src="assets/review.js?v=7"></script><script src="assets/match.js?v=3"></script><script src="assets/netplay.js?v=4"></script><script src="assets/peer.js?v=9"></script><script src="assets/board.js?v=1"></script><script src="assets/app.js?v=17"></script>
 </body></html>

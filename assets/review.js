@@ -142,15 +142,30 @@
  const sheet=$('filmSheet'),exportButton=$('replayExport'),save=$('filmDownload');
  const details=$('replayDetails'),stats=$('replayStats');
  const cars=Array.from(stats.querySelectorAll('.replayCar'),node=>({
-  speed:node.querySelector('.carSpeed'),charge:node.querySelector('.carCharge'),
+  node,speed:node.querySelector('.carSpeed'),charge:node.querySelector('.carCharge'),
   bars:Array.from(node.querySelectorAll('.carTank i'))
  }));
+ const dualShot=shots.find(btn=>btn.dataset.shot==='6');
+ const lap=document.createElement('div'),driver=document.createElement('bdi'),lapTime=document.createElement('strong');
+ lap.id='replayLap';lap.hidden=true;lap.append(driver,lapTime);panel.append(lap);
  const preview=$('track'),surface=$('raceSurface');
  const stamp=t=>RaceTiming.time(t).slice(0,-2);
  let tape,view,result,backToResults,frame,last,at,seat,shot,rate,playing,muted,drag;
  let recording=null,trackName,pinch=null;
  const active=()=>!!tape;
  const running=()=>playing&&!drag&&menu.hidden&&sheet.hidden&&!document.hidden;
+ function showLap(single){
+  // A published lap contains only its driver's kart. Keep the same timeline,
+  // cameras and export controls, without a second seat or synthetic opponent.
+  const one=!!single;
+  follow.hidden=dualShot.hidden=cars[1].node.hidden=one;
+  back.querySelector('span').textContent=one?T('榜单','Back'):T('成绩','Results');
+  back.setAttribute('aria-label',one?T('返回排行榜','Back to leaderboard'):T('返回成绩','Back to results'));
+  panel.setAttribute('aria-label',one?T('单圈回放','Lap replay'):T('比赛回放','Race replay'));
+  driver.textContent=one?single.name:'';
+  lapTime.textContent=one?RaceTiming.time(single.timeMs/1000):'';
+  lap.hidden=!one;
+ }
  function volume(){sound.mute(muted||!running())}
  function clock(){
   const value=stamp(at);
@@ -201,7 +216,9 @@
  // Bind each readout to a car, never to camera focus or playback speed.
  function showStats(state){
   cars.forEach(({speed,charge,bars},index)=>{
-   const car=state.cars[index],kmh=String(Math.round(Math.hypot(car.vx,car.vz)*3.6));
+   const car=state.cars[index];
+   if(!car)return;
+   const kmh=String(Math.round(Math.hypot(car.vx,car.vz)*3.6));
    if(speed.textContent!==kmh)speed.textContent=kmh;
    const value=Math.min(2,Math.max(0,car.charge));
    charge.classList.toggle('gold-ready',value===2);
@@ -224,7 +241,8 @@
  function setDetails(on){
   stats.hidden=!on;details.setAttribute('aria-expanded',String(on));
   details.querySelector('span').textContent=on?T('简洁','Simple'):T('详细','Details');
-  details.title=on?T('隐藏双车数据','Hide both karts’ stats'):T('显示双车时速和氮气','Show speed and nitro for both karts');
+  if(!lap.hidden)details.title=on?T('隐藏单车数据','Hide lap stats'):T('显示时速和氮气','Show speed and nitro');
+  else details.title=on?T('隐藏双车数据','Hide both karts’ stats'):T('显示双车时速和氮气','Show speed and nitro for both karts');
   if(on)showStats(tape.sample(at))
  }
  details.onclick=()=>{if(active()&&!recording)setDetails(stats.hidden)};
@@ -266,7 +284,7 @@
   buttons();schedule()
  }
  function switchCamera(next){
-  if(!active()||drag)return;
+  if(!active()||drag||(next===6&&dualShot.hidden))return;
   shot=next;view.reset();buttons();draw(0);schedule()
  }
  function scrub(e){
@@ -291,7 +309,7 @@
  }
  seek.onpointerup=seek.onpointercancel=seek.onlostpointercapture=release;
  play.onclick=toggle;
- follow.onclick=()=>{if(active()&&!drag){seat=1-seat;marks();switchCamera(shot)}};
+ follow.onclick=()=>{if(active()&&!follow.hidden&&!drag){seat=1-seat;marks();switchCamera(shot)}};
  // While a popover is open the clock stops, preserving the user's play/pause choice.
  function showRates(open,focus=true){
   menu.hidden=!open;buttons();schedule();
@@ -449,6 +467,7 @@
   cancelAnimationFrame(frame);
   recording?.encoder?.cancel();recording=pinch=null;releaseDownload();
   exportButton.hidden=menu.hidden=sheet.hidden=$('filmProgress').hidden=true;panel.removeAttribute('data-recording');
+  showLap(null);setDetails(false);
   drag=tape=view=result=backToResults=null;panel.hidden=true;sound.stop()
  }
  back.onclick=()=>{if(active()&&!recording){const done=backToResults;stop();done()}};
@@ -498,7 +517,8 @@
  function start(args){
   stop();
   tape=args.tape;view=args.view;seat=args.player;result=args.state;muted=args.muted;backToResults=args.back;
-  shot=Number(shots[0].dataset.shot);at=0;rate=rates.indexOf(1);playing=true;panel.hidden=false;trackName=args.track;
+  showLap(args.single);
+  shot=Number(shots.find(btn=>!btn.hidden).dataset.shot);at=0;rate=rates.indexOf(1);playing=true;panel.hidden=false;trackName=args.track;
   setDetails(false);setZoom(100);
   $('replayEnd').textContent=stamp(tape.duration);
   seek.setAttribute('aria-valuemax',String(Math.round(tape.duration*1000)/1000));

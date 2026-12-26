@@ -1,6 +1,6 @@
 'use strict';
 
-// HTTP + WebSocket room host. Run with Node 18+, no npm packages.
+// HTTP + WebSocket room host. Run with Node 22.6+, no npm packages.
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -41,6 +41,9 @@ function localLauncher(req) {
 }
 const rooms = new Map();
 const peers = new Set();
+const leaderboard = require('./board-store.js')({
+  directory: process.env.APEX_DATA_DIR, root: ROOT, allowedOrigin
+});
 
 // Do not suggest virtual machine adapters or proxy tunnel IPs for invitations.
 function invitations() {
@@ -61,7 +64,7 @@ function invitations() {
 const staticFiles = new Set(['index.html', ...[
   'mark.svg','style.css','race.css','app.js','lang.js','peer.js','match.js','netplay.js','bindings.js','island.js',
   'karts.js','render.js','rivals.js','road.js','sim.js','sound.js','timing.js','worlds.js',
-  'tape.js','review.js','review.css',
+  'tape.js','review.js','review.css','board.js','board.css',
   'alpine.webp','canyon.webp','circuit.webp','coast.webp','dusk.webp','neon.webp','sunset.webp',
   'phone-zh.webp','phone-en.webp'
 ].map(name => 'assets/' + name)]);
@@ -74,12 +77,20 @@ async function serve(req, res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy','no-referrer');
   res.setHeader('Cache-Control','no-cache');
+  if (req.url.startsWith('/api/')) return leaderboard(req,res);
   if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405).end();
   const pathname = decodeURIComponent(req.url.split('?')[0]);
   if (pathname === '/info') {
-    res.writeHead(200, {'Content-Type':types['.json'], 'Cache-Control':'no-store'});
     const local = localLauncher(req);
-    return res.end(JSON.stringify({game: GAME, rules:Sim.rules, public: PUBLIC, urls: local ? invitations() : [], port: local ? PORT : undefined}));
+    const info = {game:GAME,rules:Sim.rules,leaderboard:true,public:PUBLIC,
+      urls:local ? invitations() : [],port:local ? PORT : undefined};
+    // Only initialise local storage when the leaderboard is actually opened.
+    if (req.method === 'GET' && new URL(req.url,'http://localhost').searchParams.get('board') === '1') {
+      try { info.boardId = await leaderboard.id(); }
+      catch { info.leaderboard = false; info.boardId = null; }
+    }
+    res.writeHead(200, {'Content-Type':types['.json'], 'Cache-Control':'no-store'});
+    return res.end(JSON.stringify(info));
   }
   const name = pathname === '/' ? 'index.html' : pathname.slice(1);
   if (!pathname.startsWith('/') || !staticFiles.has(name)) return res.writeHead(404).end();
@@ -350,7 +361,7 @@ server.once('error', err => {
       res.on('end',() => {
         try {
           const info=JSON.parse(body);
-          if (info.game === GAME && info.rules === Sim.rules) return openBrowser();
+          if (info.game === GAME && info.rules === Sim.rules && info.leaderboard) return openBrowser();
           if (info.game === GAME) {
             console.error('旧版比赛服务还在运行，请关闭旧启动窗口，再重新启动游戏。');
             process.exitCode = 1;

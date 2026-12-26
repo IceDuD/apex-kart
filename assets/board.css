@@ -1,0 +1,150 @@
+/* Entry points use the room and timing panels' existing hierarchy. */
+#choices{position:relative}
+#openBoard,#timeBoard,#postLap{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:600}
+#openBoard{position:absolute;z-index:1;left:20px;top:20px;border-radius:22px;background:#101729ad;color:white;backdrop-filter:blur(20px);padding:8px 15px;font-size:14px}
+#openBoard:hover{background:#101729df}
+#openBoard .ico{width:17px;height:17px}
+#timeBoard{margin-left:18px;vertical-align:middle;color:#89beff;font-size:16px;font-weight:500}
+#timeBoard:hover{text-decoration:underline}
+#timeBoard .ico,#postLap .ico{width:16px;height:16px}
+#cover .lapActions{display:flex;align-items:center;gap:2px}
+#cover .pad .lapActions button.action{width:auto;flex:1;line-height:1.2;min-width:0}
+#cover .lapActions:has(#postLap:not([hidden])) #exitGame{color:#585862}
+@media(max-width:680px),(max-height:540px){
+ #openBoard{left:12px;top:12px;padding:7px 12px;font-size:13px}
+ #cover #postLap{font-size:13px}
+ #timeBoard{font-size:15px;margin-left:12px}
+}
+@media(max-height:540px) and (max-width:560px) and (orientation:landscape){
+ #openBoard{position:static;float:left;margin-right:10px;padding:6px 9px;font-size:12px}
+}
+@media(max-width:380px) and (max-height:600px) and (orientation:portrait){
+ #openBoard{top:6px;padding-block:4px}
+}
+#leaderboard{--accent:#086acc;--muted:#686871;--side:26px;width:min(630px,94vw);max-width:96vw;max-height:92vh;max-height:92dvh;
+ color:var(--ink);background:white;padding:0 var(--side) 22px;text-align:left;touch-action:pan-y;scroll-padding-top:74px;
+ font-size:15px;line-height:1.45;scrollbar-width:thin;user-select:auto}
+#leaderboard.compactBoard{width:min(474px,94vw)}
+#leaderboard::backdrop{background:#070d1d80;backdrop-filter:blur(12px)}
+#leaderboard button,#leaderboard select{touch-action:manipulation;cursor:pointer}
+#leaderboard button[disabled]{cursor:wait}
+#leaderboard :focus-visible,#openBoard:focus-visible{outline:3px solid #70bfff;outline-offset:2px}
+.boardHead,.boardTools,.leaderRow,.boardNote,.boardPages,.boardBest,.boardHero,.profileHeading,.shareGhost,.findDriver,.boardRoute,.boardTabs{display:flex;align-items:center}
+.boardHead{position:sticky;top:0;z-index:3;gap:10px;background:white;min-height:74px;padding:14px 0}
+.boardHead h3{font-weight:700;letter-spacing:-.04em;font-size:24px;line-height:1.15;margin-right:auto}
+#boardClose,#boardBack,#boardRefresh{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#efeff3;color:#51515b;flex:none}
+#boardRefresh .ico{width:18px;height:18px}
+#boardBack .ico{transform:rotate(180deg);width:17px}
+#boardMe{color:var(--accent);background:#edf5ff;font-size:13px;padding:7px 13px;border-radius:20px;max-width:38%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.boardHero{position:relative;isolation:isolate;background:#11243f;color:white;min-height:116px;overflow:hidden;border-radius:19px;justify-content:space-between;padding:16px 20px;gap:8px}
+.boardHero img,.boardHero:after{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;object-position:50% 56%}
+.boardHero:after{content:"";z-index:-1;background:linear-gradient(110deg,#081427cd 0%,#0b1c357a 61%,#091c34a6)}
+.boardRoute{position:relative;align-items:flex-start;flex-direction:column;min-width:0}
+.boardHero small{font-weight:550;font-size:13px;color:#fffe}
+.boardRoute select{max-width:100%;appearance:none;border:none;background:transparent;color:white;font:inherit;font-size:25px;letter-spacing:-.04em;line-height:1.45;font-weight:650;padding:0 24px 0 0}
+.boardRoute option{font-size:16px;color:#141419;background:white}
+.boardRoute .ico{pointer-events:none;position:absolute;right:0;bottom:7px;transform:rotate(90deg);width:17px}
+.boardBest{flex-direction:column;align-items:flex-end;flex-shrink:0}
+.boardBest strong,.boardStamp strong,.lapClock,.boardDone strong{font-variant-numeric:tabular-nums}
+.boardBest strong{font-size:21px;line-height:1.25;letter-spacing:-.025em}
+#leaderboard .postBest{display:flex;align-items:center;background:white;color:#15233a;font-size:13px;font-weight:650;gap:6px;margin-top:7px;padding:6px 13px;border-radius:22px}
+.postBest .ico,.boardPlay .ico{width:15px;height:15px}
+.boardTools,.boardNote,.boardPages,.profileHeading,.shareGhost{justify-content:space-between;gap:10px}
+.boardTools{margin:17px 0}
+.boardTabs,.findDriver{background:#f1f2f6;border-radius:13px;flex:1;min-width:0}
+.boardTabs{padding:4px;flex:1.55}
+.boardTabs button{flex:auto;border-radius:10px;font-size:14px;color:#55565f;min-height:34px;font-weight:600;padding:4px 6px}
+.boardTabs button[aria-pressed=true]{background:white;color:#14151b;box-shadow:0 1px 5px #16254a1c}
+.findDriver input{border:none;background:transparent;min-width:0;padding:0 0 0 14px;width:100%;font-size:16px;height:42px}
+.findDriver button{flex-shrink:0;width:40px;height:40px;display:grid;place-items:center;color:var(--muted)}
+.findDriver .ico{width:19px}
+.boardRows{min-height:125px}
+.leaderRow{gap:12px;border-bottom:1px solid #eeeef2;padding:12px 4px;font-size:15px}
+.leaderRow.mine{background:#f2f8ff;border-radius:10px}
+.leaderRow>:first-child,.leaderRow>:last-child{flex:0 0 48px;text-align:center}
+.leaderRow>:last-child{flex-basis:84px}
+.leaderRow>:nth-child(2){flex:1;min-width:0}
+.leaderRow>:nth-child(3){text-align:right;min-width:90px}
+.boardLabels{padding:4px 4px 8px;font-size:12px;color:var(--muted);font-weight:600}
+.boardRank,.boardRank[data-place]{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;color:#636673}
+.boardRank[data-place]{color:#886213;background:radial-gradient(circle,#fff0c4 14px,transparent 15px);line-height:34px}
+.boardRank[data-place="2"]{color:#455473;background:radial-gradient(circle,#e9eef7 14px,transparent 15px)}
+.boardRank[data-place="3"]{color:#96512a;background:radial-gradient(circle,#ffeadb 14px,transparent 15px)}
+.lapOwner,.lapClock{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.lapClock{align-items:flex-end;letter-spacing:-.02em}
+.lapClock strong{font-size:17px;font-weight:650}
+.lapOwner small,.lapClock small,.noReplay,.boardNote,.profileHeading small,.shareGhost small,.accountNote{font-size:12px;color:var(--muted);letter-spacing:normal}
+.lapOwner .boardDriver,.lapOwner strong{display:block;font-weight:620;text-align:left;max-width:100%;overflow-wrap:anywhere}
+.boardDriver:hover,.boardNote button:hover{color:var(--accent);text-decoration:underline}
+.lapOwner .boardDriver{color:#135996}
+.boardPlay{display:flex;justify-content:center;align-items:center;gap:5px;min-height:36px;font-size:13px;font-weight:600;border-radius:24px;background:#eaf4ff;color:#025fae}
+.boardPlay:hover,#boardMe:hover{background:#daeaff}
+.boardNote{margin-top:16px;font-size:13px;line-height:1.5}
+.boardPages{margin-top:12px;font-size:14px}
+.boardPages button,.boardNote button{flex-shrink:0;color:var(--accent);font-weight:600;padding-block:6px}
+.boardEmpty,.boardLoading,.boardDone{text-align:center;padding:28px 14px;color:var(--muted);font-size:14px}
+.boardEmpty strong{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
+.boardEmpty .ico,.boardDone .ico{color:#689bd5;width:34px;height:34px;margin:0 auto 12px;stroke-width:1.5}
+.profileHeading{padding:14px 16px;background:#f0f6ff;color:#114c91;border-radius:14px;margin-bottom:4px}
+.profileHeading strong{font-size:19px;overflow-wrap:anywhere}
+.profileHeading small{flex:none}
+#boardMsg{font-size:14px;line-height:1.6;color:#98420e;padding-top:10px}
+#boardMsg:empty{display:none}
+#boardName,#boardLap,#boardLink{display:block;width:100%;border-radius:12px;border:1px solid #d9dbe3;background:white;color:var(--ink);padding:11px 14px;font:inherit;font-size:16px;user-select:text;-webkit-user-select:text}
+#boardName[readonly]{background:#f4f5f8;border-color:transparent}
+#boardLap{margin-top:12px}
+.boardStamp{min-height:95px}
+.boardStamp strong{display:block;font-size:31px;line-height:1.25;letter-spacing:-.04em}
+.driverLabel{display:block;font-size:14px;font-weight:600;margin:16px 0 6px}
+.accountNote,.shareGhost small{display:block;line-height:1.55;margin-top:5px;font-size:13px}
+.shareGhost{padding:14px 0;cursor:pointer;border-top:1px solid #e6e7ec;margin-top:14px}
+.shareGhost strong{font-weight:600}
+#boardGhost{flex:none;width:22px;height:22px;margin:0 2px;accent-color:var(--accent);cursor:pointer}
+.boardSubmit,.boardSoft{font-size:16px;font-weight:600;min-height:46px;width:100%;border-radius:24px;background:#161619;color:white}
+.boardSoft{background:#eff5ff;color:var(--accent)}
+.boardDone{padding:10px 0 0}
+.boardDone h4{font-size:22px;letter-spacing:-.04em;margin:0 0 12px;color:var(--ink)}
+.boardDone strong{display:block;font-size:32px;color:var(--ink);letter-spacing:-.04em}
+.boardDone .boardSubmit{margin-top:23px}
+@media(max-width:530px){
+ #leaderboard{--side:16px;border-radius:22px}
+ .boardHead{min-height:60px;gap:6px}
+ .boardHead h3{font-size:21px}
+ .boardHero{padding:12px 14px;min-height:100px}
+ .boardRoute select{font-size:19px}
+ .boardRoute .ico{bottom:4px}
+ .boardBest strong{font-size:18px}
+ .boardTools{flex-wrap:wrap;margin:12px 0;gap:8px}
+ .boardTabs,.findDriver{flex-basis:100%}
+ .leaderRow{gap:7px;padding-inline:0;font-size:14px}
+ .leaderRow>:first-child{flex-basis:32px}
+ .leaderRow>:nth-child(3){min-width:74px}
+ .leaderRow>:last-child{flex-basis:66px}
+ .boardPlay{font-size:12px;gap:3px}
+ .boardPlay .ico{width:12px}
+ .lapClock strong{font-size:14px}
+ .boardLabels{font-size:12px}
+ .compactBoard .lapOwner strong{font-size:13px}
+}
+@media(max-height:540px){
+ #leaderboard{--side:18px;border-radius:20px;padding-bottom:14px;max-height:96dvh;scroll-padding-top:56px}
+ .boardHead{min-height:48px;padding:8px 0}
+ .boardHead h3{font-size:20px}
+ .boardHero{min-height:68px;padding:10px 16px}
+ .boardBest{display:grid;grid-template-columns:auto auto;column-gap:12px}
+ #leaderboard .postBest{grid-column:2;grid-row:1/3;align-self:center;margin:0}
+ .boardTools{margin:9px 0}
+ .boardStamp strong{font-size:24px}
+ .leaderRow{padding-block:6px}
+ .boardEmpty{padding-block:12px}
+ .driverLabel{margin-top:8px}
+ .shareGhost{margin-top:8px;padding-block:8px}
+ .boardDone .ico,.boardEmpty .ico{display:none}
+}
+@media(max-width:410px){
+ .boardBest{display:flex}
+ #leaderboard .postBest{margin-top:6px}
+ .boardNote{font-size:12px}
+ #boardMe{font-size:12px;max-width:26%;padding:6px 9px}
+ .boardHead h3{font-size:19px}
+}

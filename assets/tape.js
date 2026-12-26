@@ -3,6 +3,7 @@
   'use strict';
   const fields = ['x','z','angle','progress','offset','steer','roll','vx','vz',
                   'impact','boost','drift','hitX','hitZ','charge'];
+  const raceFields = [...fields,'gold','phased','draft','slip'];
   const ghostLimit = 3600, replayLimit = 12000, ghostFileLimit = 1_000_000;
   const ms = t => Math.round(t * 1000);
   const faster = (time, reference) => !reference || ms(time) < ms(reference.duration);
@@ -19,7 +20,7 @@
     return p;
   }
 
-  // Race effects are in-memory replay data. Keep the portable v1 ghost row
+  // Race effects belong to replays only. Keep the portable v1 ghost row
   // unchanged so old imports and saved personal bests remain interchangeable.
   function replayPose(c) {
     return {...pose(c), gold:c.gold ?? 0, phased:c.phased ?? 0,
@@ -110,27 +111,27 @@
   // A ghost has its own record. An older personal best may predate recording.
   const key = sim => 'apex.ghost.v1.' + (sim.shortcut ? sim.recordId : sim.id+'.'+ms(sim.length));
   const temporary = new Map();
-  function encode({duration, track}) {
+  function encode({duration, track}, columns = fields) {
     // Store coordinates in millimetres and angles in milliradians.
     const frames = track.frames.map(({time, cars:[c]}) =>
-      [time, ...fields.map(k => Math.round(c[k] * 1000)), +c.gas, +c.brake]);
+      [time, ...columns.map(k => Math.round(c[k] * 1000)), +c.gas, +c.brake]);
     return {duration, step:track.step, frames};
   }
-  function decode({duration, step, frames}) {
+  function decode({duration, step, frames}, columns = fields) {
     if (!Number.isFinite(duration) || duration <= 0 ||
-        !Number.isFinite(step) || step < .05 || !Array.isArray(frames) ||
+        !Number.isFinite(step) || step < (columns === raceFields ? 1/30 : .05) || !Array.isArray(frames) ||
         frames.length < 2 || frames.length > ghostLimit ||
         frames[0]?.[0] !== 0 || frames.at(-1)?.[0] !== duration) return null;
     const track = new Track(step, ghostLimit);
     let previous = -1;
     for (const row of frames) {
-      if (!Array.isArray(row) || row.length !== fields.length + 3 ||
+      if (!Array.isArray(row) || row.length !== columns.length + 3 ||
           !Number.isFinite(row[0]) || row[0] <= previous ||
           row.slice(1).some(v => !Number.isInteger(v) || Math.abs(v) > 1e7) ||
           ![0,1].includes(row.at(-2)) || ![0,1].includes(row.at(-1))) return null;
       previous = row[0];
       const car = {};
-      for (let j = 0; j < fields.length; j++) car[fields[j]] = row[j + 1] / 1000;
+      for (let j = 0; j < columns.length; j++) car[columns[j]] = row[j + 1] / 1000;
       car.gas = !!row.at(-2);
       car.brake = !!row.at(-1);
       track.frames.push({time:row[0], cars:[car]});
@@ -156,19 +157,22 @@
     }
   }
 
-  // Exchange only the local best. A guest lap is a visual reference and never
-  // enters the storage, timing or record-selection paths.
-  function exportGhost(sim) {
-    const lap = load(sim);
-    return lap && JSON.stringify({format:'apex-kart-ghost', version:1,
-      circuit:sim.id, lengthMm:ms(sim.length), ...encode(lap)});
+  // A guest lap is a visual reference and never enters the storage, timing
+  // or publishing paths. Only locally recorded laps are offered for export.
+  function serializeLap(sim, lap, race = false) {
+    return lap && JSON.stringify({format:race ? 'apex-kart-race-lap' : 'apex-kart-ghost', version:1,
+      circuit:sim.id, lengthMm:ms(sim.length), ...encode(lap, race ? raceFields : fields)});
   }
-  function plausible(sim, {duration, track}) {
+  function exportGhost(sim) {
+    return serializeLap(sim, load(sim));
+  }
+  function plausible(sim, {duration, track}, race = false) {
     const {frames, step} = track;
+    const start = frames[0].cars[0].progress;
     if (duration < sim.length / 100 || duration > 86400 ||
-        !Number.isInteger(Math.log2(step / .05)) ||
-        (step > .05 && frames.length < ghostLimit / 2) ||
-        frames[0].cars[0].progress !== 0 ||
+        !Number.isInteger(Math.log2(step / (race ? 1/30 : .05))) ||
+        (race ? step > .5 : (step > .05 && frames.length < ghostLimit / 2)) ||
+        (start !== 0 && !(race && start === -5)) ||
         ms(frames.at(-1).cars[0].progress) !== ms(sim.length)) return false;
     let last;
     for (const frame of frames) {
@@ -182,29 +186,75 @@
           Math.abs(c.steer) > 1 || Math.abs(c.drift) > 1 || Math.abs(c.roll) > 1 ||
           c.impact < 0 || c.impact > 1 || Math.hypot(c.hitX,c.hitZ) > 2 ||
           c.charge < 0 || c.charge > sim.boostCapacity || c.boost < 0 || c.boost > duration + 4) return false;
+      if (race && (c.gold < 0 || c.gold > c.boost || c.phased < 0 || c.phased > sim.phaseDuration ||
+          c.draft < 0 || c.draft > sim.draftDuration || c.slip < 0 || c.slip > sim.slipDuration)) return false;
       if (last) {
-        // The finish frame may be fractional, the first interval up to one tick long.
+        // Race clips retain packet timestamps. Both timing gates may be
+        // fractional and the network can miss intermediate snapshots.
         const dt = frame.time - last.time, prev = last.cars[0];
-        if ((frame.time !== duration && dt < step - 1e-6) || dt > step + .018 ||
-            Math.hypot(c.x-prev.x, c.z-prev.z) > 65 * dt + .6 ||
-            Math.abs(c.progress-prev.progress) > 120 * dt + .6) return false;
+        if ((frame.time !== duration && !(race && last.time === 0) && dt < step - 1e-6) ||
+            dt > (race ? Math.max(.35, step * 2.5) : step + .018)) return false;
+        // A legal reset cuts backwards and returns to the grid lane.
+        // Do not grant extra forward travel to a phased kart.
+        const reset = race && c.phased > prev.phased && c.phased >= sim.phaseDuration - dt - .001;
+        const advance = c.progress - prev.progress;
+        if (Math.abs(advance + (reset ? sim.resetDistance : 0)) > 120 * dt + .6 ||
+            (!reset && Math.hypot(c.x-prev.x, c.z-prev.z) > 65 * dt + .6)) return false;
       }
       last = frame;
     }
     return true;
   }
-  function readGhost(sim, text) {
+  function parseLap(sim, text, allowRace) {
     // The format uses ASCII JSON only, so this also bounds bytes before parsing.
     if (typeof text !== 'string' || text.length > ghostFileLimit || /[^\x00-\x7f]/.test(text))
       throw new Error('invalid');
     let file;
     try { file = JSON.parse(text); } catch { throw new Error('invalid'); }
-    if (file?.format !== 'apex-kart-ghost' || file.version !== 1 ||
+    const race = allowRace && file?.format === 'apex-kart-race-lap';
+    if ((!race && file?.format !== 'apex-kart-ghost') || file.version !== 1 ||
         !Number.isInteger(file.circuit) || !Number.isInteger(file.lengthMm)) throw new Error('invalid');
     if (file.circuit !== sim.id || file.lengthMm !== ms(sim.length)) throw new Error('track');
-    const lap = decode(file);
-    if (!lap || !plausible(sim, lap)) throw new Error('invalid');
-    return lap;
+    const lap = decode(file, race ? raceFields : fields);
+    if (!lap || !plausible(sim, lap, race)) throw new Error('invalid');
+    return {lap, race};
+  }
+  function readGhost(sim, text) {
+    return parseLap(sim, text, false).lap;
+  }
+  function readBoardGhost(sim, text) {
+    const {lap, race} = parseLap(sim, text, true);
+    // Re-encode the allowlisted fields only, including for a portable v1 lap.
+    return {...lap, mode:race ? 'race' : 'trial', text:serializeLap(sim, lap, race)};
+  }
+
+  // Cut one kart from the recorded race using its own clock. Keep the exact
+  // crossing poses and timestamps even for the second player or a late finish.
+  function raceGhost(sim, replay, player, lapIndex, car) {
+    if (!replay?.done || !Array.isArray(car?.lapTimes) || !Array.isArray(car.invalidLaps) ||
+        ![0,1].includes(player) || !Number.isInteger(lapIndex) ||
+        lapIndex < 0 || lapIndex >= sim.laps || lapIndex >= car.lapTimes.length ||
+        car.invalidLaps.includes(lapIndex + 1)) return null;
+    const duration = car.lapTimes[lapIndex];
+    const from = car.lapTimes.slice(0,lapIndex).reduce((a,b) => a + b, 0);
+    const to = from + duration;
+    if (!(duration > 0) || !(to <= replay.duration + 1e-7)) return null;
+    const track = new Track(replay.track.step, ghostLimit);
+    function gate(time, progress) {
+      const c = replay.sample(time).cars[player];
+      return {...c, progress};
+    }
+    track.append(0, [gate(from, lapIndex === 0 ? -5 : 0)]);
+    for (const {time,cars} of replay.track.frames) {
+      if (time <= from + 1e-7) continue;
+      if (time >= to - 1e-7) break;
+      const c = cars[player];
+      // The first partial interval is shorter than a normal sample.
+      track.append(time - from, [{...c, progress:c.progress - lapIndex * sim.length}], track.frames.length === 1);
+    }
+    track.append(duration, [gate(to, sim.length)], true);
+    const lap = {duration, track};
+    return plausible(sim, lap, true) ? serializeLap(sim, lap, true) : null;
   }
 
   class Trial {
@@ -212,9 +262,11 @@
       this.sim = sim;
       this.best = load(sim);
       this.guest = guest;
+      this.last = null;
     }
     get duration() { return this.best?.duration ?? null; }
     get temporary() { return !!this.best && temporary.get(key(this.sim)) === this.best; }
+    lastGhost() { return serializeLap(this.sim, this.last); }
 
     record(state) {
       const c = state.cars[0], now = state.time;
@@ -231,13 +283,14 @@
           (crossing - previous.time) / dt, dt, .05, crossing) : {...this.previous.car};
         if (this.current && count === this.count + 1 && !c.invalidLaps.includes(count)) {
           const duration = c.lapTimes[count - 1];
+          this.current.append(duration, [{...line, progress:this.sim.length}], true);
+          this.last = {duration, track:this.current};
           if (faster(duration, this.best)) {
             // A faster ghost could have been saved in a different tab since launch.
             const stored = load(this.sim);
             if (stored && faster(stored.duration, this.best)) this.best = stored;
             if (faster(duration, this.best)) {
-              this.current.append(duration, [{...line, progress:this.sim.length}], true);
-              this.best = {duration, track:this.current};
+              this.best = this.last;
               save(this.sim, this.best);
               changed = true;
             }
@@ -304,7 +357,7 @@
     }
   }
 
-  const api = {Trial, Replay, exportGhost, readGhost, ghostFileLimit,
+  const api = {Trial, Replay, exportGhost, readGhost, raceGhost, readBoardGhost, ghostFileLimit,
     best:sim => load(sim)?.duration ?? null};
   globalThis.KartTape = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
