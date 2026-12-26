@@ -11,7 +11,7 @@
 
 <a href="https://icedud.github.io/apex-kart/?lang=en#start"><img src="./docs/race.webp" width="100%" alt="APEX KART gameplay. Click to open the game page."></a>
 
-> **Preview branch** — [Download the leaderboard preview](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/leaderboard.zip). Extract it and launch the server with `启动游戏.cmd` or `npm start` for shared boards. Open `index.html` for offline solo play. Website links lead to the stable version.
+> **Preview branch** — [Download the leaderboard preview](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/leaderboard.zip). Extract it and launch the server with `启动游戏.cmd` or `npm start` for shared boards. Open `index.html` to race offline and swap ghosts and standings. Website links lead to the stable version.
 
 ## Boost now or save for Super Nitro?
 
@@ -40,17 +40,27 @@ For a first run, choose **Azure Coast → Race AI → Rookie**. Hold drift throu
 - [**Time Trial**](https://icedud.github.io/apex-kart/?lang=en&setup=trial) — Cross the start line and run as many laps as you like. Purple marks the fastest time for a sector. Your three best sector times add up to your theoretical best lap.
 - [**Multiplayer**](https://icedud.github.io/apex-kart/?lang=en&setup=online) — Pick a circuit, select **Create Room**, then **Copy Invite Link**. Send it to a friend. The countdown starts when they join.
 
-## Can Blue make up a 1.2-second delay?
+## Turn a small gap into an overtake
 
-Open **Racing** on the preview page to watch two Awakening drivers in Neon City. Start at the grid or jump to the final 12 seconds. Select a lap to compare times. This exhibition runs in your browser and never posts scores or unlocks AI levels.
+Tuck in behind the leader, build a slipstream boost and pull alongside on corner exit. Watch two Awakening drivers duel in Neon City from the grid or jump to the final 12 seconds. Compare laps to find the turning point.
 
 ## Friends’ leaderboards
 
-One host starts the Node game server. Choose **Leaderboard** on the lobby photo, then **Copy link** to invite friends on the same network. You can also share the LAN address from the launcher. Keep the server running. Each host has a separate board. Offline HTML and the stable GitHub Pages site do not share results.
+Choose **Leaderboard** on the lobby’s circuit photo. Races rank three-lap totals. Time trials rank single laps.
+
+**Swap files**
+
+- Save a result after a race or while paused in a time trial. On the local board, **Export all** bundles every circuit, both categories and any saved replays.
+- For a single race, open the replay and select the share icon next to the sound button. Export a ghost to share both karts (`.race.json`) or a single time trial lap (`.ghost.json`). The file name includes the driver’s nickname.
+- Choose **Import**, check the preview and confirm. Enter a name for older unsigned ghosts. The fastest result per driver, circuit and category wins. A tie can add a missing replay. Imports go to the local board only, leaving personal bests and shared rankings untouched. Export before clearing browser data.
+
+**Share on a local network**
+
+One host starts the game server. Select **Copy link** on the shared board or send friends the LAN address from the launcher. Keep the server running. You can also export the entire shared board.
 
 1. **AI & multiplayer** ranks three-lap race times per circuit. Finish all three laps and select **Post race**. **Time trial** ranks single laps. Pause to **Post lap** and choose a valid lap. Both boards also let you post a local best.
 2. Claim a permanent nickname on the first post. Names are unique per server, case insensitive and 2–16 letters, digits, underscores or hyphens. The account key lives in this browser at this address. Clearing site data loses access. Other devices or addresses do not sign in automatically.
-3. By default, only your nickname and times are shared. Optionally include both karts’ paths and times from the start to the end of the race, including an unfinished run by a rival. The rival’s name and account stay private. Time trials can include a solo ghost. Each board keeps your best time. You can attach a replay to a matching result. A faster time replaces the previous result and replay.
+3. You can include both karts’ paths and times from the start to the end of the race, including an unfinished run by a rival. The rival’s name and account stay private. Time trials can include a solo ghost. Each board keeps your best time. You can attach a replay to a matching result. A faster time replaces the previous result and replay.
 4. Select a name or search for an exact nickname to see that driver's ranks and lap times. Watch replays with camera, speed and seek controls, then return to the same list.
 
 Upgrades keep accounts and time trial records. Old single-lap race results stay off the three-lap board. After the host restarts the server, all drivers should reload the game.
@@ -73,7 +83,7 @@ The switch starts off and controls visibility only. This browser saves the faste
 
 Choose **Both** to frame both karts from the air when their distance and race progress differ by at most 32 m. If either gap exceeds 36 m, the camera follows your selected kart until they close up again. Scrub to an overtake and tap the speed button to choose from 0.25× to 2×. Choosing a speed pauses the replay, then restores your previous play or pause state.
 
-**Save a video** — Tap the export icon to the left of the sound button in the top right. Record the whole race or start at the current position. The browser records in real time at the chosen speed. You can change cameras, zoom and finish early. Keep the tab in front, then select **Save video**. The recording includes the racing view and game audio. Controls and stats stay off the video. Mute before recording for a silent clip. The browser uses MP4 when available, with WebM as a fallback.
+**Save a video** — Tap the share icon to the left of the sound button and choose **Export video**. Record the whole race or start at the current position. The browser records in real time at the chosen speed. You can change cameras, zoom and finish early. Keep the tab in front, then select **Save video**. The recording includes the racing view and game audio. Controls and stats stay off the video. Mute before recording for a silent clip. The browser uses MP4 when available, with WebM as a fallback.
 
 Each driver controls their own replay and can keep watching if the other leaves. Use the arrow keys to skip five seconds or press Esc to return to results. The replay stays in memory until you start another race, return to the lobby or reload.
 

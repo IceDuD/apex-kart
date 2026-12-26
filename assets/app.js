@@ -142,15 +142,7 @@ function ghostOptions(){
 for(const toggle of [$('#ghostToggle'),$('#ghostInRace')]){
  toggle.onchange=()=>{showGhost=toggle.checked;keep('showGhost',+showGhost);ghostOptions()}
 }
-function exportGhost(){
- const json=KartTape.exportGhost(Sim);
- if(!json){ghostOptions();return}
- const a=document.createElement('a');
- a.href=URL.createObjectURL(new Blob([json],{type:'application/json'}));
- a.download='Apex-'+courses[Sim.id][2]+'-'+duration(KartTape.best(Sim)).replace(':','-')+'.ghost.json';
- document.body.append(a);a.click();a.remove();
- setTimeout(()=>URL.revokeObjectURL(a.href),60000)
-}
+function exportGhost(){KartBoard.exportTrial(Sim)}
 on('#ghostSave',exportGhost);on('#ghostSavePause',exportGhost);
 on('#ghostOpen',()=>$('#ghostFile').click());
 on('#ghostClear',()=>{guests.delete(Sim.id);ghostOptions()});
@@ -324,7 +316,6 @@ let localRoom=false;
 if(served&&!direct)fetch('/info').then(r=>r.json()).then(j=>{
  if(j.game!=='apex-kart-race-v1')return;
  localRoom=!j.public;lan=j.urls||[];
-  if(j.leaderboard&&j.rules===Sim.rules){$('#duelRank').hidden=false;$('#boardHow').hidden=true}
  if(lobby.open)lobbyCopy();
  if(liveRoom&&!player&&!$('#waiting').hidden)showInvitation()
 }).catch(()=>{});
@@ -647,7 +638,7 @@ function modal(title,copy,label,fn){
  $('#postLap').hidden=raceOver
   ?!Number.isFinite(driver.finish)||driver.lapTimes.length!==Sim.laps
   :phase!=='trial'||!paused||!driver.lapTimes.some((t,i)=>t>0&&!driver.invalidLaps.includes(i+1));
- $('#postLap span').textContent=raceOver?T('上传成绩','Post race'):T('上传圈速','Post lap');
+ $('#postLap span').textContent=(!served||direct)?T('保存成绩','Save result'):raceOver?T('上传成绩','Post race'):T('上传圈速','Post lap');
  $('#analysisNotice').hidden=true;
  $('#cover .pad').scrollTop=0;
  $('#raceNotice').hidden=true;
@@ -754,7 +745,8 @@ on('#watchReplay',()=>{
  if(!raceOver||!replayTape?.duration||KartReview.active)return;
  clearTimeout(endTimer);sound.stop();clearControls();
  cover.hidden=true;$('#hud').hidden=true;race.dataset.phase='replay';
- KartReview.start({view,tape:replayTape,player,state,muted,track:courses[Sim.id][2],back(){
+ KartReview.start({view,tape:replayTape,player,state,muted,track:courses[Sim.id][2],
+  shareGhost:KartBoard.shareRace(Sim,replayTape),back(){
   race.dataset.phase=phase;$('#hud').hidden=false;cover.hidden=false;
   $('#watchReplay').focus({preventScroll:true})
  }})
@@ -775,7 +767,7 @@ function watchLap(sim,tape,row,restore,startAt=0){
  };
  try{
   const result=tape.state??{cars:[{...tape.sample(0).cars[0],finish:tape.duration,lapTimes:[tape.duration]}]};
-  KartReview.start({view,tape,player:tape.player??0,state:result,muted,boardRow:row,fromPage:!row,startAt,
+  KartReview.start({view,tape,player:tape.player??0,state:result,muted,boardRow:row,fromPage:!row,startAt,shareGhost:tape.shareGhost,
    track:courses[sim.id][2],single:tape.state?null:{name:row.name,timeMs:row.timeMs},back})
  }catch(err){KartReview.stop();back();throw err}
 }

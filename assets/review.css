@@ -236,15 +236,35 @@
 #filmSheet{position:absolute;inset:0;display:grid;place-items:center;pointer-events:auto;z-index:3;background:#0710205c}
 #filmSheet section{position:relative;width:min(360px,86%);max-height:94%;overflow:auto;border-radius:26px;background:rgba(12,23,42,.94);padding:24px;touch-action:pan-y}
 #filmTitle{font-size:21px;line-height:1.2;letter-spacing:-.025em;margin:0;padding-right:40px}
-#filmDetails{font-size:14px;line-height:1.5;color:#d4deea;margin:10px 0 19px;text-wrap:pretty}
-#replayPanel #filmClose{position:absolute;top:15px;right:15px;min-height:36px;width:36px;background:#ffffff1c}
-#filmClose .ico{width:15px}
-#replayPanel :is(#filmFull,#filmFrom),#filmDownload{
+#filmDetails{font-size:14px;line-height:1.5;color:#d4deea;margin:10px 0 19px;text-wrap:pretty;overflow-wrap:anywhere}
+#replayPanel :is(#filmClose,#filmBack){position:absolute;top:15px;min-height:36px;width:36px;background:#ffffff1c}
+#filmClose{right:15px}
+#filmBack{left:15px}
+#filmBack .ico{transform:rotate(180deg)}
+#filmSheet section:has(#filmBack:not([hidden])) #filmTitle{padding-left:38px}
+#filmSheet .ico{width:16px;height:16px}
+#replayPanel :is(#filmFull,#filmFrom,#filmVideo,#filmGhost,#filmGhostSave),#filmDownload{
  display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:0 18px;width:100%;gap:18px;
  background:white;border-radius:24px;color:#08182e;font-weight:650
 }
-#replayPanel #filmFull:hover,#filmDownload:hover{background:#dcf4ff}
-#replayPanel #filmFrom{background:#ffffff1c;margin-top:9px;color:white}
+#replayPanel :is(#filmFull,#filmGhostSave):hover,#filmDownload:hover{background:#dcf4ff}
+#replayPanel :is(#filmFrom,#filmGhost,#filmVideo){background:#ffffff1c;margin-top:9px;color:white}
+#replayPanel :is(#filmGhost,#filmVideo){border-radius:14px;gap:12px;min-height:52px}
+#replayPanel :is(#filmGhost,#filmVideo):hover{background:#ffffff2c}
+#replayPanel #filmGhost{background:#d8f3ff;color:#10233f}
+#replayPanel #filmGhost:hover{background:#fff}
+#filmSheet button span{margin-right:auto}
+#filmSheet button .ico:last-child:not(:only-child){opacity:.65}
+#filmNameLabel{display:block;font-size:13px;font-weight:600;margin:0 0 6px}
+#filmName{
+ display:block;width:100%;min-height:44px;padding:8px 14px;border:1px solid #ffffff47;
+ border-radius:12px;color:#fff;font:inherit;font-size:16px;background:#030d2266;
+ touch-action:manipulation;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default
+}
+#filmName::placeholder{color:#bbc5d3}
+#filmName:focus{outline:2px solid #8adeff;outline-offset:1px}
+#filmName[aria-invalid=true]{outline-color:#ff9c96;border-color:#ff9c96}
+#replayPanel #filmGhostSave{justify-content:center;margin-top:16px}
 #filmSheet b{font-size:13px;font-variant-numeric:tabular-nums;opacity:.75}
 #filmDownload{justify-content:center;font-size:15px}
 @container (max-width:900px) or (max-height:540px){
@@ -299,7 +319,9 @@
  #filmSheet section{padding:17px 20px}
  #filmTitle{font-size:19px}
  #filmDetails{margin-block:9px 13px;font-size:13px}
- #replayPanel #filmClose{top:10px}
+ #replayPanel :is(#filmClose,#filmBack){top:10px}
+ #replayPanel :is(#filmVideo,#filmGhost){min-height:44px}
+ #replayPanel #filmGhostSave{margin-top:10px}
 }
 @container (max-height:320px){
  #replayPanel #rateMenu button{min-height:clamp(26px,9cqh,29px)}

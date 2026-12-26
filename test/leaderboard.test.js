@@ -10,6 +10,7 @@ const {compileFunction} = require('node:vm');
 const {createRequire} = require('node:module');
 const Sim = require('../assets/sim.js');
 const Tape = require('../assets/tape.js');
+const Portable = require('../assets/portable.js');
 
 // Exercise the actual HTTP handler without binding a port or touching a user's board.
 const entry = require.resolve('../assets/server.js');
@@ -113,6 +114,46 @@ test('fixed names are normalised and claimed atomically, not trusted from lap pa
   assert.equal((await request('/api/player?name=Other')).status,404);
 });
 
+test('exports are read-only, scoped to this site and limited independently from public reads', async t=>{
+  const {request} = host(scratch(t)), route = '/api/board-export';
+  assert.equal((await request(route,{})).status,404);
+  assert.equal((await request(route,null,null,{Origin:'https://other.invalid'})).status,403);
+  assert.equal((await request(route,null,null,{'Sec-Fetch-Site':'cross-site'})).status,403);
+  for (let i=0; i<6; i++) {
+    const {body,status,headers} = await request(route);
+    assert.equal(status,200);
+    assert.equal(headers['cache-control'],'no-store');
+    assert.equal(headers['cross-origin-resource-policy'],'same-origin');
+    assert.match(headers['content-disposition'],/attachment; filename="apex-kart-board\.json"/);
+    assert.equal(headers['x-record-count'],'0');
+    assert.deepEqual(body,{format:'apex-kart-board',version:1,rules:Sim.rules,records:[]});
+  }
+  assert.equal((await request(route)).status,429);
+  assert.equal((await request('/api/board?track=0&mode=race')).status,200);
+});
+
+test('one archive contains every track and mode, without account, server or record identifiers', async t=>{
+  const dir = scratch(t), {register,request,publish} = host(dir);
+  const records = [];
+  await register('NoScore');
+  for (const name of ['车手_01','Azure','Amber','Nova','Sky','海岸','极光']) {
+    const {token} = (await register(name)).body;
+    for (const track of [0,1,2,3]) {
+      for (const data of [
+        {track,mode:'race',source:track%2 ? 'solo' : 'online',...raceTimes(40000,39000,38000)},
+        {track,mode:'trial',source:'trial',timeMs:36000}
+      ]) {
+        assert.equal((await publish(token,data)).status,200);
+        records.push({name,...data});
+      }
+    }
+  }
+  const {headers,body} = await request('/api/board-export');
+  assert.equal(headers['x-record-count'],'56');
+  assert.deepEqual(body,{format:'apex-kart-board',version:1,rules:Sim.rules,records});
+  assert.deepEqual(Portable.read(JSON.stringify(body)),records);
+});
+
 test('lobbies share PBs, race and trial stay separate, tied times share ranks, and filters page correctly', async t=>{
   const {request,register,publish} = host(scratch(t));
   const [a,b,c] = await Promise.all(['Blaze','Nova','雪鹰'].map(async name=>(await register(name)).body.token));
@@ -182,6 +223,50 @@ test('three complete laps are required even for a time-only race entry', async t
   assert.equal((await publish(token,{timeMs:65999})).body.status,'improved');
 });
 
+test('concurrent downloads keep their old snapshot without blocking a new personal best', {timeout:10000}, async t=>{
+  const dir = scratch(t), {register,request,publish} = host(dir);
+  const {token} = (await register('Runner')).body;
+  const state = Sim.create('trial'), tape = new Tape.Trial(Sim);
+  while (!state.cars[0].lapTimes.length && state.time < 100) {
+    Sim.step(state,[Sim.bot(state,0)]);
+    tape.record(state);
+  }
+  const timeMs = Math.round(state.cars[0].lapTimes[0]*1000);
+  const old = {mode:'trial',source:'trial',timeMs,ghost:tape.lastGhost()};
+  const {id} = (await publish(token,old)).body.record;
+  const file = path.join(dir,'lap-'+id+'.json');
+  const promises = require('node:fs/promises'), {readFile,unlink} = promises;
+  const waiting = Promise.withResolvers(), resume = Promise.withResolvers(), removed = Promise.withResolvers();
+  let readers = 0;
+  t.mock.method(promises,'readFile',async (name,...args)=>{
+    if (name === file) {
+      if (++readers === 2) waiting.resolve();
+      await resume.promise;
+    }
+    return readFile(name,...args);
+  });
+  t.mock.method(promises,'unlink',async name=>{
+    await unlink(name);
+    if (name === file) removed.resolve();
+  });
+  const one = request('/api/board-export'), two = request('/api/board-export');
+  await waiting.promise;
+  try {
+    const better = {mode:'trial',source:'trial',timeMs:timeMs-10};
+    assert.equal((await publish(token,better)).body.status,'improved');
+    assert.ok(fs.existsSync(file));
+    assert.equal((await request('/api/replay?id='+id)).status,404);
+    const fresh = (await request('/api/board-export')).body.records;
+    assert.deepEqual(fresh,[{name:'Runner',track:0,...better}]);
+  } finally {
+    resume.resolve();
+  }
+  for (const response of await Promise.all([one,two]))
+    assert.deepEqual(response.body.records,[{name:'Runner',track:0,...old}]);
+  await removed.promise;
+  assert.ok(!fs.existsSync(file));
+});
+
 test('the blue driver posts a full two-kart race, including the later finish of the other driver', async t=>{
   const dir = scratch(t), {request,register,publish} = host(dir);
   const {token} = (await register('Blue')).body;
@@ -218,6 +303,9 @@ test('the blue driver posts a full two-kart race, including the later finish of 
   assert.deepEqual(rows,[body.record]);
   const file = (await host(dir).request('/api/replay?id='+rows[0].id)).body.ghost;
   assert.ok(!file.includes('private-room-data'));
+  const archive = await request('/api/board-export');
+  assert.deepEqual(archive.body.records,[{name:'Blue',track:0,mode:'race',...entry,ghost:file}]);
+  assert.deepEqual(Portable.read(JSON.stringify(archive.body)),archive.body.records);
   const film = Tape.readRaceFilm(Sim,file);
   assert.equal(film.player,1);
   assert.equal(Math.round(film.state.cars[1].finish*1000),timeMs);
@@ -269,6 +357,10 @@ test('pre-upgrade trial records, replays and account keys survive but single-lap
   assert.deepEqual((await request('/api/player?name=vintage')).body.records,[trial]);
   assert.deepEqual((await request('/api/board?track=0&mode=trial')).body.rows,[trial]);
   assert.ok((await request('/api/replay?id='+trial.id)).body.ghost);
+  const archive = (await request('/api/board-export')).body;
+  assert.deepEqual(archive.records,[{name:'Vintage',track:0,...data}]);
+  assert.deepEqual(Portable.read(JSON.stringify(archive)),archive.records);
+  assert.equal(archive.rules,Sim.rules);
   assert.equal((await publish(token,data)).body.status,'slower');
   assert.equal((await publish(token)).body.status,'improved');
   assert.equal((await request('/api/board?track=0&mode=race')).body.total,1);

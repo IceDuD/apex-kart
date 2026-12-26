@@ -83,7 +83,7 @@ const watchdog=setTimeout(()=>{console.error('Timed out');process.exit(1)},10000
     'mark.svg','style.css','race.css','app.js','lang.js','peer.js','match.js','netplay.js','bindings.js','island.js','karts.js','render.js',
     'rivals.js','road.js','sim.js','sound.js','timing.js','worlds.js','alpine.webp','canyon.webp',
     'circuit.webp','coast.webp','dusk.webp','neon.webp','sunset.webp','phone-zh.webp','phone-en.webp','duel.js','duel.webp',
-    'tape.js','review.js','review.css','board.js','board.css'
+    'tape.js','review.js','review.css','portable.js','friends.js','board.js','board.css'
   ].map(f=>'assets/'+f)];
   // Verify the actual versioned URLs too, including newly added scripts and
   // styles that an existing server might reject before they reach the page.

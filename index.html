@@ -9,7 +9,7 @@
 <link rel="preload" href="assets/lang.js?v=3" as="script">
 <link rel="icon" href="assets/mark.svg">
 <link rel="preload" href="assets/coast.webp" as="image" fetchpriority="high">
-<link rel="stylesheet" href="assets/style.css?v=5"><link rel="stylesheet" href="assets/race.css?v=10"><link rel="stylesheet" href="assets/review.css?v=7"><link rel="stylesheet" href="assets/board.css?v=2">
+<link rel="stylesheet" href="assets/style.css?v=6"><link rel="stylesheet" href="assets/race.css?v=10"><link rel="stylesheet" href="assets/review.css?v=8"><link rel="stylesheet" href="assets/board.css?v=3">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -32,6 +32,7 @@
  <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
  <symbol id="trophy" viewBox="0 0 24 24"><path d="M6 3h12v6a6 6 0 1 1-12 0zM6 5H2v2a5 5 0 0 0 5 5M18 5h4v2a5 5 0 0 1-5 5M12 15v5m-4 1h8"/></symbol>
  <symbol id="uploadLap" viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M4 14v6h16v-6"/></symbol>
+ <symbol id="saveBoard" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
  <symbol id="findDriver" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.7"/><path d="m15 15 6 6"/></symbol>
  <symbol id="refreshBoard" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></symbol>
  <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v17m-7-7 7 7 7-7"/></symbol>
@@ -80,9 +81,9 @@
   <div class="wrap">
    <div class="duelIntro">
     <div><strong class="eyebrow" data-en="Slipstream">尾流超车</strong>
-     <h2 id="duelTitle"><span data-en="1.2 seconds late.">晚出发 1.2 秒，</span><br><span data-en="Still in the race?">还能反超吗？</span></h2>
+     <h2 id="duelTitle"><span data-en="A little behind?">稍微落后</span><br><span data-en="Make your move.">也能运用策略反超！</span></h2>
     </div>
-    <p data-en="Blue gives Red a head start. Within 65 m, follow the blue wake to charge a boost. Look for the gold outline when Blue makes a move on the final lap.">蓝车让红车先跑。在相距 65 米以内时，跟住前车的蓝色气流就能蓄力。留意最后一圈亮起的金边，看看蓝车会从哪一侧出手。</p>
+    <p data-en="Follow the blue wake behind your rival to build up speed. Pull out of the slipstream and use the burst to pass.">跟住前车留下的蓝色气流，积攒尾流加速。等到出弯，抓住空隙变线超车。</p>
    </div>
    <div class="duelFilm">
     <img loading="lazy" decoding="async" width="1100" height="525" src="assets/duel.webp" alt="霓虹夜城弯道上，两辆卡丁车沿着蓝色尾流一前一后驶过" data-en-alt="Two karts linked by a blue slipstream on a bend in Neon City">
@@ -97,15 +98,15 @@
     <div class="duelCopy">
      <strong class="eyebrow" data-en="Friends’ leaderboard">好友排行榜</strong>
      <h2 data-en="Three laps. One winner.">三圈定胜负。</h2>
-     <p data-en="Race a friend or the AI. Post your three-lap time under a permanent nickname on a shared server. Add a two-kart replay and relive the race from five angles.">挑战 AI 或和好友对战，都按三圈总用时排名。在同一台游戏服务器上，用固定昵称分享成绩和双车回放。切换五种视角，复盘每一次攻防。</p>
-     <button id="duelRank" type="button" hidden><svg class="ico" aria-hidden="true"><use href="#trophy"/></svg><span data-en="Race leaderboard">查看对战榜</span><svg class="ico" aria-hidden="true"><use href="#next"/></svg></button>
+     <p data-en="Race a friend or take on the AI. Compare three-lap times, then switch between five replay angles to see where the lead changed hands.">和好友比一场，或向 AI 发起挑战。三圈跑完，比一比总用时，再换个角度回看那次反超。</p>
+     <button id="duelRank" type="button"><svg class="ico" aria-hidden="true"><use href="#trophy"/></svg><span data-en="Race leaderboard">查看对战榜</span><svg class="ico" aria-hidden="true"><use href="#next"/></svg></button>
      <details id="boardHow">
-      <summary data-en="How to share a leaderboard">怎样和好友共用榜单？</summary>
-      <p><span data-en="The host needs Node.js 22.6 or later. ">房主安装 Node.js 22.6 或以上版本，</span><a href="https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/leaderboard.zip" data-en="Download the game">下载游戏</a><span data-en=", extract it and run 启动游戏.cmd. Friends on the same Wi-Fi open the host’s link. Each server has its own board.">，解压后双击「启动游戏.cmd」。好友连上同一 Wi-Fi，打开房主分享的链接。每台服务器有自己的榜单。</span></p>
+      <summary data-en="Share with friends">和好友分享</summary>
+      <p data-en="Send the whole leaderboard or a single ghost. Your friends can import the file and watch the replay.">把整份榜单或一段影子发给好友。导入文件，就能同榜比拼、一起看回放。</p>
      </details>
     </div>
     <div class="duelScore" role="group" aria-labelledby="duelScoreTitle">
-     <div class="duelScoreTop"><strong id="duelScoreTitle" data-en="Race comparison">逐圈对比</strong><span data-en="Neon City · Demo">霓虹夜城 · 示例赛</span></div>
+     <div class="duelScoreTop"><strong id="duelScoreTitle" data-en="Race comparison">逐圈对比</strong><span data-en="Neon City">霓虹夜城</span></div>
      <div class="duelLaps" role="group" aria-label="比较两车成绩" data-en-label="Compare kart times">
       <button type="button" aria-pressed="true" data-en="Lap 1">第 1 圈</button>
       <button type="button" aria-pressed="false" data-en="Lap 2">第 2 圈</button>
@@ -124,7 +125,7 @@
  <section id="timing">
   <div class="wrap lapFeature">
    <div><strong class="eyebrow" data-en="Time Trial">单人计时赛</strong><h2><span data-en="Three sectors.">这一圈，</span><br><span data-en="Go for purple.">争取全紫。</span></h2>
-   <p data-en="Race your best ghost or turn it off for a clear track. Aim for purple in all three sectors, then post a single lap to the time trial board with an optional solo replay.">独享赛道，或和自己的最快圈影子较量。把三个最快分段拼成理想圈速，再去追那一圈全紫。计时榜只比单圈，上传时也可以附上自己的影子回放。</p>
+   <p data-en="Chase your fastest ghost. Nail all three sectors and put your best lap on the board.">追上自己最快的影子，争取三个分段都刷紫。把最快那一圈，留在计时榜上。</p>
    <button id="tryTime"><span data-en="Start Time Trial">挑战计时赛 </span><svg class="ico"><use href="#next"/></svg></button>
    <button id="timeBoard"><svg class="ico" aria-hidden="true"><use href="#trophy"/></svg><span data-en="Leaderboard">圈速榜</span></button>
    </div>
@@ -169,8 +170,8 @@
    <div class="features">
     <details open data-keys="0"><summary data-en="Start and steer">起步与转向</summary><p id="steeringText"></p></details>
     <details data-keys="1"><summary data-en="Drift and boost">漂移与氮气</summary><p id="driftText"></p></details>
-    <details><summary data-en="Draft and overtake">尾流与超车</summary><p data-en="In AI and multiplayer races, follow the blue wake within 65 m of your rival. Charge fastest on the same line, in about a second at close range. Brief detours drain it gradually. The boost waits for a corner exit or a clear passing lane if you’re too close. It lasts 1.05 s, costs no nitro and cools down for 6 s.">对战时，在前车身后 65 米内跟住蓝色气流。越靠近前车走线，蓄力越快，近距离最快约 1 秒。短暂偏离只会缓慢掉进度。蓄满后，急弯等出弯，贴车时变线超车。加速持续 1.05 秒，不消耗氮气，冷却 6 秒。</p></details>
-    <details><summary data-en="Race and time trial leaderboards">对战榜与计时榜</summary><p data-en="On a shared game server, post your three-lap race time or a single time trial lap. Optionally share a full race replay with both karts, or a solo ghost for a time trial.">同一台游戏服务器上的车手可以共享排行榜。AI 和多人对战比三圈总用时，可附带整场双车回放。计时赛比最快单圈，可附带单车影子。回放默认不上传。</p></details>
+    <details><summary data-en="Draft and overtake">尾流与超车</summary><p data-en="Stay within 65 m and follow your rival’s line to charge a boost. When you're close, pull out to pass. The gold outline marks your burst.">在前车身后 65 米内，越贴近对方的走线，蓄力越快。贴车时变线超车，金边亮起，尾流加速就生效了。</p></details>
+    <details><summary data-en="Race and time trial leaderboards">对战榜与计时榜</summary><p data-en="Race for the best three-lap time or chase a single flying lap in Time Trial. Share the full replay or a solo ghost with friends.">对战榜比三圈总用时，计时榜比最快单圈。把整场对决或单圈影子分享给好友，一起琢磨走线。</p></details>
     <details data-keys="2"><summary data-en="Recover after a hit">碰撞与回正</summary><p><span data-en="If you scrape a rail, steer away from it, even under boost. Kart contact keeps nitro running. A hard wall hit outside a boost strip interrupts it. Press ">擦墙时，向赛道内侧转向，即使在加速时也能驶离。两车相撞时，氮气继续喷射。在加速带外重撞护栏才会中断。按 </span><span id="resetKey"></span><span data-en=" to reset 10 m back. For 3 s you can drive through rivals while Nitro and Reset are locked. In multiplayer and AI races, the clock keeps running and all lap and sector times count. Only Time Trial excludes the lap from best times."> 回正会后退 10 米。虚化 3 秒内可正常驾驶、穿过对手，不能使用氮气或再次回正。双人联机和人机对战都继续计时，分段和圈速依然有效。只有单人计时赛会将本圈排除在最佳成绩之外。</span></p></details>
    <details><summary data-en="Read your splits">计时与刷紫</summary><p data-en="Purple means the fastest sector of the session. Green marks a new personal best for this session. Yellow means you didn’t improve. In a time trial, purple also takes your best sectors saved in this browser into account.">紫色代表本场最快分段，绿色代表刷新本场个人最佳，黄色代表未提升。单人计时赛会把这条赛道在当前浏览器保存的历史最快分段也算入紫色目标。</p></details></div>
    <div class="keyPanel"><div class="keyset"><div><kbd data-group="0">W</kbd></div><div><kbd data-group="0">A</kbd><kbd data-group="0">S</kbd><kbd data-group="0">D</kbd></div><div><kbd data-group="1">Shift</kbd><kbd data-group="1" data-en="Space">空格</kbd><kbd data-group="2">R</kbd></div></div><button class="keyLink" data-bind><span data-en="Customize Controls">自定义键位 </span><svg class="ico"><use href="#next"/></svg></button></div>
@@ -267,7 +268,7 @@
  </div>
  <div id="cinema" hidden><strong id="shotTitle"></strong><button class="pill" id="demoPlay"><span data-en="Enter Game">进入游戏 </span><svg class="ico"><use href="#next"/></svg></button></div>
  <div id="toolbar">
-  <button class="round" id="replayExport" type="button" hidden aria-label="导出视频" data-en-label="Export video" aria-haspopup="dialog"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14V2M7 7l5-5 5 5M6 9H4v12h16V9h-2"/></svg></button>
+  <button class="round" id="replayExport" type="button" hidden aria-label="分享回放" data-en-label="Share replay" aria-haspopup="dialog"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14V2M7 7l5-5 5 5M6 9H4v12h16V9h-2"/></svg></button>
   <button class="round" id="mute" aria-label="关闭声音" data-en-label="Mute"><svg class="ico"><use href="#sound"/></svg></button><button class="round" id="full" aria-label="切换全屏" data-en-label="Toggle full screen"><svg class="ico"><use href="#expand"/></svg></button><button class="round" id="leave" aria-label="退出" data-en-label="Pause or exit"><svg class="ico"><use href="#exit"/></svg></button>
  </div>
  <div id="replayPanel" hidden role="region" aria-label="比赛回放" data-en-label="Race replay">
@@ -369,5 +370,5 @@
  <p id="boardMsg" role="status"></p>
 </dialog>
 <script src="assets/lang.js?v=3"></script>
-<script src="assets/rivals.js?v=9"></script><script src="assets/sim.js?v=12"></script><script src="assets/karts.js"></script><script src="assets/island.js"></script><script src="assets/road.js?v=4"></script><script src="assets/render.js?v=14"></script><script src="assets/sound.js?v=2"></script><script src="assets/worlds.js?v=3"></script><script src="assets/bindings.js?v=3"></script><script src="assets/timing.js?v=5"></script><script src="assets/tape.js?v=10"></script><script src="assets/review.js?v=9"></script><script src="assets/match.js?v=3"></script><script src="assets/netplay.js?v=5"></script><script src="assets/peer.js?v=10"></script><script src="assets/board.js?v=2"></script><script src="assets/duel.js?v=1"></script><script src="assets/app.js?v=19"></script>
+<script src="assets/rivals.js?v=9"></script><script src="assets/sim.js?v=12"></script><script src="assets/karts.js"></script><script src="assets/island.js"></script><script src="assets/road.js?v=4"></script><script src="assets/render.js?v=14"></script><script src="assets/sound.js?v=2"></script><script src="assets/worlds.js?v=3"></script><script src="assets/bindings.js?v=3"></script><script src="assets/timing.js?v=5"></script><script src="assets/tape.js?v=10"></script><script src="assets/review.js?v=10"></script><script src="assets/match.js?v=3"></script><script src="assets/netplay.js?v=5"></script><script src="assets/peer.js?v=10"></script><script src="assets/portable.js?v=1"></script><script src="assets/friends.js?v=1"></script><script src="assets/board.js?v=3"></script><script src="assets/duel.js?v=1"></script><script src="assets/app.js?v=20"></script>
 </body></html>

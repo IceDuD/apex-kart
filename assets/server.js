@@ -64,7 +64,7 @@ function invitations() {
 const staticFiles = new Set(['index.html', ...[
   'mark.svg','style.css','race.css','app.js','lang.js','peer.js','match.js','netplay.js','bindings.js','island.js',
   'karts.js','render.js','rivals.js','road.js','sim.js','sound.js','timing.js','worlds.js',
-  'tape.js','review.js','review.css','board.js','board.css',
+  'tape.js','review.js','review.css','portable.js','friends.js','board.js','board.css',
   'alpine.webp','canyon.webp','circuit.webp','coast.webp','dusk.webp','neon.webp','sunset.webp',
   'phone-zh.webp','phone-en.webp','duel.js','duel.webp'
 ].map(name => 'assets/' + name)]);

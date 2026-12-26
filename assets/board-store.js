@@ -4,6 +4,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
+const {pipeline} = require('node:stream/promises');
 const {createHash, randomBytes, randomUUID} = require('node:crypto');
 const Sim = require('./sim.js');
 const Tape = require('./tape.js');
@@ -101,6 +102,10 @@ function createStore(directory, root) {
   const dir = path.resolve(directory || path.join(os.homedir(),'.apex-kart'));
   const file = path.join(dir,'board-v1.json');
   const replay = id => path.join(dir,'lap-' + id + '.json');
+  // Exports hold references to immutable replay files, not their contents.
+  // A new PB can replace an entry while a slow download is still in flight.
+  const pinned = new Map();
+  let downloads = 0;
   let cache, opening;
   function load() {
     return cache || (opening ??= initialise().finally(()=>{opening=null;}));
@@ -171,9 +176,53 @@ function createStore(directory, root) {
         if (text) await fs.unlink(replay(row.id)).catch(()=>{});
         throw err;
       }
-      if (previous?.bytes) await fs.unlink(replay(previous.id)).catch(()=>{});
+      if (previous?.bytes) {
+        const pin = pinned.get(previous);
+        if (pin) pin.retired = true;
+        else await fs.unlink(replay(previous.id)).catch(()=>{});
+      }
       return {status:attach?'attached':'improved',record:personal(laps)};
     });
+  }
+  async function archive(res) {
+    await load();
+    if (downloads >= 4) reject(429,'limit');
+    const rows = cache.laps.filter(active);
+    downloads++;
+    for (const row of rows) if (row.bytes) {
+      const pin = pinned.get(row) || {count:0,retired:false};
+      pin.count++;
+      pinned.set(row,pin);
+    }
+    // Never serialize the index or accounts. Replays were validated and
+    // canonicalized on upload. Stream one at a time with HTTP backpressure.
+    async function* chunks() {
+      yield '{"format":"apex-kart-board","version":1,"rules":'+JSON.stringify(Sim.rules)+',"records":[';
+      for (const [i,row] of rows.entries()) {
+        const {name,track,mode,source,timeMs} = row;
+        const record = {name,track,mode,source,timeMs};
+        if (mode === 'race') record.lapsMs = row.lapsMs;
+        if (row.bytes) {
+          record.ghost = await fs.readFile(replay(row.id),'utf8');
+          if (Buffer.byteLength(record.ghost) !== row.bytes) reject(503,'unavailable');
+        }
+        yield (i ? ',' : '')+JSON.stringify(record);
+      }
+      yield ']}';
+    }
+    try {
+      res.setHeader('Content-Disposition','attachment; filename="apex-kart-board.json"');
+      res.setHeader('X-Record-Count',rows.length);
+      await pipeline(chunks(),res,{signal:AbortSignal.timeout(300000)});
+    } finally {
+      downloads--;
+      for (const row of rows) if (row.bytes) {
+        const pin = pinned.get(row);
+        if (--pin.count) continue;
+        pinned.delete(row);
+        if (pin.retired) await fs.unlink(replay(row.id)).catch(()=>{});
+      }
+    }
   }
   async function read(route, params) {
     const {players,laps} = await load();
@@ -204,7 +253,7 @@ function createStore(directory, root) {
       throw err;
     }
   }
-  return {register,publish,read,id:async () => (await load()).boardId};
+  return {register,publish,read,archive,id:async () => (await load()).boardId};
 }
 
 async function parseBody(req, max) {
@@ -235,7 +284,7 @@ module.exports = function createBoard({directory, root, allowedOrigin}) {
         for (const [key,value] of clients) if (value.until <= now) clients.delete(key);
         if (clients.size >= 4096) reject(429,'limit');
       }
-      count = {until:now+60000,register:12,publish:60,read:360};
+      count = {until:now+60000,register:12,publish:60,read:360,archive:6};
       clients.set(ip,count);
     }
     if (--count[type] < 0) reject(429,'limit');
@@ -261,6 +310,10 @@ module.exports = function createBoard({directory, root, allowedOrigin}) {
         if (!bearer) reject(401,'auth');
         const max = Math.max(Tape.raceFileLimit,Tape.ghostFileLimit)+4096;
         result = await store.publish(digest(bearer[1]),await parseBody(req,max));
+      } else if (req.method === 'GET' && route === '/api/board-export') {
+        quota(ip,'archive');
+        await store.archive(res);
+        return;
       } else if (req.method === 'GET' && ['/api/board','/api/player','/api/replay'].includes(route)) {
         quota(ip,'read');
         result = await store.read(route,new URL(req.url,'http://localhost').searchParams);
@@ -268,6 +321,9 @@ module.exports = function createBoard({directory, root, allowedOrigin}) {
       res.end(JSON.stringify(result));
     } catch (err) {
       req.resume();
+      // A missing file or disconnected client must never result in a
+      // partially valid archive or a second response on the same stream.
+      if (res.headersSent || res.destroyed) return res.destroy();
       const known = err instanceof RequestError;
       res.writeHead(known ? err.status : 503);
       res.end(JSON.stringify({error:known ? err.message : 'unavailable'}));

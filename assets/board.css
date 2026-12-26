@@ -153,3 +153,41 @@
 .raceSplits small{display:block;color:var(--muted);font-size:12px;margin-bottom:3px}
 .raceSplits strong{font-size:clamp(13px,3.6vw,16px);letter-spacing:-.02em;font-variant-numeric:tabular-nums;font-weight:600}
 .raceSplits .quickest strong{color:#8235cb}
+/* Leaderboard source and file exchange */
+.boardFiles,.boardFiles button,.importCard,.importChanges{display:flex;align-items:center;gap:7px}
+.boardFiles{margin-top:12px}
+.boardFiles button,#boardScope,.boardFiles>strong{border-radius:20px;font-weight:600;font-size:14px;line-height:1.2;min-height:36px;padding:8px 13px}
+.boardFiles button{color:#0561b8;background:#edf5ff;justify-content:center}
+.boardFiles .ico{width:16px;height:16px}
+#boardScope,.boardFiles>strong{margin-right:auto;color:var(--ink);background:#f2f3f6;border:none}
+#boardScope{font-family:inherit}
+.boardFiles>strong{display:flex;align-items:center;padding-left:3px;background:none}
+.boardFiles+.boardTools{margin-top:12px}
+@media(hover:hover){.boardFiles button:hover{background:#dceaff}}
+.fileNameForm input{margin:12px 0 18px}
+.importPanel{padding:6px 0 0}
+.importCard{justify-content:space-between;margin:12px 2px}
+.importCard strong{font-size:20px;overflow-wrap:anywhere}
+.importCard span{font-size:14px;flex:none;color:var(--muted)}
+.importChanges{border-radius:17px;background:#f4f5f8;gap:0;padding:14px 0;text-align:center}
+.importChanges div{flex:1;min-width:0}
+.importChanges div+div{border-left:1px solid #dfe0e6}
+.importChanges b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.importChanges small{color:var(--muted);font-size:13px}
+.importPanel .accountNote{margin:12px 0 20px}
+@media(max-width:430px){
+ .boardFiles{gap:5px}
+ .boardFiles button,#boardScope,.boardFiles>strong{padding:8px 10px;font-size:13px;gap:4px}
+ .boardFiles>strong{padding-left:3px}
+ .importChanges b{font-size:18px}
+ .importChanges small{font-size:12px}
+}
+@media(max-width:365px){
+ .boardFiles button,#boardScope,.boardFiles>strong{font-size:12px;padding-inline:8px}
+ .boardFiles .ico{display:none}
+}
+@media(max-height:540px){
+ .boardFiles{margin-top:6px}
+ .boardFiles+.boardTools{margin-top:6px}
+ .boardFiles button,#boardScope,.boardFiles>strong{min-height:32px;font-size:13px}
+}

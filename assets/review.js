@@ -151,7 +151,7 @@
  const preview=$('track'),surface=$('raceSurface');
  const stamp=t=>RaceTiming.time(t).slice(0,-2);
  let tape,view,result,backToResults,frame,last,at,seat,shot,rate,playing,muted,drag;
- let recording=null,trackName,pinch=null;
+ let recording=null,trackName,pinch=null,shareGhost=null;
  const active=()=>!!tape;
  const running=()=>playing&&!drag&&menu.hidden&&sheet.hidden&&!document.hidden;
  function showLap(single,boardRow,fromPage=false){
@@ -389,8 +389,30 @@
  },{passive:false});
  for(const type of ['touchend','touchcancel'])surface.addEventListener(type,()=>{pinch=null},{passive:true});
 
- // Export the WebGL canvas and the game's audio mix only. The HTML controls
- // remain available for directing the shot and never appear in the recording.
+ // Keep the share sheet inside the replay surface in fullscreen and portrait.
+ // Only the export callback knows the original driver, regardless of camera focus.
+ $('filmFull').insertAdjacentHTML('beforebegin',`
+  <button type="button" id="filmBack" hidden><svg class="ico" aria-hidden="true"><use href="#next"/></svg></button>
+  <button type="button" id="filmVideo" hidden><svg class="ico" aria-hidden="true"><use href="#play"/></svg><span></span><svg class="ico" aria-hidden="true"><use href="#next"/></svg></button>
+  <button type="button" id="filmGhost" hidden><svg class="ico" aria-hidden="true"><use href="#down"/></svg><span></span><svg class="ico" aria-hidden="true"><use href="#next"/></svg></button>
+  <label id="filmNameLabel" for="filmName" hidden></label>
+  <input id="filmName" type="text" autocomplete="nickname" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-describedby="filmDetails" hidden>
+  <button type="button" id="filmGhostSave" hidden></button>`);
+ const video=$('filmVideo'),ghost=$('filmGhost'),nameInput=$('filmName'),ghostSave=$('filmGhostSave');
+ const videoLabel=T('导出视频','Export video'),ghostLabel=T('导出影子文件','Export ghost file');
+ video.querySelector('span').textContent=videoLabel;
+ ghost.querySelector('span').textContent=ghostLabel;
+ $('filmBack').setAttribute('aria-label',T('返回分享选项','Back to sharing options'));
+ $('filmNameLabel').textContent=T('车手昵称','Driver nickname');
+ nameInput.placeholder=T('输入昵称','Enter nickname');
+ ghostSave.textContent=T('保存影子文件','Save ghost file');
+ for(const event of ['contextmenu','selectstart','dragstart'])nameInput.addEventListener(event,e=>e.stopPropagation());
+ nameInput.oninput=()=>{
+  nameInput.removeAttribute('aria-invalid');
+  $('filmDetails').textContent=nameHint
+ };
+ const nameHint=T('昵称会写入影子文件。','Your nickname will be included in the file.');
+ // Video captures the WebGL canvas and game audio, never the HTML controls.
  function releaseDownload(){
   if(save.hasAttribute('href')){
    const url=save.href;
@@ -398,33 +420,66 @@
   }
   save.hidden=true
  }
- function filmDialog(title,details,options=false){
+ function filmDialog(title,details,mode='notice'){
+  const options=mode==='video',choosing=mode==='choose',typing=mode==='name';
   sheet.hidden=false;
   $('filmTitle').textContent=title;$('filmDetails').textContent=details;
+  $('filmBack').hidden=!shareGhost||choosing||mode==='notice';
+  video.hidden=ghost.hidden=!choosing;
+  $('filmNameLabel').hidden=nameInput.hidden=ghostSave.hidden=!typing;
   $('filmFull').hidden=!options;
   $('filmFrom').hidden=!options||at<.1||tape.duration-at<rates[rate]*.6;
+  sheet.querySelector('section').scrollTop=0;
   buttons();schedule();
-  (options?$('filmFull'):save.hidden?$('filmClose'):save).focus({preventScroll:true})
+  (choosing?video:typing?nameInput:options?$('filmFull'):save.hidden?$('filmClose'):save).focus({preventScroll:true})
  }
  function closeDialog(){
+  nameInput.value='';nameInput.removeAttribute('aria-invalid');
   sheet.hidden=true;releaseDownload();buttons();schedule();
   exportButton.focus({preventScroll:true})
  }
  $('filmClose').onclick=closeDialog;
  sheet.onclick=e=>{if(e.target===sheet)closeDialog()};
- exportButton.title=T('导出视频','Export video');
- exportButton.onclick=()=>{
-  if(!active()||recording||drag)return;
+ function choices(){
+  const text=shareGhost.name?T('车手 · ','Driver · ')+shareGhost.name:
+   T('选择要分享的格式。','Choose a format.');
+  filmDialog(exportButton.title,text,'choose')
+ }
+ function saveGhost(){
+  try{
+   const nickname=KartPortable.name(shareGhost.name||nameInput.value);
+   shareGhost.save(nickname);
+   shareGhost.name=nickname;
+   closeDialog()
+  }catch(error){
+   if(error.message==='name'&&!nameInput.hidden){
+    $('filmDetails').textContent=T('请输入 2–16 个汉字、字母、数字、下划线或短横线。','Use 2–16 letters, digits, underscores or hyphens.');
+    nameInput.setAttribute('aria-invalid','true');nameInput.focus()
+   }else $('filmDetails').textContent=T('影子文件未能保存，请重试。','Could not save the ghost. Please try again.')
+  }
+ }
+ function videoOptions(){
   if(!window.KartFilm?.supported()){
-   filmDialog(T('无法导出视频','Video export unavailable'),T('此浏览器不支持录制游戏画面，请尝试新版 Chrome、Edge 或 Safari。','This browser cannot record the game. Try a recent Chrome, Edge or Safari.'));
+   filmDialog(T('无法导出视频','Video export unavailable'),T('请使用支持录制的浏览器，如新版 Chrome、Edge 或 Safari。','Try a recent Chrome, Edge or Safari to record video.'),'unsupported');
    return
   }
   const n=rates[rate],audio=muted?T('静音','muted'):T('游戏音效','game audio');
   $('filmFull').querySelector('b').textContent=stamp(tape.duration/n);
   $('filmFrom').querySelector('b').textContent=stamp((tape.duration-at)/n);
-  filmDialog(exportButton.title,n+'× · '+audio+T('。按当前倍速实时录制，可切换视角或提前结束。请保持本页在前台。','. Records in real time. Switch views or finish early. Keep this tab in front.'),true);
+  filmDialog(videoLabel,n+'× · '+audio+T('。录制中可切换视角，记得保持页面在前台。','. Switch views while recording. Keep this tab in front.'),'video');
   KartFilm.prepare()
+ }
+ exportButton.onclick=()=>{
+  if(!active()||recording||drag||!sheet.hidden)return;
+  if(shareGhost)choices();else videoOptions()
  };
+ $('filmBack').onclick=choices;
+ video.onclick=videoOptions;
+ ghost.onclick=()=>{
+  if(shareGhost.name)saveGhost();
+  else filmDialog(ghostLabel,nameHint,'name')
+ };
+ ghostSave.onclick=saveGhost;
  function releaseFilm(job){
   recording=null;panel.removeAttribute('data-recording');$('filmProgress').hidden=true;
   at=job.position;playing=job.playing;view.reset();buttons();draw(0);schedule()
@@ -478,15 +533,19 @@
   cancelAnimationFrame(frame);
   recording?.encoder?.cancel();recording=pinch=null;releaseDownload();
   exportButton.hidden=menu.hidden=sheet.hidden=$('filmProgress').hidden=true;panel.removeAttribute('data-recording');
+  shareGhost=null;nameInput.value='';nameInput.removeAttribute('aria-invalid');
+  $('filmDetails').textContent='';
   showLap(null);setDetails(false);
   drag=tape=view=result=backToResults=null;panel.hidden=true;sound.stop()
  }
  back.onclick=()=>{if(active()&&!recording){const done=backToResults;stop();done()}};
  function keyboard(e){
   if(!sheet.hidden){
+   if(e.isComposing)return;
+   if(e.target===nameInput&&e.key==='Enter'){e.preventDefault();if(!e.repeat)saveGhost();return}
    if(e.code==='Escape'){e.preventDefault();closeDialog()}
    if(e.code==='Tab'){
-    const items=Array.from(sheet.querySelectorAll('button:not([hidden]),a[href]'));
+    const items=Array.from(sheet.querySelectorAll('button:not([hidden]),input:not([hidden]),a[href]'));
     const i=items.indexOf(document.activeElement);
     e.preventDefault();items[(i+(e.shiftKey?-1:1)+items.length)%items.length].focus()
    }
@@ -528,6 +587,9 @@
  function start(args){
   stop();
   tape=args.tape;view=args.view;seat=args.player;result=args.state;muted=args.muted;backToResults=args.back;
+  shareGhost=args.shareGhost?{...args.shareGhost}:null;
+  exportButton.title=shareGhost?T('分享回放','Share replay'):videoLabel;
+  exportButton.setAttribute('aria-label',exportButton.title);
   showLap(args.single,args.boardRow,args.fromPage);
   shot=Number(shots.find(btn=>!btn.hidden).dataset.shot);
   at=Math.max(0,Math.min(args.startAt||0,tape.duration));

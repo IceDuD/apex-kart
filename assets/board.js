@@ -1,5 +1,5 @@
-// The room host owns the shared board. Local laps stay in this browser
-// until a driver explicitly submits one, with or without its trajectory.
+// Shared scores are posted explicitly to the room host. File exchanges and
+// offline scores belong to a separate on-device leaderboard.
 (() => {
 'use strict';
 const $=id=>document.getElementById(id), T=window.kartT;
@@ -8,7 +8,7 @@ const back=$('boardBack'), me=$('boardMe'), close=$('boardClose');
 const clock=ms=>RaceTiming.time(ms/1000);
 const sourceName=s=>s==='trial'?T('计时赛','Time trial'):s==='online'?T('多人对战','Multiplayer'):T('AI 对战','Race AI');
 const pocket=new Map(),runs=new WeakMap();
-const postLabel=()=>mode==='race'?T('上传成绩','Post race'):T('上传圈速','Post lap');
+const postLabel=()=>localOnly?T('保存成绩','Save result'):mode==='race'?T('上传成绩','Post race'):T('上传圈速','Post lap');
 const raceKey=sim=>'apex.raceTotal.'+sim.rules+'.'+sim.recordId;
 const ms=t=>Math.round(t*1000);
 const faster=(a,b)=>a&&(!b||a.timeMs<b.timeMs||a.timeMs===b.timeMs&&a.ghost&&!b.ghost);
@@ -63,7 +63,7 @@ const errors={
  rules:T('游戏版本不同，请刷新并使用同版服务器。','Version mismatch. Refresh and use a matching server.'),
  ghost:T('回放不完整，可取消附带回放再上传。','Incomplete replay. Try posting without the replay.'),
  limit:T('请求过多或存储已满，请稍后重试。','Too many requests or no space left. Try again later.'),
- storage:T('请允许浏览器保存账号后再上传。','Allow browser storage to save your local account first.'),
+ storage:T('请检查浏览器存储权限和剩余空间。','Check browser storage permissions and free space.'),
  unavailable:T('无法连接排行榜，请检查游戏服务器。','Cannot reach the leaderboard. Check the game server.'),
  playback:T('无法播放这段回放，请刷新榜单再试。','Cannot play this replay. Refresh the board and retry.')
 };
@@ -137,29 +137,102 @@ function empty(heading,copy){
  box.append(icon('trophy'),make('strong','',heading),make('p','',copy));
  return box
 }
+// File imports live only in this browser. Never use a file nickname as a
+// server credential, or claim a remote name while reading a replay.
+const P=KartPortable, friends=KartFriends;
+const localIdentityKey='apex.friends.name',preferredKey='apex.export.name';
+let localOnly=true,preferLocal=false,server=null;
+function savedName(key){
+ try{return P.name(localStorage.getItem(key))}catch{return ''}
+}
+function rememberName(value){
+ try{localStorage.setItem(preferredKey,P.name(value))}catch{}
+}
+function nickname(){
+ return session?.name||savedName(localIdentityKey)||savedName(preferredKey)
+}
+function selectScope(local){
+ localOnly=local||!server;
+ accountKey=localOnly?null:server.key;
+ const name=savedName(localIdentityKey);
+ session=localOnly?(name?{name}:null):identify();
+ if(session)rememberName(session.name);
+ shareRoot=localOnly?null:server.shareRoot
+}
+function download(data,filename){
+ const link=make('a');
+ link.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:'application/json'}));
+ link.download=filename;
+ document.body.append(link);
+ try{link.click()}finally{
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+ }
+}
+function shareFile(entry,owner){
+ if(!entry?.ghost)return;
+ return {name:owner||nickname(),save(value){
+  const record={...entry,name:P.name(owner||value)};
+  const file=P.ghostFile(record);
+  download(file,P.fileName(record));
+  if(!owner)rememberName(record.name)
+ }}
+}
+function shareRace(sim,replay){
+ const race=runs.get(replay);
+ if(race)return shareFile({...race,track:sim.id,mode:'race'})
+}
+function enterName(label,copy,action,onSubmit,prev){
+ title(label,prev);
+ const form=make('form','fileNameForm');
+ const input=field('boardName','text',T('输入昵称','Driver nickname'));
+ const send=button('boardSubmit',action);
+ send.type='submit';
+ form.append(make('p','accountNote',copy),input,send);
+ body.append(form);
+ form.onsubmit=e=>{
+  e.preventDefault();
+  try{onSubmit(P.name(input.value))}catch(err){notify(err);input.focus()}
+ };
+ input.focus()
+}
+function exportTrial(sim){
+ const ghost=KartTape.exportGhost(sim);
+ if(!ghost)return;
+ const entry={track:sim.id,mode:'trial',source:'trial',timeMs:ms(KartTape.best(sim)),ghost};
+ const share=shareFile(entry);
+ if(share.name){
+  try{share.save(share.name);return}catch{}
+ }
+ ++requestId;origin='run';working(false);
+ if(!dialog.open)dialog.showModal();
+ enterName(T('导出影子','Export ghost'),T('昵称会随影子一起分享。','Your nickname travels with this ghost.'),
+  T('保存影子文件','Save ghost file'),name=>{share.save(name);dismiss()})
+}
+function openBoardView(local,run){
+ selectScope(local);
+ return run?upload(run):list()
+}
 async function open(sim,category,run){
  track=sim.id;mode=category;page=0;origin=run?'run':'lobby';
  const id=++requestId;
- session=null;working(false);
- title(run?postLabel():T('竞速排行榜','Leaderboard'));
+ session=null;server=null;working(false);
+ title(run?T('保存成绩','Save result'):T('竞速排行榜','Leaderboard'));
  if(!dialog.open)dialog.showModal();
+ if(!/^https?:$/.test(location.protocol)||location.hostname.endsWith('.github.io')){
+  return openBoardView(true,run)
+ }
  body.append(make('p','boardLoading',T('正在连接…','Connecting…')));
  try{
-  if(!/^https?:$/.test(location.protocol)||location.hostname.endsWith('.github.io'))throw Error('static');
   const info=await api('/info?board=1');
   if(!visible(id))return;
-  if(!info.leaderboard||!info.boardId)throw Error('unavailable');
-  if(info.rules!==sim.rules)throw Error('rules');
-  shareRoot=info.urls?.[0]||(!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)?location.origin:null);
-  accountKey='apex.driver.'+info.boardId;
-  session=identify();
-  if(run)upload(run);else list()
- }catch(err){
-  if(!visible(id))return;
-  body.replaceChildren(empty(T('需要连接游戏服务器','Connect to a game server'),
-   err.message==='rules'?errors.rules:T('请双击「启动游戏.cmd」，或打开房主分享的游戏地址。同一台服务器上的朋友可以互看成绩和回放。','Use the game launcher or your host’s game link. Drivers on the same server share a leaderboard and replays.')));
-  if(err.message!=='static')body.append(button('boardSoft',T('重新连接','Retry'),()=>open(sim,category,run)))
+  if(!info.leaderboard||!info.boardId||info.rules!==sim.rules)throw Error('unavailable');
+  const shareRoot=info.urls?.[0]||(!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)?location.origin:null);
+  server={key:'apex.driver.'+info.boardId,shareRoot};
+ }catch{
+  if(!visible(id))return
  }
+ return openBoardView(preferLocal,run)
 }
 function post(sim,source,car,replay,trial){
  if(source!=='trial'){
@@ -204,14 +277,14 @@ async function watch(row,b){
  const id=++requestId;
  b.disabled=true;msg.textContent=T('载入回放…','Loading replay…');
  try{
-  const {ghost}=await api('/api/replay?id='+encodeURIComponent(row.id));
+  const ghost=localOnly?await friends.replay(row.id):(await api('/api/replay?id='+encodeURIComponent(row.id))).ghost;
   if(!visible(id))return;
   const sim=Sim.forTrack(row.track),duel=row.mode==='race';
   const lap=duel?KartTape.readRaceFilm(sim,ghost):KartTape.readBoardGhost(sim,ghost);
   // A rival may finish later, so the film may outlast the posted time.
   const time=duel?lap?.state.cars[lap.player].finish:lap?.duration;
   if(ms(time)!==row.timeMs||(!duel&&lap.mode!==row.mode))throw Error('playback');
-  const tape={duration:lap.duration,sample:t=>lap.track.sample(t)};
+  const tape={duration:lap.duration,sample:t=>lap.track.sample(t),shareGhost:shareFile({...row,ghost},row.name)};
   if(duel)Object.assign(tape,{state:lap.state,player:lap.player});
   const scroll=dialog.scrollTop;
   msg.textContent='';dialog.close();
@@ -230,7 +303,7 @@ async function profile(name){
  heading.append(make('strong','',name));
  body.append(heading);
  try{
-  const player=await api('/api/player?name='+encodeURIComponent(name));
+  const player=localOnly?await friends.profile(name):await api('/api/player?name='+encodeURIComponent(name));
   if(!visible(id))return;
   heading.firstChild.textContent=player.name;
   heading.append(make('small','',T(player.records.length+' 项最佳成绩',player.records.length+' personal bests')));
@@ -272,6 +345,151 @@ async function copyBoard(b){
   msg.replaceChildren(input);input.select()
  }
 }
+function fileTools(){
+ const bar=make('div','boardFiles');
+ if(server){
+  const picker=make('select');picker.id='boardScope';
+  picker.setAttribute('aria-label',T('选择榜单','Leaderboard source'));
+  picker.add(new Option(T('共享榜','Shared'),'host',false,!localOnly));
+  picker.add(new Option(T('本机榜','Local'),'local',false,localOnly));
+  picker.onchange=()=>{preferLocal=picker.value==='local';page=0;openBoardView(preferLocal)};
+  bar.append(picker)
+ }else bar.append(make('strong','',T('本机榜','Local')));
+ const input=make('input');
+ input.id='boardFile';input.type='file';input.hidden=true;input.accept='.json,application/json';
+ const loadFile=button('',T('导入文件','Import'),()=>input.click(),'uploadLap');
+ loadFile.id='boardImport';loadFile.title=T('导入排行榜或影子文件','Import a leaderboard or ghost');
+ input.onchange=()=>{
+  const file=input.files?.[0];input.value='';
+  if(file)return readImport(file)
+ };
+ const saveFile=button('',T('导出全榜','Export all'),()=>exportBoard(saveFile),'saveBoard');
+ saveFile.id='boardExport';
+ saveFile.title=T('导出所有赛道的成绩和已分享的回放','All tracks, including shared replays');
+ bar.append(input,loadFile,saveFile);
+ return bar
+}
+async function exportBoard(b){
+ const id=requestId;
+ b.disabled=true;
+ msg.textContent=T('正在打包成绩与回放…','Preparing scores and replays…');
+ try{
+  let data;
+  if(localOnly){
+   data=await friends.exportAll()
+  }else{
+   const response=await fetch('/api/board-export',{mode:'same-origin',cache:'no-store',redirect:'error'});
+   if(!response.ok||!response.headers.get('content-type')?.includes('application/json'))
+    throw Error(response.status===429?'limit':'unavailable');
+   data=await response.blob()
+  }
+  if(!visible(id))return;
+  download(data,'Apex-'+(localOnly?'Local':'Shared')+'-Leaderboard.json');
+  msg.textContent=''
+ }catch(err){if(visible(id))notify(err)}
+ finally{b.disabled=false}
+}
+function importError(err){
+ const messages={
+  invalid:T('请选择排行榜或影子文件。','Choose a leaderboard or ghost file.'),
+  name:T('文件中的昵称无效。','The file contains an invalid nickname.'),
+  rules:T('这份成绩使用了不同的比赛规则。','Different racing rules.'),
+  ghost:T('回放不完整，或与成绩不符。','Replay is incomplete or does not match the time.'),
+  track:T('影子与当前赛道版本不匹配。','Track version mismatch.'),
+  limit:T('文件过大，或合并后超过榜单容量。','File or combined leaderboard is too large.')
+ };
+ if(err.message==='storage'){notify(err);return}
+ msg.textContent=Object.hasOwn(messages,err.message)?messages[err.message]:messages.invalid
+}
+async function readImport(file){
+ const id=++requestId;
+ const label=T('导入本机榜','Import to local board');
+ title(label,list);
+ body.append(make('p','boardLoading',T('正在核对成绩…','Checking results…')));
+ try{
+  if(file.size>P.fileLimit)throw Error('limit');
+  const text=await file.text();
+  if(!visible(id))return;
+  let rows;
+  try{rows=P.read(text)}
+  catch(err){
+   if(err.message!=='name')throw err;
+   const raw=JSON.parse(text.replace(/^\uFEFF/,''));
+   if(raw.nickname!==undefined||!['apex-kart-race','apex-kart-ghost'].includes(raw.format))throw err;
+   enterName(label,T('这段影子没有署名，请填写车手昵称。','This ghost is unsigned. Enter the driver’s nickname.'),
+    T('预览成绩','Preview result'),name=>previewImport(P.read(text,name)),list);
+   return
+  }
+  await previewImport(rows)
+ }catch(err){
+  if(!visible(id))return;
+  body.replaceChildren();importError(err)
+ }
+}
+async function previewImport(rows){
+ const id=++requestId;
+ title(T('导入本机榜','Import to local board'),list);
+ if(!rows.length){body.append(empty(T('榜单是空的','Empty leaderboard'),T('换一份文件试试。','Try another file.')));return}
+ try{
+  const plan=await friends.plan(rows);
+  if(!visible(id))return;
+  const first=rows[0],single=rows.length===1;
+  if(single){
+   body.append(stamp(Sim.forTrack(first.track),first));
+   if(first.mode==='race')body.append(splits(first.lapsMs))
+  }
+  const count=rows.filter(r=>r.ghost).length;
+  const card=make('div','importCard');
+  card.append(make('strong','',single?first.name:T(rows.length+' 条成绩',rows.length+' results')),
+   make('span','',T(count+' 段回放',count+' replays')));
+  const changes=make('div','importChanges');
+  for(const [value,label] of [[plan.added,T('新增','New')],[plan.improved,T('刷新','Faster')],
+    [plan.attached,T('补回放','Replays')],[plan.skipped,T('跳过','Skipped')]]){
+   const part=make('div');
+   part.append(make('b','',value),make('small','',label));
+   changes.append(part)
+  }
+  const hint=make('p','accountNote',T('同名车手保留更快的成绩。导入只影响本机榜。','Keeps the fastest result per nickname on this device only.'));
+  const changed=plan.added+plan.improved+plan.attached>0;
+  const confirm=button('boardSubmit',changed?T('确认导入','Import'):T('查看本机榜','View local board'),async()=>{
+   if(busy)return;
+   working(true);confirm.disabled=true;
+   try{
+    if(changed)await friends.commit(rows);
+    if(!visible(id))return;
+    preferLocal=true;selectScope(true);
+    const target=rows.find(r=>r.track===track&&r.mode===mode)||first;
+    track=target.track;mode=target.mode;page=0;
+    working(false);list()
+   }catch(err){if(visible(id))importError(err)}
+   finally{working(false);confirm.disabled=false}
+  });
+  confirm.id='boardConfirm';
+  const panel=make('div','importPanel');
+  panel.append(card,changes,hint,confirm);body.append(panel);
+  confirm.focus({preventScroll:true})
+ }catch(err){if(visible(id))importError(err)}
+}
+async function saveLocal(payload,name){
+ const active=savedName(localIdentityKey);
+ if(active&&active!==name)throw Error('taken');
+ const row=P.row({...payload,name});
+ if(!active){
+  try{localStorage.setItem(localIdentityKey,name)}catch{throw Error('storage')}
+ }
+ let report;
+ try{report=await friends.commit([row])}
+ catch(err){
+  if(!active&&savedName(localIdentityKey)===name){
+   try{localStorage.removeItem(localIdentityKey)}catch{}
+  }
+  throw err
+ }
+ session={name};rememberName(name);
+ const player=await friends.profile(name);
+ const record=player.records.find(r=>r.track===track&&r.mode===mode);
+ return {record,status:report.skipped?'slower':report.attached?'attached':'posted'}
+}
 async function list(){
  const id=++requestId;
  title(T('竞速排行榜','Leaderboard'));
@@ -300,20 +518,22 @@ async function list(){
  tools.append(segmented(),search);
  const table=make('div','boardRows');
  const note=make('div','boardNote');
- const helper=local?T('点击昵称，查看该车手的所有记录。','Select a driver to see their records.')
+ const helper=localOnly?T('可导入整份榜单或单个影子文件。','Import a leaderboard or a ghost file.')
+  :local?T('点击昵称，查看该车手的所有记录。','Select a driver to see their records.')
   :mode==='trial'?T('跑完有效圈后，在计时暂停页上传。','Complete a valid lap, then pause to post it.')
   :T('跑完三圈后，在成绩页上传总用时。','Finish all three laps to post your race time.');
  note.append(make('span','',helper));
  if(shareRoot)note.append(button('',T('复制榜单链接','Copy link'),e=>copyBoard(e.currentTarget)));
- body.append(hero,tools,table,note);
+ body.append(hero,fileTools(),tools,table,note);
  table.append(make('p','boardLoading',T('读取成绩…','Loading results…')));
  try{
-  const data=await api('/api/board?track='+track+'&mode='+mode+'&limit='+pageSize+'&offset='+page*pageSize);
+  const data=localOnly?await friends.list(track,mode,page*pageSize,pageSize):await api('/api/board?track='+track+'&mode='+mode+'&limit='+pageSize+'&offset='+page*pageSize);
   if(!visible(id))return;
   if(page&&!data.rows.length){page=0;return list()}
   table.replaceChildren();
   if(!data.rows.length){
-   table.append(empty(T('等待第一位车手','Set the first time'),local?
+   table.append(empty(T('等待第一位车手','Set the first time'),localOnly?
+    T('跑出自己的成绩，或导入好友发来的文件。','Set a time or import a friend’s file.'):local?
     T('可以上传本机最佳成绩，留下你的第一条记录。','Post your local best to start the board.'):
     T('这条赛道还没有人上传这个组别的成绩。','No results posted in this category yet.')))
   }else{
@@ -372,20 +592,26 @@ function upload(options){
   lap=options[select.selectedIndex];
   const next=stamp(sim,lap);preview.replaceWith(next);preview=next;
   ghost=lap.getGhost?lap.getGhost():lap.ghost;
-  check.checked=false;check.disabled=!ghost;
-  explanation.textContent=!ghost?T('没有完整回放，仅上传成绩。','Replay unavailable. Time only.')
+  check.checked=localOnly&&!!ghost;check.disabled=!ghost;
+  explanation.textContent=!ghost?T('回放不完整，仅保存成绩。','Replay unavailable. Time only.')
+   :localOnly?T('保留回放，导出榜单时可一起分享。','Keep this replay for playback and sharing.')
    :mode==='race'?T('公开两车的整场轨迹和成绩，不含对手昵称。','Shares both karts’ paths and times. Your rival stays anonymous.')
    :T('其他人可以观看你这一圈的走线。','Other drivers can watch your line on this lap.')
  }
  select.onchange=choose;
  const identity=field('boardName','text',T('输入固定昵称','Choose a permanent nickname'));
+ if(!session)identity.value=savedName(preferredKey);
  const hint=make('small','accountNote');hint.id='accountNote';
  identity.setAttribute('aria-describedby','accountNote');
  const send=button('boardSubmit','');send.type='submit';send.id='boardSend';
  function accountUI(){
   if(session){identity.value=session.name;identity.readOnly=true}
-  hint.textContent=session?T('昵称和成绩将在当前服务器公开。更快的成绩会替换旧记录及回放。','Your name and time will be public on this server. A faster time replaces the old time and replay.')
-   :T('2–16 个字，可用汉字、字母、数字、下划线或短横线。昵称和成绩公开。昵称唯一，确认后不可改。清除本站数据会失去账号。','Use 2–16 letters, digits, underscores or hyphens. Your name and time are public. Names are unique and permanent. Clearing site data removes account access.');
+  if(localOnly){
+   hint.textContent=session?T('保存至本机榜。','Saves to your local board.'):T('首次保存后，本机昵称固定。','Your local name is permanent once saved.');
+   send.textContent=T('保存到本机榜','Save locally');return
+  }
+  hint.textContent=session?T('昵称和成绩会显示在共享榜上。','Your name and time will be visible on the shared board.')
+   :T('昵称和成绩公开。昵称确认后不可改，清除网站数据会失去账号。','Names and times are public. Your name is permanent. Clearing site data removes account access.');
   send.textContent=session?postLabel():T('确认昵称并上传','Claim name and post')
  }
  const label=make('label','driverLabel',T('车手昵称','Driver nickname'));label.htmlFor=identity.id;
@@ -401,31 +627,37 @@ function upload(options){
   const token=++requestId;
   const payload={rules:sim.rules,mode,source:lap.source,timeMs:lap.timeMs,track};
   if(mode==='race')payload.lapsMs=lap.lapsMs;
-   if(check.checked&&ghost)payload.ghost=ghost;
+  if(check.checked&&ghost)payload.ghost=ghost;
   msg.textContent='';
   working(true);send.disabled=check.disabled=select.disabled=identity.disabled=true;
-  send.textContent=T('上传中…','Posting…');
+  send.textContent=localOnly?T('保存中…','Saving…'):T('上传中…','Posting…');
   try{
-   const previous=identify();
-   if(previous&&previous.token!==session?.token){
-    session=previous;accountUI();
-    msg.textContent=T('此浏览器已有账号，请确认后再上传。','An account was created in another tab. Confirm before posting.');
-    return
+   let result;
+   if(localOnly)result=await saveLocal(payload,name);
+   else{
+    const previous=identify();
+    if(previous&&previous.token!==session?.token){
+     session=previous;accountUI();
+     msg.textContent=T('此浏览器已有账号，请确认后再上传。','An account was created in another tab. Confirm before posting.');
+     return
+    }
+    if(!session){
+     // Check storage before reserving a name. Never put the token in a URL.
+     try{
+      const test=accountKey+'.probe';
+      localStorage.setItem(test,'0'.repeat(256));localStorage.removeItem(test)
+     }catch{throw Error('storage')}
+     session=await api('/api/register',{name});
+     try{localStorage.setItem(accountKey,JSON.stringify(session))}catch{throw Error('storage')}
+    }
+    if(!visible(token))return;
+    result=await api('/api/lap',payload,session.token);
+    rememberName(session.name);
    }
-   if(!session){
-    // Check storage before reserving a name. Never put the token in a URL.
-    try{
-     const test=accountKey+'.probe';
-     localStorage.setItem(test,'0'.repeat(256));localStorage.removeItem(test)
-    }catch{throw Error('storage')}
-    session=await api('/api/register',{name});
-    try{localStorage.setItem(accountKey,JSON.stringify(session))}catch{throw Error('storage')}
-   }
-   if(!visible(token))return;
-   const {status,record}=await api('/api/lap',payload,session.token);
+   const {status,record}=result;
    if(!visible(token))return;
    const done=make('div','boardDone');done.id='boardSuccess';
-   const title=status==='slower'?T('已保留榜上最佳','Best result kept'):status==='attached'?T('已补上回放','Replay added'):T('成绩已上传','Result posted');
+   const title=status==='slower'?T('已保留榜上最佳','Best result kept'):status==='attached'?T('已补上回放','Replay added'):localOnly?T('已保存到本机榜','Saved locally'):T('成绩已上传','Result posted');
    done.append(icon('trophy'),make('h4','',title),make('p','',record.name+'  ·  '+T('第 '+record.rank+' 名','Rank '+record.rank)),
     make('strong','',clock(record.timeMs)),make('p','',courses[track][0]+' · '+sourceName(record.source)+' · '+(record.hasGhost?T('含回放','Replay available'):T('仅成绩','Time only'))));
    const end=button('boardSubmit',fromList?T('查看榜单','View board'):T('完成','Done'),fromList?()=>{page=0;list()}:dismiss);
@@ -436,5 +668,5 @@ function upload(options){
   }
  }
 }
-window.KartBoard={init,get open(){return dialog.open},close:dismiss,show:open,post,keepRace};
+window.KartBoard={init,get open(){return dialog.open},close:dismiss,show:open,post,keepRace,shareRace,exportTrial};
 })();
