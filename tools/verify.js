@@ -80,7 +80,7 @@ const watchdog=setTimeout(()=>{console.error('Timed out');process.exit(1)},10000
   const lan=boot({}),pub=boot({PUBLIC_ORIGIN:origin+'/'}),prod=boot({NODE_ENV:'production'});
   assert.throws(()=>boot({PUBLIC_ORIGIN:origin+'/wrong-path'}));
   const files=['index.html','manifest.webmanifest','sw.js',...[
-    'pwa.js','pwa.css','apple-touch-icon.png','icon-192.png','icon-512.png',
+    'pwa.js','app-nav.js','pwa.css','apple-touch-icon.png','icon-192.png','icon-512.png',
     'mark.svg','style.css','race.css','app.js','lang.js','peer.js','match.js','netplay.js','bindings.js','touch-layout.js','touch.js','touch.css','island.js','karts.js','render.js',
     'rivals.js','road.js','sim.js','sound.js','timing.js','worlds.js','alpine.webp','canyon.webp',
     'circuit.webp','coast.webp','dusk.webp','neon.webp','sunset.webp','phone-zh.webp','phone-en.webp','duel.js','duel.webp','grid.webp',

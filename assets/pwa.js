@@ -6,15 +6,33 @@ const $=s=>document.querySelector(s), T=window.kartT;
 const root=document.documentElement;
 const installed=()=>navigator.standalone===true||
  ['standalone','fullscreen','minimal-ui'].some(mode=>matchMedia('(display-mode: '+mode+')').matches);
-const standalone=installed();
+const androidApp=root.dataset.androidApp==='true';
+const standalone=androidApp||installed();
 const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||
  (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const launch=new URL(location.href).searchParams.get('launch')==='app';
 const entry=$('#appBadge'),dialog=$('#appPanel'),action=$('#appAction');
 const secure=window.isSecureContext&&/^https?:$/.test(location.protocol);
 const supported=secure&&'serviceWorker' in navigator;
-const touch=apple||matchMedia('(pointer:coarse)').matches;
-let running=standalone,installer=null,registration,cache='loading',attempt=0;
+const hint=$('#iosHint'),done=$('#iosDone');
+const hideKey='apex.iosHint.dismissed';
+let running=standalone||launch,registration,cache='loading',attempt=0,muted=false;
+try{muted=localStorage.getItem(hideKey)==='1'}catch{}
+const eligible=()=>secure&&apple&&!running&&!androidApp&&!muted&&!installed();
+function dismiss(){
+ muted=true;hint.hidden=true;
+ try{localStorage.setItem(hideKey,'1')}catch{}
+ if(dialog.open)dialog.close();
+ describe()
+}
+$('#iosDismiss').onclick=done.onclick=dismiss;
+$('#iosHow').onclick=()=>{describe();dialog.showModal()};
+if(standalone&&apple){
+ // Some engines share storage. iOS may instead isolate the home-screen app.
+ try{localStorage.setItem(hideKey,'1')}catch{}
+}
+window.addEventListener('storage',e=>{if(e.key===hideKey&&e.newValue==='1'){muted=true;describe()}});
+
 if(standalone||launch){
  root.classList.add('appLaunch');
  document.querySelector('meta[name="theme-color"]').content='#0c1328';
@@ -33,46 +51,38 @@ function describe(){
   unsupported:[T('当前仅支持在线游玩','Online play only'),T('请使用支持离线存储的浏览器打开安全网址。','Open the HTTPS version in a browser with offline storage.')]
  };
  const [state,detail]=states[cache];
- const installable=!!installer&&!running;
- const showSteps=!running&&(apple||!installable);
- entry.hidden=!secure||!(touch||running||installer);
+ const showSteps=eligible()&&!offline;
+ hint.hidden=!showSteps;
+ done.hidden=!showSteps;
+ entry.hidden=androidApp||!secure||(!showSteps&&!running);
  root.dataset.appState=cache;
  $('#appCaption').textContent=updating?T('有新版本','Update available'):
-  running||offline?(cache==='loading'?T('准备离线','Saving tracks'):state):
+  !showSteps?(cache==='loading'?T('准备离线','Saving tracks'):state):
    T('添加到主屏幕','Add to Home Screen');
- $('#appTitle').textContent=running?T('离线游玩','Offline play'):T('添加到主屏幕','Add to Home Screen');
- $('#appIntro').textContent=running?T('从主屏幕打开，直接进入发车大厅。','Launch straight into Race Setup from your Home Screen.'):
+ $('#appTitle').textContent=!showSteps?T('离线游玩','Offline play'):T('添加到主屏幕','Add to Home Screen');
+ $('#appIntro').textContent=!showSteps?T('从主屏幕打开，直接进入发车大厅。','Launch straight into Race Setup from your Home Screen.'):
   T('轻点桌面图标，横屏直达发车大厅。','Go straight to Race Setup in landscape from your Home Screen.');
  const steps=$('#appSteps');
  steps.replaceChildren();
  steps.hidden=!showSteps;
  if(showSteps){
-  const lines=apple?[
+  const lines=[
    T('在 Safari 中轻点「分享」，选择「添加到主屏幕」。','In Safari, tap Share, then Add to Home Screen.'),
    T('如有「作为网页 App 打开」，保持开启并轻点「添加」。','Keep Open as Web App on if shown, then tap Add.'),
-  ]:[T('打开浏览器菜单，选择「安装应用」或「添加到主屏幕」。','Open the browser menu. Choose Install app or Add to Home Screen.')];
+  ];
   lines.push(T('从新图标启动，首次联网等到「可离线游玩」。','Launch the icon online once and wait for “Offline ready”.'));
   for(const line of lines){const li=document.createElement('li');li.textContent=line;steps.append(li)}
  }
  $('#appState').textContent=updating?T('新版已下载','Update downloaded'):state;
  $('#appDetail').textContent=updating?T('关闭所有 APEX KART 窗口后重新打开，即可切换到新版。','Close all APEX KART windows and reopen to play the update.'):detail;
- action.textContent=installable?T('安装 APEX KART','Install APEX KART'):
-  cache==='missing'&&!offline?T('重新下载','Retry download'):T('知道了','Got it')
+ action.textContent=cache==='missing'&&!offline?T('重新下载','Retry download'):T('知道了','Got it')
 }
 entry.onclick=()=>{describe();dialog.showModal()};
 action.onclick=async()=>{
- if(installer&&!running){
-  const request=installer;installer=null;
-  try{await request.prompt();await request.userChoice}catch{}
-  dialog.close();describe()
- }else if(cache==='missing'&&navigator.onLine!==false){prepare(true)}
+ if(cache==='missing'&&navigator.onLine!==false){prepare(true)}
  else dialog.close()
 };
-window.addEventListener('beforeinstallprompt',e=>{
- if(!touch||running)return;
- e.preventDefault();installer=e;describe()
-});
-window.addEventListener('appinstalled',()=>{installer=null;running=true;describe()});
+window.addEventListener('appinstalled',()=>{running=true;dismiss()});
 
 // Confirm the actual cache on every launch. A home-screen app may have a
 // different storage container from the Safari tab it was installed from.
@@ -100,6 +110,7 @@ function watch(reg){
  follow();reg.addEventListener('updatefound',follow)
 }
 async function prepare(retry=false){
+ if(androidApp){cache='ready';describe();return}
  if(!supported){cache='unsupported';describe();return}
  const id=++attempt;
  cache='loading';describe();

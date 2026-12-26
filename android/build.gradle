@@ -1,0 +1,35 @@
+plugins {
+    id 'com.android.application' version '9.2.0'
+}
+
+// Keep generated web assets and APKs out of source control.
+if (project.hasProperty('apexOutput')) {
+    layout.buildDirectory.set(file(project.property('apexOutput')))
+}
+def web = layout.buildDirectory.dir('generated/game')
+def packGame = tasks.register('packGame', Exec) {
+    inputs.files(fileTree('../assets'), '../index.html', 'native.js', 'pack.js')
+    outputs.dir(web)
+    workingDir projectDir
+    commandLine 'node', 'pack.js', web.get().dir('assets').asFile, web.get().dir('res').asFile
+}
+android {
+    namespace 'io.github.icedud.apexkart.mobile'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'io.github.icedud.apexkart.mobile'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '0.1.0'
+    }
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = ['src']
+            res.srcDirs = ['res', web.get().dir('res').asFile]
+            assets.srcDirs = [web.get().dir('assets').asFile]
+        }
+    }
+}
+tasks.named('preBuild').configure { dependsOn(packGame) }

@@ -6,6 +6,7 @@
 <title>APEX KART · 双人卡丁车竞速</title>
 <meta name="description" content="APEX KART 双人在线卡丁车竞速。四条赛道，五档 AI，从尾流超车到三圈对战榜。观看双车回放，或在单人计时赛挑战自己的影子。">
 <meta name="theme-color" content="#ffffff">
+<meta name="apex-build" content="20261226-mobile-pwa-2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="APEX KART">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -15,9 +16,9 @@
 <link rel="preload" href="assets/lang.js?v=3" as="script">
 <link rel="icon" href="assets/mark.svg">
 <link rel="preload" href="assets/coast.webp" as="image" fetchpriority="high">
-<link rel="stylesheet" href="assets/style.css?v=8"><link rel="stylesheet" href="assets/race.css?v=11"><link rel="stylesheet" href="assets/review.css?v=8"><link rel="stylesheet" href="assets/board.css?v=3">
+<link rel="stylesheet" href="assets/style.css?v=9"><link rel="stylesheet" href="assets/race.css?v=11"><link rel="stylesheet" href="assets/review.css?v=8"><link rel="stylesheet" href="assets/board.css?v=3">
 <link rel="stylesheet" href="assets/touch.css?v=1">
-<link rel="stylesheet" href="assets/pwa.css?v=1">
+<link rel="stylesheet" href="assets/pwa.css?v=2">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -59,6 +60,14 @@
   <div class="navActions"><button type="button" class="langToggle" aria-label="切换至英文" data-en-label="Switch to Chinese"><svg class="ico" aria-hidden="true"><use href="#globe"/></svg><span lang="en" data-en="中文">English</span></button><a href="#start" class="launch"><span data-en="Enter Game">进入游戏 </span><svg class="ico"><use href="#down"/></svg></a></div>
  </div>
 </header>
+<aside id="iosHint" hidden aria-label="添加到主屏幕" data-en-label="Add to Home Screen">
+ <div class="hintInner">
+  <img src="assets/apple-touch-icon.png" alt="" width="40" height="40">
+  <div><strong>APEX KART</strong><span data-en="Full screen, straight to the grid.">独立全屏，直达发车大厅。</span></div>
+  <button type="button" id="iosHow" aria-haspopup="dialog" data-en="Add to Home Screen">添加到主屏幕</button>
+  <button type="button" id="iosDismiss" aria-label="不再提示" data-en-label="Dismiss permanently"><svg class="ico"><use href="#exit"/></svg></button>
+ </div>
+</aside>
 <main>
  <section id="overview" class="hero" data-scene="0" aria-label="APEX KART 竞速画廊" data-en-label="APEX KART gallery">
   <div class="art"><img class="live" src="assets/coast.webp" fetchpriority="high" alt="红色赛车漂过海岸公路，蓝色赛车紧随其后" data-en-alt="A red kart drifts along the coast with a blue kart close behind"><img src="assets/sunset.webp" alt="蓝色赛车在夕阳中开启加速" data-en-alt="A blue kart boosts into the sunset"><img src="assets/dusk.webp" alt="两辆卡丁车在夜色下并肩冲刺" data-en-alt="Two karts race side by side at night"></div>
@@ -224,6 +233,7 @@
    </section>
    <section data-show="online" hidden>
     <p id="lobbyText"></p>
+    <p id="offlineNotice" hidden data-en="You’re offline. Reconnect to race a friend, or play Race AI and Time Trial.">当前离线，可进行人机对战和单人计时。联网后即可与好友比赛。</p>
     <button class="action primary" id="create" data-en="Create Room">创建双人房间</button>
     <button class="action" id="join" data-en="Enter Room Code">输入房间号</button>
     <details id="lanGuide" hidden>
@@ -382,10 +392,10 @@
  <ol id="appSteps"></ol>
  <div class="appDownload"><span class="appSignal" aria-hidden="true"></span><div><strong id="appState" role="status"></strong><p id="appDetail"></p></div></div>
  <button class="action primary" id="appAction" type="button"></button>
+ <button id="iosDone" type="button" hidden data-en="Already added · Don’t remind me">已添加，不再提示</button>
 </dialog>
 <script src="assets/lang.js?v=3"></script>
 <script src="assets/rivals.js?v=9"></script><script src="assets/sim.js?v=12"></script><script src="assets/karts.js"></script><script src="assets/island.js"></script><script src="assets/road.js?v=4"></script><script src="assets/render.js?v=14"></script><script src="assets/sound.js?v=2"></script><script src="assets/worlds.js?v=3"></script><script src="assets/bindings.js?v=4"></script><script src="assets/touch-layout.js?v=1"></script><script src="assets/touch.js?v=1"></script><script src="assets/timing.js?v=5"></script><script src="assets/tape.js?v=10"></script><script src="assets/review.js?v=10"></script><script src="assets/match.js?v=3"></script><script src="assets/netplay.js?v=5"></script><script src="assets/peer.js?v=10"></script><script src="assets/portable.js?v=1"></script><script src="assets/friends.js?v=1"></script><script src="assets/board.js?v=3"></script><script src="assets/duel.js?v=1"></script><script src="assets/app.js?v=22"></script>
-<script src="assets/pwa.js?v=1"></script>
+<script src="assets/pwa.js?v=2"></script>
+<script src="assets/app-nav.js?v=1"></script>
 </body></html>
-    <p id="offlineNotice" hidden data-en="You’re offline. Reconnect to race a friend, or play Race AI and Time Trial.">当前离线，可进行人机对战和单人计时。联网后即可与好友比赛。</p>
-<meta name="apex-build" content="20261226-mobile-pwa-1">

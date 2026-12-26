@@ -2,7 +2,7 @@
 
 // Bump for every release, including changes to unversioned art or scripts.
 // Waiting workers activate after all tabs finish, never during a race.
-const BUILD='20261226-mobile-pwa-1';
+const BUILD='20261226-mobile-pwa-2';
 const root=new URL(self.registration.scope);
 const prefix='apex-kart:shell:'+root.pathname+':';
 const release=prefix+BUILD;
@@ -13,7 +13,7 @@ const files=new Set([
     'style.css','race.css','review.css','board.css','touch.css','pwa.css',
     'lang.js','rivals.js','sim.js','karts.js','island.js','road.js','render.js','sound.js',
     'worlds.js','bindings.js','touch-layout.js','touch.js','timing.js','tape.js','review.js',
-    'match.js','netplay.js','peer.js','portable.js','friends.js','board.js','duel.js','app.js','pwa.js',
+    'match.js','netplay.js','peer.js','portable.js','friends.js','board.js','duel.js','app.js','pwa.js','app-nav.js',
     // The track picker loads additional scenery on demand.
     'alpine.webp','canyon.webp','circuit.webp','coast.webp','dusk.webp','neon.webp','sunset.webp',
     'duel.webp','grid.webp'

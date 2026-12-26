@@ -535,3 +535,35 @@ html:lang(zh) #duelTitle{white-space:nowrap;font-size:min(4.25vw,58px);font-size
  #duel #duelFinal{padding-inline:10px}
  #duel #duelFull .ico{display:none}
 }
+
+/* On the Home Screen the system status area overlays the page. Float the
+   controls below it without resizing the hero or tying them to overscroll. */
+html.appNav{
+ --app-top:env(safe-area-inset-top,0px);
+ overscroll-behavior-y:none;
+ scroll-padding-top:var(--app-top)
+}
+html.appNav #overview{height:100svh;height:100dvh}
+html.appNav header{
+ position:fixed;inset:0 0 auto;
+ padding-top:var(--app-top);-webkit-backdrop-filter:saturate(1.9) blur(20px);
+ transform:translate3d(0,-101%,0);visibility:hidden;pointer-events:none
+}
+html.appNav.appNavOpen header{
+ transform:translate3d(0,0,0);visibility:visible;pointer-events:auto;
+ box-shadow:0 1px 0 #10183012,0 8px 26px #06132b12
+}
+html.appNav .navGrip{
+ position:fixed;z-index:5;top:var(--app-top);left:50%;transform:translateX(-50%);
+ width:76px;height:44px;touch-action:pan-y;-webkit-touch-callout:none;border-radius:22px
+}
+html.appNav .navGrip:before{
+ content:"";display:block;position:absolute;top:9px;left:50%;transform:translateX(-50%);
+ width:36px;height:5px;border-radius:8px;background:#ffffffe0;
+ box-shadow:0 1px 5px #0003,0 0 0 1px #12255429
+}
+html.appNav body:has(dialog[open],#race:not([hidden])) :is(header,.navGrip){display:none}
+@media(prefers-reduced-motion:no-preference){
+ html.appNav header{transition:transform .19s ease,visibility 0s .19s}
+ html.appNav.appNavOpen header{transition-delay:0s}
+}
