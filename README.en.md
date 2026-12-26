@@ -11,7 +11,7 @@
 
 <a href="https://icedud.github.io/apex-kart/?lang=en#start"><img src="./docs/race.webp" width="100%" alt="APEX KART gameplay. Click to open the game page."></a>
 
-> **Preview branch** — [Download the leaderboard preview](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/leaderboard.zip). Extract it and launch the server with `启动游戏.cmd` or `npm start` for shared boards. Open `index.html` to race offline and swap ghosts and standings. Website links lead to the stable version.
+> **Compare times with friends** — Export the full leaderboard or share a ghost with your nickname. [Download the game ZIP](https://github.com/IceDuD/apex-kart/archive/refs/heads/main.zip), extract it and open `index.html` to play offline. For shared LAN standings, run `启动游戏.cmd` or `npm start`.
 
 ## Boost now or save for Super Nitro?
 
@@ -30,7 +30,7 @@ At speed, the rear slides a little farther when you release drift. Countersteer 
   </tr>
 </table>
 
-**Preview · Boost strips** — Alpine Circuit and Neon City now have wider main roads at 15.4 m. Each shortcut entrance is just under two karts wide.
+**Boost strips** — Alpine Circuit and Neon City now have wider main roads at 15.4 m. Each shortcut entrance is just under two karts wide.
 
 Take the shortcut for an automatic boost that costs no nitro. On the strip, hitting a rail or another kart won’t slow you down or interrupt a nitro burst. The nitro timer keeps running. Braking or resetting still ends the burst. The distances above follow the main routes. Both routes count toward your lap and sector times.
 
@@ -105,13 +105,13 @@ You can remap the keys. Your browser saves your language, controls and personal 
 
 ## Racing with a friend
 
-Use the same version to make sure you both see the same circuit layout. To try the preview together, have your friend open the host’s LAN invite link.
+Both drivers should refresh the page before racing to load the same circuits and rules.
 
 **Online** — PeerJS Cloud handles signaling, then the browsers connect directly over WebRTC. The host’s browser runs the race simulation for both drivers, so keep its game tab in the foreground. The game captures no audio or video. A direct connection may reveal your public IP addresses to each other. Share invites only with people you trust.
 
 **Local network** — If both devices can reach each other on the same Wi-Fi, a LAN race keeps traffic local and can reduce the impact of an unstable internet connection. Only the host needs to download the game.
 
-1. The host installs [Node.js](https://nodejs.org/) 22.6 or later, [downloads the preview ZIP](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/leaderboard.zip) and extracts it. On Windows, double-click `启动游戏.cmd`. Alternatively, run `npm start` in the project root. Leave the terminal open.
+1. The host installs [Node.js](https://nodejs.org/) 22.6 or later, [downloads the game ZIP](https://github.com/IceDuD/apex-kart/archive/refs/heads/main.zip) and extracts it. On Windows, double-click `启动游戏.cmd`. Alternatively, run `npm start` in the project root. Leave the terminal open.
 2. On the local page opened by the launcher or listed in the terminal, select **Multiplayer → Create Room** and send your friend the invite link.
 3. Your friend opens the link in a browser and selects **Join Race**. They can also open the LAN address marked **同网联机** in the host’s terminal and enter the six-digit code. LAN and public rooms use separate codes.
 

@@ -11,7 +11,7 @@
 
 <a href="https://icedud.github.io/apex-kart/?lang=zh#start"><img src="./docs/race.webp" width="100%" alt="APEX KART 实机竞速画面，点击前往游戏入口"></a>
 
-> **试玩分支**　[下载排行榜试玩版](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/leaderboard.zip)。解压后用 `启动游戏.cmd` 开启共享榜单。直接打开 `index.html` 可以离线游玩、交换榜单和影子。官网链接通往稳定版。
+> **和好友比成绩**　从排行榜导出整份榜单，或分享一段带昵称的影子。[下载游戏 ZIP](https://github.com/IceDuD/apex-kart/archive/refs/heads/main.zip)，解压后打开 `index.html` 即可离线游玩。局域网共享榜单请用 `启动游戏.cmd`。
 
 ## 攒满一格就用，还是等超级氮气？
 
@@ -30,7 +30,7 @@
   </tr>
 </table>
 
-**试玩版 · 加速带**　雪峰环线和霓虹夜城的主路已拓宽到 15.4 米，近道入口却不到两个车身宽。
+**加速带**　雪峰环线和霓虹夜城的主路已拓宽到 15.4 米，近道入口却不到两个车身宽。
 
 驶入近道就能自动加速，不消耗氮气储备。加速带内撞到护栏或对手也不会减速，正在喷射的氮气会按原计时继续。刹车或回正仍会中断喷射。上表列出主路长度，两条路线都正常计时。
 
@@ -105,13 +105,13 @@
 
 ## 和好友联机
 
-建议双方使用同一版本，确保赛道路线一致。试玩新版时，好友直接打开房主的局域网邀请链接即可。
+比赛前，双方都刷新一次页面，确保赛道和规则一致。
 
 **网页版** 通过 PeerJS Cloud 交换连接信息，随后两台浏览器通过 WebRTC 直连。房主的浏览器负责计算双方的比赛状态，请保持游戏标签页在前台。游戏不采集音视频，直连时双方可能获知彼此的公网 IP，请只把邀请发给信任的好友。
 
 **局域网** 两台设备接入同一个允许互访的 Wi-Fi 时，可以让比赛数据只在本地传输，减少外网波动的影响。只有房主需要下载游戏。
 
-1. 房主安装 [Node.js](https://nodejs.org/) 22.6 或更高版本，[下载试玩版 ZIP](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/leaderboard.zip) 并解压。Windows 下双击 `启动游戏.cmd`，或在项目根目录运行 `npm start`。比赛期间保留终端窗口。
+1. 房主安装 [Node.js](https://nodejs.org/) 22.6 或更高版本，[下载游戏 ZIP](https://github.com/IceDuD/apex-kart/archive/refs/heads/main.zip) 并解压。Windows 下双击 `启动游戏.cmd`，或在项目根目录运行 `npm start`。比赛期间保留终端窗口。
 2. 房主在启动器打开的本地网页中选择「双人联机」→「创建双人房间」，复制邀请链接发给好友。
 3. 好友在浏览器中打开链接，点击「加入比赛」。也可打开房主终端显示的「同网联机」地址，输入六位房间号。局域网和官网的房间号不互通。
 
