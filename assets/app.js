@@ -96,8 +96,8 @@ const {time:duration,short,gap,best,Clock}=RaceTiming;
 const courses=[
  [T('蔚蓝海岸','Azure Coast'),T('入门','Beginner'),'circuit',T('沿着灯塔下的海湾练习走线。','Find your line along the bay beneath the lighthouse.'),T('出弯后再开氮气，冲向终点直道。','Boost out of the last turn onto the home straight.')],
  [T('赤岩峡谷','Redrock Canyon'),T('进阶','Intermediate'),'canyon',T('穿过砂岩拱门，迎接收紧的发卡弯。','A tight hairpin waits beyond the sandstone arch.'),T('提前减速，给出弯留出空间。','Brake early and leave room on the exit.')],
- [T('雪峰环线','Alpine Circuit'),T('困难','Hard'),'alpine',T('翻过雪坡，沿缆车下的长弯下山。','Crest the ridge and sweep downhill through the pines.'),T('对准窄门，驶入近道就能自动加速。','Thread the narrow gate for a free boost.')],
- [T('霓虹夜城','Neon City'),T('极限','Extreme'),'neon',T('霓虹灯下，起伏的街道连着急弯。','Rolling streets lead into tight turns under neon lights.'),T('闯进加速带，擦墙也能保持速度。','Slip onto the boost strip and keep your speed even if you clip a rail.')]
+ [T('雪峰环线','Alpine Circuit'),T('困难','Hard'),'alpine',T('翻过雪坡，沿缆车下的长弯下山。','Crest the ridge and sweep downhill through the pines.'),T('出弯时留点空间，为下一个反向弯做准备。','Leave room on the exit to set up the next switchback.')],
+ [T('霓虹夜城','Neon City'),T('极限','Extreme'),'neon',T('霓虹灯下，起伏的街道连着急弯。','Rolling streets lead into tight turns under neon lights.'),T('看准弯心，趁车头回正时加速。','Clip the apex and accelerate as you straighten up.')]
 ];
 const ai=[
  [T('新秀','Rookie'),T('会提前收油，适合熟悉路线。','Lifts early. Ideal for learning a circuit.')],
@@ -173,28 +173,19 @@ cutCue.id='cutCue';cutCue.hidden=true;
 cutCue.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 13 10 8 18 13V17L10 12 2 17Z" opacity=".6"/><path d="M2 6 10 1 18 6V10L10 5 2 10Z"/></svg>'+T('加速带','Boost strip');
 $('.score').append(cutCue);
 const layouts=courses.map((_,id)=>{
- const sim=window.Sim.forTrack(id),cut=sim.shortcut;
+ const sim=window.Sim.forTrack(id);
  const point=p=>[104-p.x,-p.z].join(',');
  const line='M'+sim.track.filter((_,k)=>k%3===0).map(point).join('L')+'Z';
- if(!cut)return {box:'-186 -194 372 388',line};
+ if(!sim.shortcut)return {box:'-186 -194 372 388',line};
  // Leave room for both driver dots at the outer edges of the circuit.
  const {minX,maxX,minZ,maxZ}=sim.bounds;
  const w=Math.ceil(Math.max(186,104-minX+42,maxX-104+42));
  const h=Math.ceil(Math.max(194,42-minZ,42+maxZ));
- const branch=[point(sim.at(cut.start))];
- for(let s=cut.start+2;s<cut.end;s+=2)branch.push(point(sim.at(s,sim.shortcutAt(s).center)));
- branch.push(point(sim.at(cut.end)));
- return {box:[-w,-h,2*w,2*h].join(' '),line,short:'M'+branch.join('L')}
+ return {box:[-w,-h,2*w,2*h].join(' '),line}
 });
 function paintMap(svg,id){
- const {box,line,short}=layouts[id],road=svg.querySelector('path');
+ const {box,line}=layouts[id],road=svg.querySelector('path');
  svg.setAttribute('viewBox',box);road.setAttribute('d',line);
- svg.querySelector('.cutPath')?.remove();
- if(short&&svg.id==='map'){
-  const path=document.createElementNS(svg.namespaceURI,'path');
-  path.setAttribute('class','cutPath');path.setAttribute('d',short);
-  road.after(path)
- }
 }
 courses.forEach(([name],id)=>{
  for(const cls of ['.switcher','.routePicker']){
@@ -234,7 +225,7 @@ function chooseMap(n,save=false){
  cutCue.hidden=true;
  for(const map of [$('#map'),$('.circuitMap')]){
   paintMap(map,Sim.id);
-  map.setAttribute('aria-label',map.id==='map'&&Sim.shortcut?T('赛道平面图，金色为近道。','Track layout with the shortcut in gold.'):T('赛道平面图','Track layout'));
+  map.setAttribute('aria-label',T('赛道平面图','Track layout'));
   map.querySelector('circle').setAttribute('cx',104)
  }
  showcaseTimes()
@@ -280,13 +271,13 @@ function updateKeysUI(){
  const [w,a,s,d,shift,space,r]=['gas','left','brake','right','drift','boost','reset'].map(keyLabel);
  $$('.keyset kbd').forEach((e,i)=>{e.textContent=[w,a,s,d,shift,space,r][i];e.classList.toggle('longKey',e.textContent.length>3)});
  $('#steeringText').textContent=T('按住 '+w+' 加速，用 '+a+' / '+d+' 转向。按住 '+s+' 刹车，停稳后继续按可倒车。','Hold '+w+' to accelerate. Steer with '+a+' / '+d+'. Hold '+s+' to brake, then keep holding to reverse.');
- $('#driftText').textContent=T('转向时按住 '+shift+' 漂移。松开后车尾还会滑一小段，轻压反方向就能收住。满一格按 '+space+' 加速，攒满两格会自动合成更强、更持久的金色氮气。加速中也能漂移蓄能，按键续喷。','Hold '+shift+' while turning to drift. The rear slides briefly after you release. Countersteer to straighten up. Press '+space+' with one full tank to boost, or fill both for a stronger, longer Gold Nitro boost. Drift during a boost to recharge and press again to extend it.');
+ $('#driftText').textContent=T('转向时按住 '+shift+' 漂移。松开后车尾还会滑一小段，轻压反方向就能收住。满一格按 '+space+' 加速，攒满两格会自动合成更强、更持久的超级氮气。加速中也能漂移蓄能，按键续喷。','Hold '+shift+' while turning to drift. The rear slides briefly after you release. Countersteer to straighten up. Press '+space+' with one full tank to boost, or fill both for a stronger, longer Super Nitro boost. Drift during a boost to recharge and press again to extend it.');
  $('#resetKey').textContent=r;
  if(coarseInput.matches){
   $('#steeringText').textContent=Bindings.autoGas()
    ?T('发车后自动加速。左手按箭头转向，右手按住刹车减速，停稳后继续按可倒车。','Acceleration is automatic. Use the arrows to steer and hold Brake to slow down. Keep holding to reverse.')
    :T('右手按住油门加速，左手按箭头转向。按住刹车减速，停稳后继续按可倒车。','Hold Gas with your right thumb and steer with your left. Hold Brake to slow down, then keep holding to reverse.');
-  $('#driftText').textContent=T('转向时按住漂移。松开后车尾还会滑一小段，轻点反方向就能收住。满一格点氮气加速，攒满两格会自动合成更强、更持久的金色氮气。加速中也能漂移蓄能，再点一次续喷。','Hold Drift as you turn. The rear slides briefly after you release. Tap the opposite arrow to straighten up. Tap Nitro with one full tank to boost, or fill both for a stronger, longer Gold Nitro boost. Drift during a boost to recharge and tap again to extend it.');
+  $('#driftText').textContent=T('转向时按住漂移。松开后车尾还会滑一小段，轻点反方向就能收住。满一格点氮气加速，攒满两格会自动合成更强、更持久的超级氮气。加速中也能漂移蓄能，再点一次续喷。','Hold Drift as you turn. The rear slides briefly after you release. Tap the opposite arrow to straighten up. Tap Nitro with one full tank to boost, or fill both for a stronger, longer Super Nitro boost. Drift during a boost to recharge and tap again to extend it.');
   $('#resetKey').textContent=T('左侧按钮','Reset')
  }
  $('#hint').textContent=T(w+' 加速　 '+s+' 刹车　 '+a+' / '+d+' 转向　 '+shift+' 漂移　 '+space+' 氮气　 '+r+T(' 回正',' to reset'),w+' Gas　'+s+' Brake　'+a+' / '+d+' Steer　'+shift+' Drift　'+space+' Boost　'+r+' Reset')
@@ -665,15 +656,17 @@ function updateNitro(c){
   node.classList.toggle('ready',fraction>=1);
   const bar='scaleX('+Number(fraction.toFixed(3))+')';
   if(fill.style.transform!==bar)fill.style.transform=bar;
-  setText(text,gold&&i===0?T('金色氮气','Gold Nitro'):fraction>=1?T('就绪','Ready'):Math.min(99,Math.floor(100*fraction+1e-9))+'%')
+  setText(text,gold&&i===0?T('超级氮气','Super Nitro'):fraction>=1?T('就绪','Ready'):Math.min(99,Math.floor(100*fraction+1e-9))+'%')
  }
  boostKey.classList.toggle('ready',count>0&&!phased);
- setText(boostCaption,gold?T('金喷','Gold'):T('氮气','Nitro'));
+ const boostName=gold?T('超级氮气','Super Nitro'):T('氮气','Nitro');
+ setText(boostCaption,gold?T('超级氮气','Super'):boostName);
+ if(boostKey.getAttribute('aria-label')!==boostName)boostKey.setAttribute('aria-label',boostName);
  fuelLine.classList.toggle('firing',burn);
  fuelLine.classList.toggle('harvest',charging&&!phased);
  const reserve=T('氮气 ×','Nitro ×')+count;
  let fuel=reserve,info='';
- if(c.gold>0)fuel=T('金喷 ','Gold ')+secondsLeft(c.gold);
+ if(c.gold>0)fuel=T('超级氮气 ','Super Nitro ')+secondsLeft(c.gold);
  else if(burn)fuel=T('加速 ','Boost ')+secondsLeft(c.boost);
  else if(gold)fuel=phased?T('已储存','Stored'):T('持续 ','')+secondsLeft(Sim.goldDuration);
  if(phased)info=T('锁定 ','Locked ')+secondsLeft(c.phased);

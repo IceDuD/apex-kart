@@ -11,11 +11,11 @@
 
 <a href="https://icedud.github.io/apex-kart/?lang=en#start"><img src="./docs/race.webp" width="100%" alt="APEX KART gameplay. Click to open the game page."></a>
 
-> **Preview branch** — [Download the boost strip preview](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/boost-lanes.zip). Extract the ZIP and open `index.html` for solo play. To test with a friend, use the LAN instructions below. The website links open the stable version.
+> **Preview branch** — [Download the boost strip preview](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/alpine-exit.zip). Extract the ZIP and open `index.html` for solo play. To test with a friend, use the LAN instructions below. The website links open the stable version.
 
-## Boost now or save for Gold Nitro?
+## Boost now or save for Super Nitro?
 
-On your first lap of Azure Coast, use nitro as soon as one tank fills for a **1.85-second** boost. On the next lap, save it for the long straight. Two full tanks automatically merge into one **Gold Nitro** charge. One press spends both tanks for a stronger boost lasting **3.2 seconds**. Drifting still charges nitro during a boost. Once another tank fills, press the button again to extend the boost.
+On your first lap of Azure Coast, use nitro as soon as one tank fills for a **1.85-second** boost. On the next lap, save it for the long straight. Two full tanks automatically merge into one **Super Nitro** charge. One press spends both tanks for a stronger boost lasting **3.2 seconds**. Drifting still charges nitro during a boost. Once another tank fills, press the button again to extend the boost.
 
 At speed, the rear slides a little farther when you release drift. Countersteer briefly or tap the brake to settle the kart. If you brush the right barrier while boosting, steer left to pull away, and vice versa. Braking cuts the boost.
 
@@ -30,9 +30,9 @@ At speed, the rear slides a little farther when you release drift. Countersteer 
   </tr>
 </table>
 
-**Preview · Boost strips** — Alpine Circuit and Neon City now have wider main roads at 15.4 m. Each shortcut entrance is just under two karts wide. Look for the CUT sign and line up early.
+**Preview · Boost strips** — Alpine Circuit and Neon City now have wider main roads at 15.4 m. Each shortcut entrance is just under two karts wide.
 
-Drive through the gate for an automatic boost that costs no nitro. On the strip, hitting a rail or another kart won’t slow you down or interrupt a nitro burst. The nitro timer keeps running. Braking or resetting still ends the burst. The distances above follow the main routes. Both routes count toward your lap and sector times.
+Take the shortcut for an automatic boost that costs no nitro. On the strip, hitting a rail or another kart won’t slow you down or interrupt a nitro burst. The nitro timer keeps running. Braking or resetting still ends the burst. The distances above follow the main routes. Both routes count toward your lap and sector times.
 
 For a first run, choose **Azure Coast → Race AI → Rookie**. Hold drift through the first left turn and release as the kart lines up with the exit. Once you have a full nitro charge, hit Space on the straight.
 
@@ -62,7 +62,7 @@ Each driver controls their own replay and can keep watching if the other leaves.
 | --- | --- |
 | <kbd>W</kbd> / <kbd>↑</kbd>　<kbd>S</kbd> / <kbd>↓</kbd> | Accelerate and brake. Keep braking after you stop to reverse. |
 | <kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd> | Steer. Hold <kbd>Shift</kbd> while turning to drift and charge nitro. |
-| <kbd>Space</kbd> | Spend one full tank for a 1.85-second boost. When both are full, one press uses both for 3.2 seconds of Gold Nitro. |
+| <kbd>Space</kbd> | Spend one full tank for a 1.85-second boost. When both are full, one press uses both for 3.2 seconds of Super Nitro. |
 | <kbd>R</kbd> | Reset the kart 10 m back along the track. The active boost ends and you keep any unused nitro. |
 | <kbd>Esc</kbd> | Pause a solo run or open the exit prompt in multiplayer. |
 
@@ -80,7 +80,7 @@ Use the same version to make sure you both see the same circuit layout. To try t
 
 **Local network** — If both devices can reach each other on the same Wi-Fi, a LAN race keeps traffic local and can reduce the impact of an unstable internet connection. Only the host needs to download the game.
 
-1. The host installs [Node.js](https://nodejs.org/) 22.6 or later, [downloads the preview ZIP](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/boost-lanes.zip) and extracts it. On Windows, double-click `启动游戏.cmd`. Alternatively, run `npm start` in the project root. Leave the terminal open.
+1. The host installs [Node.js](https://nodejs.org/) 22.6 or later, [downloads the preview ZIP](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/alpine-exit.zip) and extracts it. On Windows, double-click `启动游戏.cmd`. Alternatively, run `npm start` in the project root. Leave the terminal open.
 2. On the local page opened by the launcher or listed in the terminal, select **Multiplayer → Create Room** and send your friend the invite link.
 3. Your friend opens the link in a browser and selects **Join Race**. They can also open the LAN address marked **同网联机** in the host’s terminal and enter the six-digit code. LAN and public rooms use separate codes.
 

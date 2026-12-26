@@ -17,16 +17,6 @@ function projection(fov,aspect,n=.09,f=1350){
  const k=1/Math.tan(fov*PI/360);
  return [k/aspect,0,0,0,0,k,0,0,0,0,(f+n)/(n-f),-1,0,0,2*n*f/(n-f),0]
 }
-// Keep the low cameras on the kart's side of the gate posts, blending
-// back to the free camera as the narrow entrance fans out.
-function gateLens(path,wall,kart,lens){
- if(!path?.island)return lens;
- const {side,inner,outer,island}=path;
- const weight=clamp(min(island*2,(6-(outer-inner))*.5),0,1);
- const inside=clamp((side*kart-wall+.75)/1.5,0,1);
- const main=min(side*lens,wall-.85),strip=clamp(side*lens,inner+.65,outer-.65);
- return lens+weight*(side*(main+inside*(strip-main))-lens);
-}
 function kartPose(sim,k){
  const {x,z,angle}=k,s=sin(angle),c=cos(angle),height=sim.height;
  const y=.004+.035*k.impact,r=k.roll*.77;
@@ -610,7 +600,7 @@ class RaceView {
    const path=Sim.shortcutAt(c.progress-dist);
    const edge=wall-.45;
    const limit=path?path.side*clamp(path.side*side,-edge,path.outer-.45):clamp(side,-edge,edge);
-   const correction=gateLens(path,wall,c.offset,limit)-side;
+   const correction=limit-side;
    eye[0]-=cos(behind.angle)*correction;eye[2]+=sin(behind.angle)*correction;
   }
   if(!shot&&state.time<1.6){
@@ -644,7 +634,7 @@ class RaceView {
    const path=Sim.shortcutAt(ahead);
    const edge=wall-2.6;
    const d=path?path.side*clamp(path.side*(c.offset-.7),-edge,path.outer-2.6):clamp(c.offset-.7,-edge,edge);
-   const f=Sim.at(ahead,gateLens(path,wall,c.offset,d));
+   const f=Sim.at(ahead,d);
    eye=[f.x,1.1,f.z];target=[c.x,.88,c.z];fov=41;
   }else if(shot===2){
    const f=Sim.at(c.progress-8,4+branch*c.offset);

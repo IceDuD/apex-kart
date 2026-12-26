@@ -50,7 +50,7 @@ window.buildRoad = function buildRoad(m,Sim) {
     const stripe=(j%2)===0;
     for(const d of [-1,1]) {
       const left=extra(j,d),right=extra(k,d);
-      // The narrow gate needs a slim shoulder. Compress only the kerb,
+      // The narrow entrance needs a slim shoulder. Compress only the kerb,
       // leaving both the guardrail and main racing surface in place.
       const inset=w=>.68*min(1,w/3);
       const rim=(x,w)=>x+w+max(0,wall-x)*inset(w);
@@ -64,7 +64,7 @@ window.buildRoad = function buildRoad(m,Sim) {
           const far=rim(asphaltEdge,w),near=min(wall,far);
           return p(s,d*(near+(far-near)*t));
         };
-        const laneTint=ia||ib ? (night?0x69344a:0x744638) : (night?0x493753:0x4e5265);
+        const laneTint=ia||ib ? (night?0x69344a:0x744638) : asphalt;
         m.kind=1;
         m.quad(p(a,d*asphaltEdge),ribbon(a,0,left),ribbon(b,0,right),p(b,d*asphaltEdge),asphalt);
         for(let i=0;i<4;i++){
@@ -96,7 +96,8 @@ window.buildRoad = function buildRoad(m,Sim) {
       }
       // Striping, raised rumble strip, drainage gutter and verge.
       illuminate(night);
-      band(asphaltEdge,0,wall-1,0,branch?gold:night?0x35dfff:0xf8f8f2);
+      const onStrip=branch && (lanes[j]?.island || lanes[k]?.island);
+      band(asphaltEdge,0,wall-1,0,onStrip?gold:night?0x35dfff:0xf8f8f2);
       illuminate(false);
       band(wall-1,0,wall-.91,0,0x424554);
       band(wall-.91,0,wall-.50,.045,stripe?curb:night?0x5544b7:white);
@@ -126,7 +127,7 @@ window.buildRoad = function buildRoad(m,Sim) {
         band(wall,.127,wall+.24,.127,steel);
         band(wall+.08,.277,wall,.327,slate);
         illuminate(night);
-        band(wall,.327,wall,.410,branch?gold:night?accent:silver);
+        band(wall,.327,wall,.410,onStrip?gold:night?accent:silver);
         illuminate(false);
         band(wall,.410,wall+.069,.471,steel);
         band(wall+.069,.471,wall,.532,slate);
@@ -156,46 +157,10 @@ window.buildRoad = function buildRoad(m,Sim) {
       }
     }
   }
-  // Frame the narrow throat. One upright sits inside the splitter while
-  // the opposite upright is behind the rail, outside the collision surface.
-  function cutGate(s){
-    const {side,inner,outer}=Sim.shortcutAt(s), gap=outer-inner;
-    const q=Sim.at(s,side*(inner+outer)/2);
-    const a=q.angle,c=cos(a),u=sin(a);
-    const V=(x,y,z=0)=>[q.x-c*x+u*z,y,q.z+u*x+c*z];
-    const B=(x,y,z,w,h,r,tint)=>m.box(...V(x,y,z),w,h,r,tint,0,a);
-    const w=gap+.93;
-    const build=()=>{
-      for(const k of [-1,1]){
-        const x=k*(gap/2+.26);
-        B(x,2.06,0,.31,4.40,.4,charcoal);
-        illuminate(true);
-        B(x,2.34,-.215,.14,2.41,.045,gold);
-        for(const y of [.87,1.04])B(x,y,-.215,.14,.10,.045,white);
-        illuminate(false);
-      }
-      B(0,4.27,0,w+.18,1.96,.44,ink);
-      illuminate(true);
-      B(0,4.27,-.23,w,1.78,.046,gold);
-      illuminate(false);
-      B(0,4.27,-.27,w-.18,1.60,.062,charcoal);
-      const P=(x,y)=>V(x-1.57+.13*y,4.27+y,-.31);
-      const rect=(x0,y0,x1,y1)=>m.quad(P(x0,y0),P(x1,y0),P(x1,y1),P(x0,y1),white);
-      illuminate(true);
-      rect(0,-.56,.246,.56);
-      rect(.246,.32,.88,.56);rect(.246,-.56,.88,-.32);
-      rect(1.05,-.56,1.30,.56);rect(1.77,-.56,2.02,.56);
-      rect(1.30,-.56,1.77,-.32);
-      rect(2.18,.32,3.18,.56);rect(2.55,-.56,2.81,.32);
-      illuminate(false);
-    };
-    if(m.anchor)m.anchor(q.x,q.z,build);else build();
-  }
   if(fork){
     const {start,split,merge,end,side}=fork;
-    cutGate(split+5);
-    // Steer the approach into the actual gate. The exit marks follow the
-    // return curve; once on the strip the paired arrows span its changing width.
+    // Only the painted arrows mark the approach. At the exit they follow
+    // the return curve, using the same line as the simulation.
     const centre=abs(Sim.shortcutAt(split).center);
     const guide=s=>{
       const offset=Sim.shortcutAt(s)?.center||0;

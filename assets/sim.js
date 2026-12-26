@@ -149,10 +149,12 @@
   }
   // Offset lanes share the same lap coordinate. Driving the shorter inside arc
   // gains real distance, without a teleport, a time bonus or an alternate clock.
-  const shortcut=id===2 ? {start:563,end:775,side:-1,split:621,merge:717} :
+  // On Alpine, release the kart past the crest of the bend. The straight
+  // exit tangent now points through the merge instead of at the outer rail.
+  const shortcut=id===2 ? {start:563,end:816,side:-1,split:621,merge:758} :
                  id===3 ? {start:285,end:453,side:1,split:333,merge:405} : null;
   // A faster road can share its centreline length with an older layout.
-  const recordId=shortcut ? id+'.'+round(length*1000)+'.strip1' : String(id);
+  const recordId=shortcut ? id+'.'+round(length*1000)+(id===2?'.strip2':'.strip1') : String(id);
   function shortcutAt(s) {
     if(!shortcut) return null;
     if(s<0 || s>=length) s=mod(s,length);
@@ -341,7 +343,11 @@
     const lead=min(8,4+.08*speed);
     const goal=shortcutAt(s+lead/metric)?.center ?? f.center;
     const aim=road-atan2(goal-c.offset,lead);
-    const rollIn=1-exp(-h*11);
+    // Settle any steering carried through Alpine's apex before the release.
+    // Outside the strip normal steering resumes immediately, even on nitro.
+    const exit=id===2 ? clamp(1-(shortcut.merge-mod(s,length))/24,0,1) : 0;
+    const rollIn=1-exp(-h*(11+6*exit));
+    if(exit) c.yaw*=exp(-h*33*exit);
     const heading=atan2(c.vx,c.vz);
     const line=heading+sweep+wrap(aim-heading)*rollIn;
     c.angle=wrap(c.angle+sweep+wrap(aim-c.angle)*rollIn);

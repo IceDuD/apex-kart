@@ -3,7 +3,7 @@
   'use strict';
   const t = window.kartT;
   // Drivers must share the same geometry, including the split lanes.
-  const prefix = 'apex-kart-icedud-boost-lanes-v1-';
+  const prefix = 'apex-kart-icedud-alpine-exit-v1-';
   const random = () => crypto.getRandomValues(new Uint32Array(1))[0];
   const code = () => String(100000 + random() % 900000);
   const sources = [

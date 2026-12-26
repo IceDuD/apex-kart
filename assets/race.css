@@ -331,6 +331,7 @@ html:lang(en) #race .modeName{white-space:nowrap}
  #race .touch button[data-key=brake].down{background:#df403fe8}
  #race .touch button[data-key=boost].down{background:#00a5ceea}
  #hud.gold-ready .pedalPad [data-key=boost].ready{background:var(--nitro-gold);color:#492600;box-shadow:0 0 18px #ffaf2980,inset 0 0 0 3px #fff5}
+ #hud.gold-ready .pedalPad [data-key=boost] span{white-space:nowrap;font-size:calc(var(--pedal)*.19);line-height:1}
  #hud.phased .touch button[aria-disabled=true]{background:#16233aba;border-color:#ffffff47;color:#cad3df;box-shadow:none;transform:none}
 }
 @media(pointer:coarse) and (max-height:335px), (pointer:coarse) and (max-width:335px){
@@ -357,8 +358,7 @@ html:lang(en) #race .modeName{white-space:nowrap}
  #lobby .controlsPane{padding-block:12px}
 }
 
-/* Leave the shortcut for drivers to discover during the race. */
-#map .cutPath{stroke:#ffca38;stroke-width:10;stroke-linecap:round;filter:drop-shadow(0 0 2px #422400)}
+/* Show feedback only once the kart is on the strip. */
 #cutCue:not([hidden]){display:flex;align-items:center;gap:.35em;background:linear-gradient(110deg,#ffed9a,#ffc03d);color:#362102;
  box-shadow:0 2px 10px #25160038,inset 0 1px #fff9;border-radius:30px;padding:.4em .72em;font-size:clamp(12px,1.15vw,16px);font-weight:750;
  white-space:nowrap;text-shadow:none;line-height:1.15}

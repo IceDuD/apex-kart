@@ -94,6 +94,34 @@ for (const id of [2, 3]) {
     assert.ok(peak > 9 && peak < 14);
   });
 
+  if (id === 2) test('Alpine strip releases past the apex with time to steer at all three power levels', () => {
+    // Include the two extremes of steering through the strip. Keep the
+    // throttle down and either coast straight out or turn after 300 ms.
+    for (const hz of [30, 60, 120]) for (const tanks of [0, 1, 2]) {
+      for (const held of [-1, 0, 1]) for (const turn of [0, side]) {
+        const state = sim.create('trial'), c = state.cars[0];
+        state.time = 1;
+        place(c, split-.1, wall+1.6, 27);
+        c.charge = tanks;
+        let released = null;
+        while (c.progress < end && state.time < 7) {
+          const elapsed = state.time - released;
+          const steer = released === null ? (c.progress > split+2 ? held : 0) :
+            elapsed >= .3 && elapsed < .5 ? turn : 0;
+          sim.step(state, [{gas:true, steer, boost:c.progress > merge-30}], 1/hz);
+          if (released === null && c.progress >= merge) {
+            released = state.time;
+            assert.ok(Math.hypot(c.vx, c.vz) > 49);
+            assert.equal(c.gold > 0, tanks === 2);
+            assert.equal(sim.boostingInLane(c), false);
+          }
+          assert.equal(c.impact, 0, 'wall hit at '+c.progress+' m');
+        }
+        assert.ok(released && c.progress >= end && Math.abs(c.offset) < wall-.84);
+      }
+    }
+  });
+
   test('circuit ' + (id+1) + ' shortcut saves distance and records a valid three-sector ghost', () => {
     let length = 0, last = line(sim, start);
     for (let s = start + .25; s <= end; s += .25) {
