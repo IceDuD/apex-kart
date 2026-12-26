@@ -106,12 +106,11 @@ const ai=[
  [T('极限','Extreme'),T('从第一圈就抢占内线，全力出弯。','Attacks the inside line from lap one.')],
  [T('觉悟','Awakening'),T('针对每条赛道调整走线和氮气时机。','Tunes its line and nitro timing for each track.')]
 ];
-const EXTREME=3,AWAKENING=4;
+const {EXTREME,AWAKENING,awakened,recordExtremeWin}=RaceTiming;
 const demoSplits=[[8.619,8.202,8.591],[11.368,12.617,11.479],[13.201,12.507,14.764],[13.301,12.046,12.815]];
 const getPref=(k,d,max=3)=>{try{const v=localStorage.getItem('apex.'+k);return v!==null&&/^[0-9]$/.test(v)&&+v<=max?+v:d}catch{return d}};
 function keep(k,v){try{localStorage.setItem('apex.'+k,v);return true}catch{return false}}
-let awakened=getPref('awakening',0)===1;
-let Sim=window.Sim.forTrack(getPref('map',0)),level=getPref('level',2,awakened?AWAKENING:EXTREME),modeChoice='solo',chronos;
+let Sim=window.Sim.forTrack(getPref('map',0)),level=getPref('level',2,AWAKENING),modeChoice='solo',chronos;
 let trialTape=null,replayTape=null,raceOver=false,watchingAI=false;
 let showGhost=getPref('showGhost',0)===1;
 // Imported laps live only in this tab and are never eligible for records.
@@ -231,11 +230,11 @@ function chooseMap(n,save=false){
   map.setAttribute('aria-label',T('赛道平面图','Track layout'));
   map.querySelector('circle').setAttribute('cx',104)
  }
- showcaseTimes()
+ updateLock();showcaseTimes()
 }
 const lockHint=document.createElement('small');
 lockHint.id='unlockHint';
-lockHint.textContent=T('任一赛道战胜极限 AI，即可解锁觉悟。','Beat Extreme on any track to unlock Awakening.');
+lockHint.setAttribute('aria-live','polite');
 $('#levelDescription').after(lockHint);
 ai.forEach(([name],i)=>{
  const b=document.createElement('button');b.textContent=name;b.dataset.level=i;
@@ -247,14 +246,19 @@ ai.forEach(([name],i)=>{
  $('.levels').append(b)
 });
 function updateLock(){
- const button=$('.levels .awakening');
- button.disabled=!awakened;
- lockHint.hidden=awakened;
- if(awakened)button.removeAttribute('aria-describedby');
- else button.setAttribute('aria-describedby',lockHint.id)
+ const button=$('.levels .awakening'),unlocked=awakened(Sim.id);
+ button.disabled=!unlocked;
+ lockHint.hidden=unlocked;
+ if(unlocked)button.removeAttribute('aria-describedby');
+ else{
+  const name=courses[Sim.id][0];
+  lockHint.textContent=T('在'+name+'战胜极限 AI，解锁本图觉悟。','Beat Extreme on '+name+' to unlock Awakening here.');
+  button.setAttribute('aria-describedby',lockHint.id);
+  if(level===AWAKENING)chooseLevel(EXTREME,modeChoice==='solo')
+ }
 }
 function chooseLevel(i,save=false){
- if(i===AWAKENING&&!awakened)return;
+ if(i===AWAKENING&&!awakened(Sim.id))return;
  level=i;
  if(save)keep('level',i);
  $$('.levels button').forEach((b,k)=>b.setAttribute('aria-pressed',k===level));
@@ -268,7 +272,10 @@ function setMode(m){
  $('#info').textContent=''
 }
 $$('.modes button').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
-updateLock();chooseMap(Sim.id);chooseLevel(level);setMode('solo');
+chooseMap(Sim.id);chooseLevel(level);setMode('solo');
+addEventListener('storage',e=>{
+ if(!phase&&(e.key===null||e.key.startsWith('apex.awakening.')))updateLock()
+});
 const keys=new Set(),touchKeys=new Set(),taps=new Set(),pointers=new Map();
 const coarseInput=matchMedia('(pointer:coarse)');
 let suspended=false;
@@ -422,7 +429,7 @@ function lobbyCopy(){
   : T('请打开在线版，或双击「启动游戏.cmd」进行局域网联机。','Open the web edition or run 启动游戏.cmd to host a LAN race.');
 }
 function openLobby(message=''){
- if(!awakened&&getPref('awakening',0)===1){awakened=true;updateLock()}
+ updateLock();
  disconnect();panel('choices',message);showcaseTimes();lobbyCopy()
 }
 function showInvitation(){
@@ -574,6 +581,7 @@ function prepare(){
  catch(e){console.error(e);openLobby(T('无法启动 3D 画面，请用 Chrome 或 Edge 开启图形加速后重试。','WebGL 2 is unavailable. Enable graphics acceleration in Chrome or Edge and try again.'));return false}
 }
 function start(mode,s){
+ if(mode==='solo')updateLock();
  KartReview.stop();raceOver=false;resetResults();
  if(!prepare())return;
  clearTimeout(endTimer);cancelAnimationFrame(anim);phase=mode;paused=false;suspended=document.hidden;clearControls();cover.hidden=true;
@@ -622,7 +630,7 @@ const challenge=document.createElement('button');
 challenge.id='challengeAwakening';challenge.className='action';challenge.hidden=true;
 challenge.textContent=T('挑战觉悟','Race Awakening');
 challenge.onclick=()=>{
- if(!awakened||phase!=='solo'||!raceOver||cover.hidden)return;
+ if(!awakened(Sim.id)||phase!=='solo'||!raceOver||cover.hidden)return;
  chooseLevel(AWAKENING,true);start('solo')
 };
 $('.finishActions').prepend(challenge);
@@ -722,15 +730,12 @@ function finish(){
  modal(win?T('率先冲线！','You win!'):T('第 2 名','2nd place'),T('你的用时　','Your time　')+(c.finish===null?T('未完赛','DNF'):duration(c.finish))+'\n'+vs+T('用时　',' time　')+other+fastest,T('再来一局','Race Again'),()=>{
   if(phase==='online')send({type:'rematch'});else start('solo')
  });
- // Only an outright win in a completed Extreme race counts. A tie can
- // display first place on the red grid slot, but cannot earn the unlock.
- if(!awakened&&phase==='solo'&&level===EXTREME&&c.lapTimes.length===Sim.laps&&
-    Number.isFinite(c.finish)&&(o.finish===null||c.finish<o.finish)){
-  awakened=true;updateLock();
-  const saved=keep('awakening',1);
+ const unlock=recordExtremeWin(Sim,phase,level,c,o);
+ if(unlock){
+  updateLock();
   const prize=document.createElement('span');
   prize.className='unlockBadge';
-  prize.textContent=T('觉悟已解锁','Awakening unlocked')+(saved?'':T(' · 仅本页',' · This tab only'));
+  prize.textContent=T('觉悟已解锁','Awakening unlocked')+(unlock.saved?'':T(' · 仅本页',' · This tab only'));
   $('#result').append(prize);
   challenge.hidden=false
  }

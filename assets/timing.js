@@ -27,6 +27,28 @@ function save(id,lap,splits){
  try{localStorage.setItem(key(id),JSON.stringify(record))}catch{}
  return faster
 }
+// A legacy global unlock cannot tell us which track was won. Store victories
+// separately so wins in different tabs never overwrite one another.
+const EXTREME=3,AWAKENING=4;
+const unlockKey=id=>'apex.awakening.'+id;
+const temporaryWins=new Set();
+function awakened(id){
+ if(temporaryWins.has(id))return true;
+ try{return localStorage.getItem(unlockKey(id))==='1'}catch{return false}
+}
+function recordExtremeWin(sim,mode,level,driver,rival){
+ // Grid order can put a tied driver first on screen. Require an outright win.
+ if(mode!=='solo'||level!==EXTREME||driver.lapTimes.length!==sim.laps||
+    !Number.isFinite(driver.finish)||!(rival.finish===null||driver.finish<rival.finish)||
+    awakened(sim.id))return null;
+ try{
+  localStorage.setItem(unlockKey(sim.id),'1');
+  return {saved:true}
+ }catch{
+  temporaryWins.add(sim.id);
+  return {saved:false}
+ }
+}
 const colors={
  purple:tr('全场最快','Session best'),
  green:tr('个人最佳','Personal best'),
@@ -98,7 +120,7 @@ class Clock{
    }).join('')+'</tr>').join('')+'</tbody></table></div>'
  }
 }
-globalThis.RaceTiming={Clock,time,short,gap,best,colors};
+globalThis.RaceTiming={Clock,time,short,gap,best,colors,EXTREME,AWAKENING,awakened,recordExtremeWin};
 })();
 
 // Ship post-race timing in the existing bundle. An already running LAN

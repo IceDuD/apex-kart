@@ -36,7 +36,7 @@ Take the shortcut for an automatic boost that costs no nitro. On the strip, hitt
 
 For a first run, choose **Azure Coast → Race AI → Rookie**. Hold drift through the first left turn and release as the kart lines up with the exit. Once you have a full nitro charge, hit Space on the straight.
 
-- [**Race AI**](https://icedud.github.io/apex-kart/?lang=en&setup=solo) — Five levels. Win a three-lap race against Extreme on any circuit to unlock **Awakening** on all tracks in this browser. It uses short drifts to charge on straights and links boosts to suit each racing line. Both top levels attempt shortcuts from lap one.
+- [**Race AI**](https://icedud.github.io/apex-kart/?lang=en&setup=solo) — Five levels. Beat Extreme in a three-lap race to unlock **Awakening** on that circuit. This browser saves each circuit’s progress separately. The old global unlock did not record which track you won, so each circuit starts locked on upgrade. It uses short drifts to charge on straights and links boosts to suit each racing line. Both top levels attempt shortcuts from lap one.
 - [**Time Trial**](https://icedud.github.io/apex-kart/?lang=en&setup=trial) — Cross the start line and run as many laps as you like. Purple marks the fastest time for a sector. Your three best sector times add up to your theoretical best lap.
 - [**Multiplayer**](https://icedud.github.io/apex-kart/?lang=en&setup=online) — Pick a circuit, select **Create Room**, then **Copy Invite Link**. Send it to a friend. The countdown starts when they join.
 
