@@ -88,21 +88,61 @@ test('slipstream adds to nitro without extending its timer or refilling either t
   assert.equal(rear.slip+rear.boost+rear.gold,0);
 });
 
-test('Awakening clears the 65-second Coast benchmark from either grid slot using legal inputs', () => {
+test('Awakening uses both nitro strategies and legal inputs from either Coast grid slot', () => {
   for(const seat of [0,1]){
     const state=Sim.create(), c=state.cars[seat];
-    let chained=false;
-    while(c.finish===null && state.time<65){
+    let regular=false,superNitro=false;
+    while(c.finish===null && state.time<61){
       const before=structuredClone(c);
       const q=Sim.bot(state,seat,4);
       assert.deepEqual(c,before);
       assert.ok(q.steer>=-1 && q.steer<=1);
-      if(q.boost && c.boost>0) chained=true;
+      if(q.boost){
+        assert.ok(c.charge>=1 && !c.boostHeld && !c.phased && !q.brake);
+        if(c.charge===Sim.boostCapacity)superNitro=true;
+        else regular=true;
+      }
       const controls=[{},{}]; controls[seat]=q;
       Sim.step(state,controls);
+      assert.equal(c.impact,0);
+      assert.equal(c.slip,0);
+    }
+    assert.ok(regular && superNitro);
+    assert.ok(c.finish>0 && c.finish<60);
+    assert.equal(c.lapTimes.length,3);
+    assert.ok(c.lapTimes.slice(1).every(lap=>lap<19.7));
+  }
+});
+
+test('Coast flying laps stay below 19.7 s without a tow at 30, 60 and 120 Hz', () => {
+  for(const hz of [30,60,120]) for(const seat of [0,1]){
+    const state=Sim.create(), kart=state.cars[seat];
+    state.cars=[kart];
+    while(kart.finish===null && state.time<62){
+      Sim.step(state,[Sim.bot(state,0,4)],1/hz);
+      assert.equal(kart.impact,0,`contact at ${kart.progress} m, grid ${seat}, ${hz} Hz`);
+    }
+    assert.ok(kart.finish>0 && kart.finish<61);
+    assert.equal(kart.splits.length,9);
+    assert.ok(kart.lapTimes.slice(1).every(lap=>lap<19.7));
+  }
+});
+
+test('Awakening chains nitro against Extreme and both karts can finish the same race', () => {
+  for(const seat of [0,1]){
+    const state=Sim.create(),kart=state.cars[seat],opponent=state.cars[1-seat];
+    let chained=false;
+    while(state.time<100 && state.cars.some(c=>c.finish===null)){
+      const inputs=state.cars.map((c,i)=>c.finish===null?Sim.bot(state,i,i===seat?4:3):{});
+      if(inputs[seat].boost && kart.boost>0)chained=true;
+      Sim.step(state,inputs);
     }
     assert.ok(chained);
-    assert.ok(c.finish>0 && c.finish<65);
-    assert.equal(c.lapTimes.length,3);
+    assert.ok(kart.finish>0 && kart.finish<opponent.finish);
+    for(const c of state.cars){
+      assert.equal(c.splits.length,9);
+      assert.equal(c.lapTimes.length,3);
+      assert.ok(Math.abs(c.splits.reduce((sum,t)=>sum+t,0)-c.finish)<1e-7);
+    }
   }
 });

@@ -8,7 +8,8 @@
 <link rel="preload" href="assets/lang.js?v=2" as="script">
 <link rel="icon" href="assets/mark.svg">
 <link rel="preload" href="assets/coast.webp" as="image" fetchpriority="high">
-<link rel="stylesheet" href="assets/style.css?v=4"><link rel="stylesheet" href="assets/race.css?v=8"><link rel="stylesheet" href="assets/review.css?v=4">
+<link rel="stylesheet" href="assets/style.css?v=4"><link rel="stylesheet" href="assets/race.css?v=9"><link rel="stylesheet" href="assets/review.css?v=4">
+<link rel="stylesheet" href="assets/analysis.css?v=1">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -276,6 +277,13 @@
    </section>
   </div>
  </div>
+ <div id="aiWatch" hidden>
+  <div class="wonTime"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 21V3m0 1c6-4 10 4 16 0v10c-6 4-10-4-16 0"/></svg><span data-en="You finished first">率先冲线</span><strong></strong></div>
+  <div class="followAI">
+   <div><strong></strong><span></span></div>
+   <button type="button" id="settleAI"><span data-en="Skip to results">直接结算</span><svg class="ico" aria-hidden="true"><use href="#next"/></svg></button>
+  </div>
+ </div>
  <div id="cover" hidden><div class="pad">
   <h3 id="result"></h3><p id="times"></p><div id="lapSheet"></div>
   <div id="ghostPause" hidden>
@@ -288,10 +296,12 @@
   </div>
   <div id="raceNotice" role="status" hidden></div>
   <div class="subactions"><button id="restart" data-en="Restart">重新开始</button><button data-bind data-en="Controls">键位设置</button><button id="ghostSavePause" hidden data-en="Export ghost">导出影子</button></div>
+  <button type="button" class="action ghost" id="openAnalysis" hidden><svg viewBox="0 0 20 20" class="ico" aria-hidden="true"><path d="M3 16v-5m5 5V4m5 12V8m5 8V6"/></svg><span data-en="Race analysis">赛后分析</span></button>
   <button class="action ghost" id="exitGame" data-en="Back to Lobby">返回大厅</button>
- </div></div>
+ </div><div id="raceAnalysis" hidden></div></div>
  </div>
 </div>
 <script src="assets/lang.js?v=2"></script>
-<script src="assets/rivals.js?v=6"></script><script src="assets/sim.js?v=9"></script><script src="assets/karts.js"></script><script src="assets/island.js"></script><script src="assets/road.js?v=4"></script><script src="assets/render.js?v=11"></script><script src="assets/sound.js?v=2"></script><script src="assets/worlds.js?v=3"></script><script src="assets/bindings.js?v=3"></script><script src="assets/timing.js?v=3"></script><script src="assets/tape.js?v=8"></script><script src="assets/review.js?v=6"></script><script src="assets/match.js?v=3"></script><script src="assets/netplay.js?v=4"></script><script src="assets/peer.js?v=8"></script><script src="assets/app.js?v=12"></script>
+<script src="assets/analysis.js?v=1"></script>
+<script src="assets/rivals.js?v=7"></script><script src="assets/sim.js?v=9"></script><script src="assets/karts.js"></script><script src="assets/island.js"></script><script src="assets/road.js?v=4"></script><script src="assets/render.js?v=11"></script><script src="assets/sound.js?v=2"></script><script src="assets/worlds.js?v=3"></script><script src="assets/bindings.js?v=3"></script><script src="assets/timing.js?v=3"></script><script src="assets/tape.js?v=8"></script><script src="assets/review.js?v=6"></script><script src="assets/match.js?v=3"></script><script src="assets/netplay.js?v=4"></script><script src="assets/peer.js?v=8"></script><script src="assets/app.js?v=13"></script>
 </body></html>

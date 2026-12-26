@@ -112,7 +112,7 @@ const getPref=(k,d,max=3)=>{try{const v=localStorage.getItem('apex.'+k);return v
 function keep(k,v){try{localStorage.setItem('apex.'+k,v);return true}catch{return false}}
 let awakened=getPref('awakening',0)===1;
 let Sim=window.Sim.forTrack(getPref('map',0)),level=getPref('level',2,awakened?AWAKENING:EXTREME),modeChoice='solo',chronos;
-let trialTape=null,replayTape=null,raceOver=false;
+let trialTape=null,replayTape=null,raceOver=false,watchingAI=false;
 let showGhost=getPref('showGhost',0)===1;
 // Imported laps live only in this tab and are never eligible for records.
 const guests=new Map();
@@ -330,6 +330,10 @@ addEventListener('keydown',e=>{
  if(race.hidden||Bindings.isOpen())return;
  if(KartReview.active){KartReview.keyboard(e);return}
  if(raceOver)return;
+ if(watchingAI){
+  if(e.code==='Escape'&&!e.repeat)settleAI();
+  return
+ }
  if(e.code==='Escape'&&!e.repeat){
   if(practice() && (cover.hidden||paused))pauseSolo();
   else if(phase==='demo'||phase==='tour')stop();
@@ -349,7 +353,7 @@ addEventListener('blur',()=>{suspended=true;clearControls();sendInput(true)});
 addEventListener('focus',()=>{suspended=false;sendInput()});
 document.addEventListener('visibilitychange',()=>{
  if(KartReview.active||raceOver){suspended=document.hidden;return}
- if(document.hidden){suspended=true;clearControls();sendInput(true);if(practice()&&cover.hidden)pauseSolo();if(phase)sound.mute(true)}
+ if(document.hidden){suspended=true;clearControls();sendInput(true);if(practice()&&cover.hidden&&!watchingAI)pauseSolo();if(phase)sound.mute(true)}
  else {suspended=false;if(phase&&!paused)sound.mute(muted);last=performance.now();sendInput()}
 });
 const pad=$('.touch'),pedal=$('.touch [data-key="gas"]');
@@ -568,7 +572,7 @@ function prepare(){
  catch(e){console.error(e);openLobby(T('无法启动 3D 画面，请用 Chrome 或 Edge 开启图形加速后重试。','WebGL 2 is unavailable. Enable graphics acceleration in Chrome or Edge and try again.'));return false}
 }
 function start(mode,s){
- KartReview.stop();raceOver=false;
+ KartReview.stop();raceOver=false;resetResults();
  if(!prepare())return;
  clearTimeout(endTimer);cancelAnimationFrame(anim);phase=mode;paused=false;suspended=document.hidden;clearControls();cover.hidden=true;
  if(lobby.open)lobby.close();
@@ -596,7 +600,7 @@ function start(mode,s){
  loop(last)
 }
 function stop(toLobby=false){
- KartReview.stop();trialTape=replayTape=null;raceOver=false;
+ KartReview.stop();trialTape=replayTape=null;raceOver=false;resetResults();
  phase='';disconnect();cancelAnimationFrame(anim);clearTimeout(endTimer);
  leaveLandscape();
  sound.stop();clearControls();race.hidden=true;cover.hidden=true;paintStudio();showcaseTimes();
@@ -610,7 +614,7 @@ on('#mute',()=>{
 });
 if(!race.requestFullscreen||document.fullscreenEnabled===false)$('#full').hidden=true;
 on('#full',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await race.requestFullscreen()}catch{$('#full').hidden=true}});
-on('#leave',()=>{if(KartReview.active)$('#replayBack').click();else if(phase==='online')confirmLeave();else if(practice())pauseSolo();else stop()});
+on('#leave',()=>{if(KartReview.active)$('#replayBack').click();else if(watchingAI)settleAI();else if(phase==='online')confirmLeave();else if(practice())pauseSolo();else stop()});
 const practice=()=>phase==='trial'||phase==='solo';
 const challenge=document.createElement('button');
 challenge.id='challengeAwakening';challenge.className='action';challenge.hidden=true;
@@ -625,6 +629,8 @@ function modal(title,copy,label,fn){
  $('#ghostPause').hidden=!(phase==='trial'&&paused);
  $('#ghostSavePause').hidden=!(trialTape?.duration&&paused);
  $('#watchReplay').hidden=!(raceOver&&replayTape?.duration>0);
+ $('#openAnalysis').hidden=!raceOver;
+ $('#cover .pad').scrollTop=0;
  $('#raceNotice').hidden=true;
  cover.hidden=false;$('#result').textContent=title;$('#times').textContent=copy;$('#again').hidden=!label;$('#again').disabled=false;
  $('#again').textContent=label;$('#again').onclick=fn;$('#exitGame').onclick=()=>stop(true);clearControls();
@@ -647,11 +653,58 @@ function ahead(c,o){
  if(c.finish!==null||o.finish!==null)return o.finish===null||(c.finish!==null&&(c.finish<o.finish||(c.finish===o.finish&&player===0)));
  return c.progress>o.progress||(c.progress===o.progress&&player===0)
 }
+function resetResults(){
+ watchingAI=false;
+ $('#aiWatch').hidden=true;
+ $('#cover .pad').hidden=false;
+ $('#raceAnalysis').hidden=true;
+ $('#raceAnalysis').replaceChildren()
+}
+const opponentName=()=>phase==='solo'?ai[level][0]+' AI':T('对手','Rival');
+on('#openAnalysis',()=>{
+ if(!raceOver||cover.hidden||KartReview.active)return;
+ const panel=$('#raceAnalysis');
+ $('#cover .pad').hidden=true;panel.hidden=false;
+ KartAnalysis.render(panel,{cars:state.cars,player,course:courses[Sim.id][0],opponent:opponentName(),T,duration,onBack(){
+  panel.hidden=true;$('#cover .pad').hidden=false;
+  $('#openAnalysis').focus({preventScroll:true})
+ }})
+});
+// Both paths drive the opponent on the same fixed clock. Skipping removes
+// rendering time only. It never estimates a sector or shortens the replay.
+function soloStep(input){
+ Sim.step(state,[input,Sim.bot(state,1,level)]);
+ replayTape.record(state)
+}
+function opponentDone(){
+ // Bound a pathological stuck race even when fast-forwarding on a phone.
+ return state.cars[1].finish!==null||state.time-state.cars[0].finish>=240
+}
+function followAI(){
+ const rival=state.cars[1];
+ if(!watchingAI){
+  watchingAI=true;clearControls();view.reset();
+  $('#hud').hidden=true;$('#aiWatch').hidden=false;
+  $('.wonTime strong').textContent=duration(state.cars[0].finish);
+  $('.followAI strong').textContent=T('正在观战 · ','Watching · ')+opponentName()
+ }
+ const metres=Math.max(0,Math.ceil(Sim.length*Sim.laps-rival.progress));
+ setText($('.followAI div span'),T('第 '+rival.lap+' 圈','Lap '+rival.lap)+' / '+Sim.laps+'　·　'+T('剩余 '+metres+' 米',metres+' m left'))
+}
+function settleAI(){
+ if(!watchingAI||raceOver||phase!=='solo')return;
+ cancelAnimationFrame(anim);
+ while(!opponentDone())soloStep({});
+ finish()
+}
+on('#settleAI',settleAI);
 function finish(){
+ if(raceOver)return;
+ watchingAI=false;$('#aiWatch').hidden=true;$('#hud').hidden=false;
  cancelAnimationFrame(anim);paused=false;raceOver=true;replayTape.finish(state);updateHud();
  const c=state.cars[player],o=state.cars[1-player],win=ahead(c,o);
  const fastest=Number.isFinite(chronos.pb)?T('\n个人最快圈　','\nBest lap　')+duration(chronos.pb):'';
- const vs=phase==='solo'?ai[level][0]+' AI':T('对手','Rival'),other=phase==='solo'&&!o.finish?T('比赛中','Racing'):(o.finish===null?T('未完赛','DNF'):duration(o.finish));
+ const vs=opponentName(),other=o.finish===null?T('未完赛','DNF'):duration(o.finish);
  modal(win?T('率先冲线！','You win!'):T('第 2 名','2nd place'),T('你的用时　','Your time　')+(c.finish===null?T('未完赛','DNF'):duration(c.finish))+'\n'+vs+T('用时　',' time　')+other+fastest,T('再来一局','Race Again'),()=>{
   if(phase==='online')send({type:'rematch'});else start('solo')
  });
@@ -805,29 +858,32 @@ function loop(now){
   acc+=dt;
   while(acc>=1/60){
    if(practice()){
-    const local=controls();local.boostPresses=boostPresses;
-    Sim.step(state,phase==='solo'?[local,Sim.bot(state,1,level)]:[local]);
+    const local=watchingAI?{}:controls();local.boostPresses=boostPresses;
+    if(phase==='solo')soloStep(local);else Sim.step(state,[local]);
     if(trialTape?.record(state)){
      if(!trialTape.guest)guests.delete(Sim.id);
      ghostOptions()
     }
-    replayTape?.record(state)
    }else autoDrive();
    boostPresses=0;taps.clear();acc-=1/60
+   if(phase==='solo'&&state.cars[0].finish!==null&&opponentDone())break;
   }
  }
  let shot=0;
  if(phase==='demo'||phase==='tour'){
   if(state.cars[0].progress>=Sim.length){state=Sim.create();state.time=0;view.reset()}
   shot=phase==='tour'?4:[1,0,2,0,3,4,0,1][Math.floor(state.time/4.1)%8];
+ }else if(phase==='solo'&&state.cars[0].finish!==null&&!opponentDone()){
+  followAI();shot=5
  }else updateHud();
  const ghost=showGhost&&trialTape?trialTape.sample(state):null;
  if(trialTape){
   dots[1].style.display=ghost?'':'none';
   if(ghost){dots[1].setAttribute('cx',104-ghost.x);dots[1].setAttribute('cy',-ghost.z)}
  }
- view.race(state,player,dt,shot,ghost);sound.update(state,player,dt);
- if(phase==='solo'&&state.cars[0].finish!==null)return finish();
+ const focus=watchingAI?1:player;
+ view.race(state,focus,dt,shot,ghost);sound.update(state,focus,dt);
+ if(phase==='solo'&&state.cars[0].finish!==null&&opponentDone())return finish();
  anim=requestAnimationFrame(loop)
 }
 })();

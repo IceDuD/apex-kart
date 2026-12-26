@@ -1,0 +1,77 @@
+/* Follow the rotated race surface rather than the document width. */
+#cover:has(#raceAnalysis:not([hidden])){grid-template:minmax(0,1fr)/minmax(0,1fr)}
+#raceAnalysis{
+ --muted:#666671;--surface:#f6f6f8;--win:#08784d;--loss:#985900;
+ width:min(700px,95%);max-height:96%;padding:20px 30px 26px;border-radius:28px;
+ color:var(--ink);background:#fff;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
+ line-height:1.3;font-variant-numeric:tabular-nums;text-align:center;container-type:inline-size
+}
+.raAhead{color:var(--win)}.raBehind{color:var(--loss)}.raPurple{color:#8b20c8}
+.raTop{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;font-size:14px;color:var(--muted)}
+.raTop h2{font-size:25px;color:var(--ink);letter-spacing:-.035em}
+.raTop>span{text-align:right}
+#analysisBack{display:flex;align-items:center;justify-self:start;gap:5px;color:#0066c7;font-size:15px;
+ font-weight:600;padding:0 10px 0 4px;min-height:38px;border-radius:18px}
+#analysisBack:before{content:"";height:8px;width:8px;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(45deg)}
+#analysisBack:hover{color:#004e9b}
+#analysisBack:focus-visible{outline:2px solid #53aeff;outline-offset:0}
+.raSummary{display:grid;grid-template-columns:1fr 26% 1fr;align-items:center;margin:25px 0 28px}
+.raIdentity{display:flex;align-items:center;justify-content:center;gap:7px;font-size:15px}
+.raNumber{display:inline-block;font:italic 750 12px/19px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+ color:#fff;padding:0 6px 0 5px;border-radius:5px;letter-spacing:.01em}
+.raBlue{background:#1264d8}.raRed{background:#d7263f}
+.raTime{display:block;font-size:32px;letter-spacing:-.035em;margin:3px 0}
+.raBest{color:var(--muted);font-size:13px}
+.raMargin{grid-area:1/2;font-size:14px;border-inline:1px solid #dfdfe6}
+.raMargin strong{display:block;font-size:20px;margin-top:2px}
+.raKey{display:flex;gap:15px;align-items:center;font-size:12px;font-weight:550;margin-bottom:10px}
+.raKey b{font-size:16px;margin-right:auto}
+.raKey .raPurple:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;
+ margin-right:5px;vertical-align:.08em}
+.raTable{width:100%;border-collapse:separate;border-spacing:0;overflow:hidden;border-radius:16px;
+ background:var(--surface);font-size:15px;white-space:nowrap;font-weight:500}
+.raTable :is(td,th){padding:6px 2px}
+.raTable thead th{font-size:.88em;font-weight:600;color:var(--muted);padding-block:10px}
+.raTable tbody tr:first-child>*{border-top:1px solid #dfdfe4}
+.raTable tbody tr:first-child>:not([rowspan]){padding-block:10px 4px}
+.raTable tbody tr:last-child>*{padding-block:4px 10px}
+.raTable :is(.raDiff,.raLapTime,.raPurple){font-weight:650}
+.raTable .raLap{width:8%}
+.raTable .raDiff{width:18%}
+.raTable .raNumber{font-size:11px;line-height:17px}
+.raTotals{display:grid;grid-template-columns:1.18fr repeat(3,1fr);gap:24px;align-items:center;font-size:14px;
+ margin:21px 8px 0;text-align:left}
+.raTotals span{font-size:13px;color:var(--muted)}
+.raTotals>div:first-child span{display:block;margin-top:3px;font-size:12px}
+.raTotals>div+div{display:grid;grid-template-columns:1fr auto;align-items:baseline}
+.raTotals i{grid-column:1/-1;border-radius:4px;overflow:hidden;background:#ebebef;margin-top:7px}
+.raTotals i:before{content:"";display:block;width:var(--share);height:4px;border-radius:inherit;background:currentColor}
+
+@media(max-height:580px), (pointer:coarse) and (max-width:580px){
+ #raceAnalysis{width:min(660px,99%);max-height:100%;border-radius:18px;padding:4px 16px 10px}
+ .raTop{font-size:12px}.raTop h2{font-size:19px}#analysisBack{min-height:31px;font-size:13px}
+ .raSummary{margin:4px 0 9px}.raIdentity{font-size:12px}.raTime{font-size:22px;margin:0}
+ .raNumber,.raTable .raNumber{font-size:10px;line-height:14px;border-radius:4px;padding-inline:4px}
+ .raBest,.raMargin{font-size:11px}.raBest{display:block}.raMargin strong{font-size:16px}
+ .raKey{font-size:11px;margin-bottom:4px}.raKey b{font-size:13px}
+ .raTable{font-size:13px;border-radius:11px}.raTable thead th{padding-block:5px}
+ .raTable tbody tr:first-child>:not([rowspan]){padding-block:4px 1px}
+ .raTable tbody tr:last-child>*{padding-block:1px 4px}
+ .raTotals{font-size:12px;gap:16px;margin:8px 4px 0}
+ .raTotals span,.raTotals>div:first-child span{font-size:10px;margin-top:0}.raTotals i{margin-top:3px}
+}
+@container(max-width:500px){
+ .raTime{font-size:clamp(17px,4.9cqw,22px)}
+ .raIdentity{font-size:12px;gap:4px}.raBest,.raMargin,.raKey{font-size:11px}
+ .raTop{font-size:12px}.raTop h2{font-size:18px}.raMargin strong{font-size:14px}
+ .raKey{gap:8px}.raKey b{font-size:13px}
+ .raTable{font-size:clamp(10px,2.85cqw,13px)}
+ .raTable .raNumber{font-size:10px;line-height:14px;padding-inline:4px}
+ .raTotals{font-size:12px;gap:9px;margin-inline:0}.raTotals span,.raTotals>div:first-child span{font-size:10px}
+}
+@container(max-width:370px){
+ .raTotals>div+div{display:block;text-align:center}
+ .raTotals :is(b,i){display:block}
+ .raTable :is(td,th){padding-inline:1px}
+ .raTop>span{font-size:10px}.raTop h2{font-size:16px}
+}

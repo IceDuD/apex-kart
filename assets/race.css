@@ -425,3 +425,32 @@ html:lang(en) #race .modeName{white-space:nowrap}
 @media(max-height:540px),(max-width:800px),(pointer:coarse) and (max-width:540px){
  #draftCue{font-size:11px;bottom:calc(100% + 5px)}
 }
+
+/* Once the driver finishes, give the remaining kart the full camera. */
+#aiWatch{position:absolute;inset:0;pointer-events:none;color:white;font-variant-numeric:tabular-nums}
+.wonTime,.followAI{
+ position:absolute;display:flex;align-items:center;gap:12px;border-radius:32px;
+ background:#0c1629de;border:1px solid #ffffff35;box-shadow:0 5px 25px #0002;
+ backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);white-space:nowrap
+}
+.wonTime{left:var(--sideL,3%);top:max(3%,env(safe-area-inset-top));padding:11px 18px;font-size:14px;font-weight:600}
+.wonTime .ico{color:#83f1c7;width:18px;height:18px}.wonTime strong{font-size:17px}
+.followAI{left:50%;transform:translateX(-50%);bottom:max(4%,env(safe-area-inset-bottom));padding:8px 8px 8px 24px;gap:32px}
+.followAI div{display:grid;gap:2px;font-size:15px}.followAI div span{color:#d6e2f1;font-size:13px}
+#settleAI{pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;padding:0 18px;
+ font-size:15px;font-weight:650;border-radius:26px;background:white;color:#101826}
+#settleAI:hover{background:#d9eeff}#settleAI .ico{width:14px;height:14px}
+#cover #openAnalysis{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:600}
+#openAnalysis .ico{width:16px;height:16px}
+#cover .pad:has(#openAnalysis:not([hidden])) :is(#openAnalysis,#exitGame){
+ display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;width:48%;margin-bottom:-8px
+}
+#cover .pad:has(#openAnalysis:not([hidden])) #exitGame{color:#505059}
+#race #cover .pad:has(#openAnalysis:not([hidden])) .chrono{max-height:none}
+@media(max-height:520px),(max-width:600px){
+ .wonTime{gap:6px;padding:7px 11px;font-size:11px}.wonTime strong{font-size:13px}
+ .followAI{padding:5px 5px 5px 16px;gap:16px}.followAI div{font-size:13px}.followAI div span{font-size:11px}
+ #settleAI{font-size:13px;min-height:38px;padding:0 13px}
+ #cover .pad:has(#openAnalysis:not([hidden])) :is(#openAnalysis,#exitGame){font-size:13px;margin-bottom:0}
+ #race #cover .pad:has(#openAnalysis:not([hidden])) .chrono :is(td,th){padding-block:5px}
+}

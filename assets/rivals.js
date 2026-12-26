@@ -18,8 +18,8 @@
   // smooth weights curvature vs distance, line is the fraction of that
   // line to use. The other settings tune steering and pedal inputs only.
   const awakening=[
-    {smooth:408.104,line:.626,look:.834,gain:2.384,slip:.760,corner:113.44,brakeLead:6.862,
-      swing:.590,band:.292,amplify:1.398,damping:-.026,extend:.681,margin:3.213},
+    {smooth:408.104,line:.355,look:.93,gain:2.49,slip:.75,corner:113.44,brakeLead:6.862,
+      swing:.75,band:.285,amplify:2.1,damping:-.0056,extend:.681,margin:3.213},
     {smooth:824.08,line:.794,look:.757,gain:2.466,slip:.739,corner:88.454,brakeLead:7.922,
       swing:.3733,band:.203,amplify:3.191,damping:.115,extend:.650,margin:.91},
     {smooth:479.857,line:.744,look:.708,gain:2.114,slip:1.173,corner:101.787,brakeLead:7.543,
@@ -126,18 +126,27 @@
       const branch=insideLine(sim,c,v,level);
       if(branch)return branch;
     }
-    const ahead=6+spec.look*v;
+    const coast=attack && sim.id===0;
+    const rival=state.cars[1-index];
+    const gap=rival?rival.progress-s:0,lead=gap-round(gap/sim.length)*sim.length;
+    // Tighten the lookahead on approach to a stationary kart. Leave room
+    // for a moving rival alongside before starting to weave on the grid.
+    const slow=attack && rival && hypot(rival.vx,rival.vz)<5;
+    const launch=coast && rival && rival.finish===null && !slow && abs(lead)<8 && s<12;
+    const approach=coast && slow && s>1 && lead<79 && lead>-5;
+    const ahead=6+(approach ? .53 : spec.look)*v;
     let lane=spec.line*info.lane(s+ahead);
     if(level===0)lane+=.87*sin(s*.042+index);
-    const rival=state.cars[1-index];
     lane=clamp(passing(sim,c,rival,lane,index,v),-5.23,5.23);
     // Commit early to a clear side when passing a stationary kart.
-    const gap=rival?rival.progress-s:0,lead=gap-round(gap/sim.length)*sim.length;
-    const standing=attack && rival && lead>=-5 && lead<74 && hypot(rival.vx,rival.vz)<5;
-    if(standing){
-      const goal=clamp(rival.offset+(rival.offset>0?-4.7:4.7),-4.5,4.5);
-      lane+=clamp((74-lead)/31,0,1)*(goal-lane);
+    const reach=coast?83:74;
+    const standing=slow && lead>=(coast?-4:-5) && lead<reach;
+    if(standing && (!coast || s>0)){
+      const clearance=coast?5:4.7;
+      const goal=clamp(rival.offset+(rival.offset>0?-clearance:clearance),-4.5,4.5);
+      lane+=clamp((reach-lead)/(coast?36:31),0,1)*(goal-lane);
     }
+    if(launch)lane=index?4.5:-4.5;
     const to=sim.at(s+ahead,lane),bearing=atan2(to.x-c.x,to.z-c.z);
     const err=wrap(bearing-c.angle);
     const rate=max(.79,1.47*Math.tanh(v/8)/(1+.0105*v));
@@ -169,15 +178,33 @@
       const brake=v>speed+2.5;
       // A small held-input bias builds a slide on low-curvature sections.
       // Countersteer once the line error overcomes it, and damp excess yaw.
-      if(!standing && v>8 && abs(err)<.6 && abs(c.offset)<5.2 && !brake){
-        const room=clamp((spec.band-abs(steer))/spec.band,0,1);
+      if(!launch && (!standing || (coast && lead>79)) && v>8 && abs(err)<.6 && abs(c.offset)<5.2 && !brake){
+        let room=clamp((spec.band-abs(steer))/spec.band,0,1);
+        if(coast)room*=clamp((6.3287-abs(c.offset))*.6283,0,1);
         const push=(sign(c.steer)||1)*spec.swing*room;
-        const bias=spec.damping*(c.yaw-k*v);
+        let bias=spec.damping*(c.yaw-k*v);
+        if(coast)bias+=.02*(c.steer+sign(k)*min(.9,abs(k)*v*.73));
         steer=clamp((steer+push+bias)*(1+spec.amplify*room),-1,1);
       }
+      // At Super Nitro speeds, check where the slide is taking us before
+      // adding more steering lock. The tyres can lag behind the nose.
+      if(coast){
+        const horizon=.42,mid=sim.at(s+horizon*v*.56).angle;
+        const projected=c.offset+horizon*v*(sin(mid-c.angle)*.5+sin(mid-atan2(c.vx,c.vz))*.5-horizon*.16*c.yaw);
+        const correction=clamp((abs(projected)-5.53)*2.5,0,1);
+        if(correction>0){
+          const side=sign(projected);
+          steer=side*min(side*steer,1-2*correction);
+        }
+      }
+      // On Coast, spend a single tank on launch, the approach to the
+      // hairpin, and the final sprint. Otherwise save both for Super Nitro.
+      const pos=s-(c.lap-1)*sim.length;
+      const spendNow=!coast || c.charge>=sim.boostCapacity || s<115 ||
+        (pos>210 && pos<300) || s>sim.length*sim.laps-85;
       const ready=c.charge>=1 && !c.boostHeld && !c.phased && !reset && !brake;
       return {gas:!brake,brake,steer,reset,drift:v>8&&!brake,
-        boost:ready && v<53 && c.boost<=spec.extend && bend<.05 && speed>v-spec.margin};
+        boost:ready && spendNow && v<53 && c.boost<=spec.extend && bend<.05 && speed>v-spec.margin};
     }
     // Require more room to accelerate before committing both tanks.
     // The next corner, not cruising pace, sets the braking point under boost.

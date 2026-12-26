@@ -79,7 +79,8 @@ const watchdog=setTimeout(()=>{console.error('Timed out');process.exit(1)},10000
   const files=['index.html',...[
     'mark.svg','style.css','race.css','app.js','lang.js','peer.js','match.js','netplay.js','bindings.js','island.js','karts.js','render.js',
     'rivals.js','road.js','sim.js','sound.js','timing.js','worlds.js','alpine.webp','canyon.webp',
-    'circuit.webp','coast.webp','dusk.webp','neon.webp','sunset.webp'
+    'circuit.webp','coast.webp','dusk.webp','neon.webp','sunset.webp','phone-zh.webp','phone-en.webp',
+    'tape.js','review.js','review.css','analysis.js','analysis.css'
   ].map(f=>'assets/'+f)];
   for (const name of files){
     const r=await request(pub,'/'+name);
