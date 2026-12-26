@@ -11,6 +11,8 @@
 
 <a href="https://icedud.github.io/apex-kart/?lang=en#start"><img src="./docs/race.webp" width="100%" alt="APEX KART gameplay. Click to open the game page."></a>
 
+> **Preview branch** — [Download the ghost and replay preview](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/ghost-replay.zip). Extract the ZIP and open `index.html` for solo play. For multiplayer, use the LAN instructions below. The website links open the stable version.
+
 ## Pick a circuit
 
 <table>
@@ -27,6 +29,16 @@ For a first run, choose **Azure Coast → Race AI → Rookie**. Hold drift throu
 - [**Race AI**](https://icedud.github.io/apex-kart/?lang=en&setup=solo) — Four difficulty levels, from Rookie to Extreme. Both karts use the same physics. The first to complete three laps wins.
 - [**Time Trial**](https://icedud.github.io/apex-kart/?lang=en&setup=trial) — Cross the start line and run as many laps as you like. Purple marks the fastest time for a sector. Your three best sector times add up to your theoretical best lap.
 - [**Multiplayer**](https://icedud.github.io/apex-kart/?lang=en&setup=online) — Pick a circuit, select **Create Room**, then **Copy Invite Link**. Send it to a friend. The countdown starts when they join.
+
+## Chase your ghost and review a race
+
+**Time Trial · Best lap ghost** — Turn on **Show best lap ghost** before the start or in the pause menu. Complete a valid lap, then cross the line alongside a translucent blue kart on your next lap. It cannot collide with you or affect the clock. Try braking a little later and see who pulls ahead on the exit.
+
+The switch starts off and controls visibility only. This browser saves the fastest recorded valid lap for each circuit at the current site address, even with the ghost hidden. Reset laps never replace it. Times from earlier versions still count, but you need to drive a new valid lap to record a path.
+
+**Multiplayer · Watch replay** — After a race with a friend or the AI, select **Watch replay** on the results screen. Start overhead or switch to Chase, High or Front. Select the red or blue kart number to change the focus, scrub to an overtake and cycle through speeds from 0.25× to 2×.
+
+Each driver controls their own replay and can keep watching if the other leaves. Use the arrow keys to skip five seconds or press Esc to return to results. The replay stays in memory until you start another race, return to the lobby or reload.
 
 ## Controls
 
@@ -48,7 +60,7 @@ You can remap the keys. Your browser saves your language, controls and personal 
 
 **Local network** — If both devices can reach each other on the same Wi-Fi, a LAN race keeps traffic local and can reduce the impact of an unstable internet connection. Only the host needs to download the game.
 
-1. The host installs [Node.js](https://nodejs.org/) 22.6 or later, [downloads the ZIP](https://github.com/IceDuD/apex-kart/archive/refs/heads/main.zip) and extracts it. On Windows, double-click `启动游戏.cmd`. Alternatively, run `npm start` in the project root. Leave the terminal open.
+1. The host installs [Node.js](https://nodejs.org/) 22.6 or later, [downloads the ZIP](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/ghost-replay.zip) and extracts it. On Windows, double-click `启动游戏.cmd`. Alternatively, run `npm start` in the project root. Leave the terminal open.
 2. On the local page opened by the launcher or listed in the terminal, select **Multiplayer → Create Room** and send your friend the invite link.
 3. Your friend opens the link in a browser and selects **Join Race**. They can also open the LAN address marked **同网联机** in the host’s terminal and enter the six-digit code. LAN and public rooms use separate codes.
 

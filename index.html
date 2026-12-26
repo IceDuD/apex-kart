@@ -8,7 +8,7 @@
 <link rel="preload" href="assets/lang.js?v=2" as="script">
 <link rel="icon" href="assets/mark.svg">
 <link rel="preload" href="assets/coast.webp" as="image" fetchpriority="high">
-<link rel="stylesheet" href="assets/style.css?v=4"><link rel="stylesheet" href="assets/race.css?v=3">
+<link rel="stylesheet" href="assets/style.css?v=4"><link rel="stylesheet" href="assets/race.css?v=3"><link rel="stylesheet" href="assets/review.css">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -141,7 +141,16 @@
    <div class="routePicker" aria-label="选择赛道" data-en-label="Choose a track"></div>
    <div class="modes"><button id="pve" data-mode="solo" data-en="Race AI">人机对战</button><button id="timed" data-mode="trial" data-en="Time Trial">单人计时</button><button id="multi" data-mode="online" data-en="Multiplayer">双人联机</button></div>
    <section data-show="solo"><div class="levels" aria-label="AI 强度" data-en-label="AI difficulty"></div><p id="levelDescription"></p><button class="action primary" id="solo" data-en="Start Race">开始比赛</button></section>
-   <section data-show="trial" hidden><div id="trialBest"></div><p id="trialCopy" data-en="Cross the line to start the clock. Drive as many laps as you like. Resetting invalidates the current lap.">驶过起点开始计时。不限圈数，回正会让本圈失效。</p><button class="action primary" id="trial" data-en="Start Time Trial">开始计时赛</button></section>
+   <section data-show="trial" hidden>
+    <div id="trialBest"></div>
+    <label class="ghostOption">
+     <svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 27V14a9 9 0 1 1 18 0v13l-4.5-3-4.5 3-4.5-3z"/><path d="M13 13v2m6-2v2M4 16H1m3 5H2"/></svg>
+     <span><b data-en="Show best lap ghost">显示最佳圈影子</b><small id="ghostNote"></small></span>
+     <input class="ghostSwitch" id="ghostToggle" type="checkbox" role="switch" aria-describedby="ghostNote" aria-label="显示最佳圈影子" data-en-label="Show best lap ghost">
+    </label>
+    <p id="trialCopy" data-en="Each lap starts at the line. A reset invalidates that lap.">过线开始计时，回正后本圈无效。</p>
+    <button class="action primary" id="trial" data-en="Start Time Trial">开始计时赛</button>
+   </section>
    <section data-show="online" hidden>
     <p id="lobbyText"></p>
     <button class="action primary" id="create" data-en="Create Room">创建双人房间</button>
@@ -170,7 +179,7 @@
  <canvas id="track"></canvas><div class="vignette"></div>
  <div class="makerMark" aria-hidden="true">IceDuD</div>
  <div id="hud">
-  <div class="score"><div class="place"><span id="rank">1</span><span class="outOf">/ 2</span></div><strong class="modeName"></strong><div class="lap"><span data-en="Lap ">第 </span><span id="lap">1</span><span data-en=""> 圈</span><span class="lapTotal"> / 3</span></div><div id="personalBest"></div></div>
+  <div class="score"><div class="place"><span id="rank">1</span><span class="outOf">/ 2</span></div><strong class="modeName"></strong><div class="lap"><span data-en="Lap ">第 </span><span id="lap">1</span><span data-en=""> 圈</span><span class="lapTotal"> / 3</span></div><div id="personalBest"></div><div id="ghostTime" hidden></div></div>
   <div class="timingHUD"><div id="timer">00:00.000</div><div id="sectorStrip"><i></i><i></i><i></i></div><div id="splitStatus"></div></div>
   <svg id="map" viewBox="-30 -180 270 360"><path/><circle r="11"/><circle r="11"/></svg>
   <div class="speed"><b id="speed">0</b> <i>KM/H</i>
@@ -197,9 +206,36 @@
  </div>
  <div id="cinema" hidden><strong id="shotTitle"></strong><button class="pill" id="demoPlay"><span data-en="Enter Game">进入游戏 </span><svg class="ico"><use href="#next"/></svg></button></div>
  <div id="toolbar"><button class="round" id="mute" aria-label="关闭声音" data-en-label="Mute"><svg class="ico"><use href="#sound"/></svg></button><button class="round" id="full" aria-label="切换全屏" data-en-label="Toggle full screen"><svg class="ico"><use href="#expand"/></svg></button><button class="round" id="leave" aria-label="退出" data-en-label="Pause or exit"><svg class="ico"><use href="#exit"/></svg></button></div>
- <div id="cover" hidden><div class="pad"><h3 id="result"></h3><p id="times"></p><div id="lapSheet"></div><button class="primary action" id="again" data-en="Race Again">再来一局</button><div class="subactions"><button id="restart" data-en="Restart">重新开始</button><button data-bind data-en="Controls">键位设置</button></div><button class="action ghost" id="exitGame" data-en="Back to Lobby">返回大厅</button></div></div>
+ <div id="replayPanel" hidden role="region" aria-label="比赛回放" data-en-label="Race replay">
+  <button id="replayBack" type="button" aria-label="返回成绩" data-en-label="Back to results"><svg class="ico" aria-hidden="true"><use href="#next"/></svg><span data-en="Results">成绩</span></button>
+  <div class="replayShots" role="group" aria-label="回放视角" data-en-label="Camera view">
+   <button data-shot="5" data-en="Aerial">航拍</button><button data-shot="0" data-en="Chase">跟车</button>
+   <button data-shot="2" data-en="High">斜后</button><button data-shot="1" data-en="Front">迎面</button>
+  </div>
+  <div class="replayDock">
+   <button id="replayPlay"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="playGlyph" d="M6 3l15 9-15 9z"/><path class="pauseGlyph" d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg></button>
+   <div class="replayTime" id="replayNow"></div>
+   <div id="replaySeek" tabindex="0" role="slider" aria-valuemin="0" aria-label="回放进度" data-en-label="Replay position">
+    <div class="replayRail"><i></i><div id="replayLaps"></div></div>
+   </div>
+   <div class="replayTime" id="replayEnd"></div>
+   <button id="replaySpeed" type="button"></button>
+   <button id="replayFocus" type="button"><i></i><b></b><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M3 8h17l-4-4m5 12H4l4 4"/></svg></button>
+  </div>
+ </div>
+ <div id="cover" hidden><div class="pad">
+  <h3 id="result"></h3><p id="times"></p><div id="lapSheet"></div>
+  <label id="ghostPause" class="ghostOption" hidden><span><b data-en="Show best lap ghost">显示最佳圈影子</b><small id="pauseGhostNote"></small></span><input class="ghostSwitch" id="ghostInRace" type="checkbox" role="switch" aria-label="显示最佳圈影子" data-en-label="Show best lap ghost" aria-describedby="pauseGhostNote"></label>
+  <div class="finishActions">
+   <button class="primary action" id="again" data-en="Race Again">再来一局</button>
+   <button class="action" id="watchReplay" hidden><svg class="ico" aria-hidden="true"><use href="#play"/></svg><span data-en="Watch replay">观看回放</span></button>
+  </div>
+  <div id="raceNotice" role="status" hidden></div>
+  <div class="subactions"><button id="restart" data-en="Restart">重新开始</button><button data-bind data-en="Controls">键位设置</button></div>
+  <button class="action ghost" id="exitGame" data-en="Back to Lobby">返回大厅</button>
+ </div></div>
  </div>
 </div>
 <script src="assets/lang.js?v=2"></script>
-<script src="assets/rivals.js"></script><script src="assets/sim.js?v=2"></script><script src="assets/karts.js"></script><script src="assets/island.js"></script><script src="assets/road.js"></script><script src="assets/render.js"></script><script src="assets/sound.js"></script><script src="assets/worlds.js"></script><script src="assets/bindings.js?v=3"></script><script src="assets/timing.js"></script><script src="assets/match.js?v=2"></script><script src="assets/netplay.js?v=2"></script><script src="assets/peer.js?v=2"></script><script src="assets/app.js?v=3"></script>
+<script src="assets/rivals.js"></script><script src="assets/sim.js?v=2"></script><script src="assets/karts.js"></script><script src="assets/island.js"></script><script src="assets/road.js"></script><script src="assets/render.js?v=5"></script><script src="assets/sound.js"></script><script src="assets/worlds.js"></script><script src="assets/bindings.js?v=3"></script><script src="assets/timing.js"></script><script src="assets/tape.js"></script><script src="assets/review.js"></script><script src="assets/match.js?v=2"></script><script src="assets/netplay.js?v=2"></script><script src="assets/peer.js?v=2"></script><script src="assets/app.js?v=5"></script>
 </body></html>

@@ -87,7 +87,8 @@ void main(){
  }
  vec4 p=model*vec4(v,1.);point=p.xyz;n=mat3(model)*N;gl_Position=matrix*p;
 }`;
-const frag=`#version 300 es
+const frag=(aerial=false)=>`#version 300 es
+${aerial?'#define AERIAL':''}
 precision highp float;
 in vec3 point,n;
 in vec4 col;
@@ -99,6 +100,7 @@ uniform sampler2D grain;
 uniform float time;
 uniform vec4 tires[2];
 uniform bool studio;
+uniform bool multisampled;
 uniform int venue;
 float noise(vec2 uv){return texture(grain,uv/256.).x;}
 float cloud(vec2 uv){return noise(uv)*.56+noise(uv*2.22)*.26+noise(uv*4.3)*.12+noise(uv*9.2)*.06;}
@@ -139,9 +141,20 @@ float kartAO(vec4 t){
 void main(){
  vec3 V=normalize(eye-point);
  float dist=distance(eye,point);
+ float coverage=1.;
+#ifdef AERIAL
+ // Fade obstructing gantries and branches only along a camera-to-kart ray.
+ // The camera-specific variant keeps discard out of the live race shader.
+ if(point.y>1.25 && point.y<eye.y && (col.a<.5 || col.a>6.5)){
+   vec2 p=eye.xz+(point.xz-eye.xz)*(eye.y-.7)/(eye.y-point.y);
+   float gap=min(distance(p,tires[0].xy),distance(p,tires[1].xy));
+   coverage=smoothstep(1.9,3.4,gap);
+   if(coverage<=0. || (!multisampled && coverage<texelFetch(grain,ivec2(gl_FragCoord.xy)&255,0).r))discard;
+ }
+#endif
  if(col.a>6.5){
    vec3 c=col.rgb*(1.05+.19*sin(time*2.3+point.y*.42));
-   pixel=vec4(mix(c,vec3(.185,.107,.38),smoothstep(55.,320.,dist)),1.);return;
+   pixel=vec4(mix(c,vec3(.185,.107,.38),smoothstep(55.,320.,dist)),coverage);return;
  }
  if(col.a>3.5){pixel=vec4(heavens(-V),1.);return;}
  if(col.a>2.5){
@@ -190,7 +203,22 @@ void main(){
    color=mix(color,fog,1.-exp(-dist*dist*(venue==3?.000024:.000009)));
    if(venue==3&&car)color+=vec3(.40,.055,.60)*pow(1.-max(0.,dot(N,V)),2.)*.4;
  }
- pixel=vec4(color,1.);
+ pixel=vec4(color,coverage);
+}`;
+const ghostF=`#version 300 es
+precision highp float;
+in vec3 point,n;
+in vec4 col;
+out vec4 pixel;
+uniform vec3 eye;
+uniform float opacity;
+void main(){
+ vec3 N=normalize(n),V=normalize(eye-point);
+ float rim=pow(max(0.,1.-abs(dot(N,V))),2.);
+ float lum=dot(col.rgb,vec3(.45,.36,.19));
+ float shade=abs(dot(N,normalize(vec3(-.46,.84,.3))));
+ vec3 color=mix(vec3(.015,.32,.56),vec3(.44,1.,1.),clamp(1.22*lum+.24*shade,0.,1.));
+ pixel=vec4(color+vec3(.58,.63,.59)*rim,opacity*(.51+.27*rim));
 }`;
 const particlesV=`#version 300 es
 precision highp float;
@@ -227,8 +255,9 @@ class RaceView {
    throw Error(tr('浏览器未开启 WebGL 2，请启用图形加速后重试。','WebGL 2 is unavailable. Enable graphics acceleration in your browser and try again.'));
   }
   this.studio=studio;
+  this.multisampled=gl.getParameter(gl.SAMPLES)>1;
   this.reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
-  this.main=compile(gl,vert,frag);
+  this.main=compile(gl,vert,frag());
   this.sun=compile(gl,vert,'#version 300 es\nprecision highp float;void main(){}');
   this.fx=compile(gl,particlesV,particlesF);
   this.fxBuf=gl.createBuffer();
@@ -294,8 +323,8 @@ class RaceView {
   for(let j=0;j<3;j++){gl.enableVertexAttribArray(j);gl.vertexAttribPointer(j,j===2?4:3,gl.FLOAT,false,40,j*12)}
   gl.drawArrays(gl.TRIANGLES,0,mesh.n);
  }
- begin(eye,aim,fov,tilt=0){
-  const {gl,main:{p,u}}=this,can=gl.canvas;
+ begin(eye,aim,fov,tilt=0,program=this.main){
+  const {gl}=this,{p,u}=program,can=gl.canvas;
   const w=can.clientWidth,h=can.clientHeight;
   if(!w||!h)return;
   const d=min(2,window.devicePixelRatio||1,Math.sqrt((this.studio?1450000:2350000)/(w*h)));
@@ -312,9 +341,9 @@ class RaceView {
  }
  reset(){
   this.sparks=[];this.trails=[];this.history=[];this.yaw=null;this.oldImpact=[0,0];
-  this.boostMix=0;this.boostRate=0;
+  this.boostMix=0;this.boostRate=0;this.drone=null;
  }
- effects(cars,dt){
+ effects(cars,dt,program){
   const {gl,fx,marks}=this;
   const rnd=Math.random;
   const points=[];
@@ -354,7 +383,7 @@ class RaceView {
   for(const [s,a,b,c,d] of this.trails){
    const fade=Math.round(36+min(1,(this.tick-s)/3.8)*42);marks.quad(a,b,c,d,fade*0x010101+0x0509)
   }
-  if(marks.size)this.draw(this.upload(marks,this.markBuf),identity);
+  if(marks.size)this.draw(this.upload(marks,this.markBuf),identity,program);
   this.sparks=this.sparks.filter(p=>p.life>0);
   for(const p of this.sparks){
    p.life-=dt;p.x+=p.vx*dt;p.y=max(.06,p.y+p.vy*dt);p.z+=p.vz*dt;
@@ -369,8 +398,50 @@ class RaceView {
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
   gl.drawArrays(gl.POINTS,0,points.length/8);gl.depthMask(true);gl.disable(gl.BLEND);
  }
- race(state,index,dt,shot=0){
-  const {gl,main:{u}}=this,cars=state.cars,c=cars[index];
+ drawGhost(g,c,eye){
+  // Keep the near plane clear when the player overtakes the ghost.
+  const opacity=clamp((hypot(g.x-c.x,g.z-c.z)-.6)/2.1,0,1)*
+                clamp((hypot(g.x-eye[0],g.z-eye[2])-3.5)/1.9,0,1);
+  if(opacity<=0)return;
+  const gl=this.gl,program=this.ghostProgram??=compile(gl,vert,ghostF);
+  const {p,u}=program,kart=this.karts[0],pose=model(g.x,.004+.035*g.impact,g.z,g.angle,g.roll*.77);
+  gl.useProgram(p);gl.uniformMatrix4fv(u.matrix,false,this.matrix);gl.uniform3fv(u.eye,eye);
+  gl.uniform2f(u.motion,g.progress,-.34*g.steer);gl.uniform1f(u.opacity,opacity);
+  // Only blend the front surface. Accumulating alpha from the interior of
+  // the helmet, wheels and chassis would turn the ghost into an opaque kart.
+  gl.colorMask(false,false,false,false);
+  this.draw(kart,pose,program);
+  gl.colorMask(true,true,true,true);gl.depthFunc(gl.EQUAL);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+  this.draw(kart,pose,program);
+  gl.disable(gl.BLEND);gl.depthFunc(gl.LEQUAL);
+ }
+ aerial(c,other,dt){
+  // Follow the centreline through spins. Frame both drivers when close and
+  // ease back onto the selected driver as the other leaves the shot.
+  const dx=other?other.x-c.x:0,dz=other?other.z-c.z:0,d=hypot(dx,dz);
+  const t=clamp((36-d)/16,0,1),weight=t*t*(3-2*t);
+  const from=this.sim.at(c.progress-8),to=this.sim.at(c.progress+17);
+  const heading=atan2(to.x-from.x,to.z-from.z)+.18;
+  const x=c.x+dx*.5*weight,z=c.z+dz*.5*weight;
+  const height=16+min(18,d*.95)*weight;
+  const cam=this.drone??={x,z,height,heading};
+  const move=1-exp(-dt*15);
+  cam.x+=(x-cam.x)*move;cam.z+=(z-cam.z)*move;
+  cam.heading+=wrap(heading-cam.heading)*(1-exp(-dt*4.4));
+  cam.height+=(height-cam.height)*(1-exp(-dt*3.6));
+  const canvas=this.gl.canvas;
+  const h=cam.height*max(1,min(2,canvas.clientHeight/max(1,canvas.clientWidth)));
+  const s=sin(cam.heading),l=cos(cam.heading);
+  // Keep the focus kart between the camera picker and playback controls.
+  const along=(cam.x-c.x)*s+(cam.z-c.z)*l;
+  const shift=clamp(along,-h*.238,h*.18)-along;
+  const target=[cam.x+s*shift,.45,cam.z+l*shift];
+  return {eye:[target[0]-s*h*.55,h,target[2]-l*h*.55],target};
+ }
+ race(state,index,dt,shot=0,ghost=null){
+  const {gl}=this,cars=state.cars,c=cars[index];
+  let scene=this.main;
   this.tick+=dt;
   const Sim=this.sim,t=this.tick,road=Sim.at(c.progress+3),speed=hypot(c.vx,c.vz);
   const head=road.angle+wrap(c.angle-road.angle)*.56;
@@ -426,18 +497,31 @@ class RaceView {
    const f=Sim.at(c.progress-19,Sim.id===3?3:Sim.id?8:17);
    const look=Sim.at(c.progress+23);
    eye=[f.x,Sim.id===3?12:19.5,f.z];target=[look.x,3,look.z];fov=47;
+  }else if(shot===5){
+   const drone=this.aerial(c,cars[1-index],dt);
+   eye=drone.eye;target=drone.target;fov=49;
+   scene=this.airProgram??=compile(gl,vert,frag(true));
   }
-  this.begin(eye,target,fov,shot?0:c.roll*.53);
+  this.begin(eye,target,fov,shot?0:c.roll*.53,scene);
+  const {u}=scene;
+  if(shot===5){
+   gl.uniform1i(u.grain,1);gl.uniform1i(u.venue,Sim.id);
+   gl.uniform1i(u.multisampled,+this.multisampled);
+   gl.uniformMatrix4fv(u.sunSpace,false,this.sunSpace);
+   gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+  }
   const footprints=cars.flatMap(k=>[k.x,k.z,cos(k.angle),sin(k.angle)]);
   if(cars.length===1)footprints.push(1e4,1e4,1,0);
   gl.uniform4fv(u.tires,footprints);
-  this.draw(this.island,identity);
-  this.draw(this.env,identity);
+  this.draw(this.island,identity,scene);
+  if(shot===5)gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+  this.draw(this.env,identity,scene);
   cars.forEach((k,i)=>{
    gl.uniform2f(u.motion,k.progress,-.34*k.steer);
-   this.draw(this.karts[i],model(k.x,.004+.035*k.impact,k.z,k.angle,k.roll*.77))
+   this.draw(this.karts[i],model(k.x,.004+.035*k.impact,k.z,k.angle,k.roll*.77),scene)
   });
-  this.effects(cars,dt);
+  this.effects(cars,dt,scene);
+  if(ghost&&cars.length===1)this.drawGhost(ghost,c,eye);
  }
 }
 window.RaceView=RaceView;

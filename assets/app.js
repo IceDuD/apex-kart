@@ -109,6 +109,20 @@ const demoSplits=[[8.619,8.202,8.591],[11.368,12.617,11.479],[13.201,12.507,14.7
 const getPref=(k,d)=>{try{const v=localStorage.getItem('apex.'+k);return v!==null&&/^[0-3]$/.test(v)?+v:d}catch{return d}};
 function keep(k,v){try{localStorage.setItem('apex.'+k,v)}catch{}}
 let Sim=window.Sim.forTrack(getPref('map',0)),level=getPref('level',2),modeChoice='solo',chronos;
+let trialTape=null,replayTape=null,raceOver=false;
+let showGhost=getPref('showGhost',0)===1;
+function ghostOptions(){
+ const lap=trialTape?trialTape.duration:KartTape.best(Sim);
+ const note=lap?T('影子圈速　','Ghost lap　')+duration(lap)+(trialTape?.temporary?T(' · 仅本页',' · This tab only'):'')
+  :T('首个有效圈会录在本机，下圈起可追。','Your first valid lap becomes a local ghost for the next lap.');
+ $('#ghostNote').textContent=$('#pauseGhostNote').textContent=note;
+ $('#ghostToggle').checked=$('#ghostInRace').checked=showGhost;
+ $('#ghostTime').hidden=!showGhost||!trialTape||!lap;
+ $('#ghostTime').textContent=lap?T('影子  ','Ghost  ')+duration(lap):'';
+}
+for(const toggle of [$('#ghostToggle'),$('#ghostInRace')]){
+ toggle.onchange=()=>{showGhost=toggle.checked;keep('showGhost',+showGhost);ghostOptions()}
+}
 const dots=$$('#map circle'),segs=$$('#sectorStrip i');
 function pathFor(sim){
  return 'M'+sim.track.filter((_,k)=>k%3===0).map(p=>[-p.x+104,-p.z].join(',')).join('L')+'Z'
@@ -123,6 +137,7 @@ courses.forEach(([name,grade],id)=>{
  }
 });
 function showcaseTimes(){
+ ghostOptions();
  const id=Sim.id,record=best(id),splits=record?.splits||demoSplits[id],sample=!record;
  const sum=a=>a.reduce((p,v)=>p+v,0);
  $('#timingTitle').textContent=courses[id][0];
@@ -232,6 +247,8 @@ function sendInput(neutral=false){
 }
 addEventListener('keydown',e=>{
  if(race.hidden||Bindings.isOpen())return;
+ if(KartReview.active){KartReview.keyboard(e);return}
+ if(raceOver)return;
  if(e.code==='Escape'&&!e.repeat){
   if(practice() && (cover.hidden||paused))pauseSolo();
   else if(phase==='demo'||phase==='tour')stop();
@@ -250,6 +267,7 @@ addEventListener('keyup',e=>{
 addEventListener('blur',()=>{suspended=true;clearControls();sendInput(true)});
 addEventListener('focus',()=>{suspended=false;sendInput()});
 document.addEventListener('visibilitychange',()=>{
+ if(KartReview.active||raceOver){suspended=document.hidden;return}
  if(document.hidden){suspended=true;clearControls();sendInput(true);if(practice()&&cover.hidden)pauseSolo();if(phase)sound.mute(true)}
  else {suspended=false;if(phase&&!paused)sound.mute(muted);last=performance.now();sendInput()}
 });
@@ -353,7 +371,15 @@ on('#copy',async()=>{
  $('#copy').textContent=T('已复制','Copied');setTimeout(()=>$('#copy').textContent=T('复制邀请链接','Copy Invite Link'),1800)
 });
 function networkError(message){
- disconnect();sound.stop();
+ disconnect();
+ if(phase==='online'&&raceOver){
+  // Results and playback are local, including when a friend closes the tab.
+  $('#again').hidden=true;
+  $('#raceNotice').textContent=T('房间已关闭。仍可回看本场比赛。','Room closed. Your replay is still available.');
+  $('#raceNotice').hidden=false;
+  return
+ }
+ sound.stop();
  if(phase==='online'){
   clearTimeout(endTimer);paused=false;cancelAnimationFrame(anim);sound.stop();
   modal(T('联机已结束','Disconnected'),message,'',null)
@@ -392,10 +418,10 @@ function connect(code){
   if(msg.type==='start'){chooseMap(msg.track??0);setMode('online');start('online',msg.state)}
   if(msg.type==='state'&&phase==='online'&&sync){
    const now=performance.now();
-   if(sync.accept(msg,now))lastPacket=now
+   if(sync.accept(msg,now)){lastPacket=now;replayTape.record(msg.state)}
   }
-  if(msg.type==='end'&&phase==='online'){sync=null;state=msg.state;finish()}
-  if(msg.type==='ready'){
+  if(msg.type==='end'&&phase==='online'&&!raceOver){sync=null;state=msg.state;finish()}
+  if(msg.type==='ready'&&raceOver){
    if(msg.ready[player]){$('#again').disabled=true;$('#again').textContent=T('等待好友准备…','Waiting for your friend…')}
    else $('#again').textContent=T('好友已就绪，开始再战','Friend ready · Rematch')
   }
@@ -460,6 +486,7 @@ function prepare(){
  catch(e){console.error(e);openLobby(T('无法启动 3D 画面，请用 Chrome 或 Edge 开启图形加速后重试。','WebGL 2 is unavailable. Enable graphics acceleration in Chrome or Edge and try again.'));return false}
 }
 function start(mode,s){
+ KartReview.stop();raceOver=false;
  if(!prepare())return;
  clearTimeout(endTimer);cancelAnimationFrame(anim);phase=mode;paused=false;suspended=document.hidden;clearControls();cover.hidden=true;
  if(lobby.open)lobby.close();
@@ -470,6 +497,10 @@ function start(mode,s){
  const cinema=mode==='demo'||mode==='tour';
  $('#hud').hidden=cinema;$('#cinema').hidden=!cinema;
  state=s||Sim.create(mode==='trial'?'trial':'pve');if(cinema)state.time=0;
+ trialTape=mode==='trial'?new KartTape.Trial(Sim):null;
+ replayTape=mode==='online'||mode==='solo'?new KartTape.Replay():null;
+ replayTape?.record(state);
+ ghostOptions();
  chronos=new Clock(Sim.id,mode==='trial',player);
  $('#race').dataset.phase=mode;
  dots[1].style.display=mode==='trial'?'none':'';
@@ -483,6 +514,7 @@ function start(mode,s){
  loop(last)
 }
 function stop(toLobby=false){
+ KartReview.stop();trialTape=replayTape=null;raceOver=false;
  phase='';disconnect();cancelAnimationFrame(anim);clearTimeout(endTimer);
  leaveLandscape();
  sound.stop();clearControls();race.hidden=true;cover.hidden=true;paintStudio();showcaseTimes();
@@ -490,13 +522,18 @@ function stop(toLobby=false){
 }
 on('#solo',()=>start('solo'));on('#trial',()=>start('trial'));on('.watch',()=>start('demo'));on('.tour',()=>start('tour'));on('#demoPlay',()=>stop(true));
 on('#mute',()=>{
- muted=!muted;sound.mute(muted);$('#mute use').setAttribute('href',muted?'#silent':'#sound');$('#mute').setAttribute('aria-label',muted?T('开启声音','Unmute'):T('关闭声音','Mute'))
+ muted=!muted;
+ if(KartReview.active)KartReview.mute(muted);else sound.mute(muted);
+ $('#mute use').setAttribute('href',muted?'#silent':'#sound');$('#mute').setAttribute('aria-label',muted?T('开启声音','Unmute'):T('关闭声音','Mute'))
 });
 if(!race.requestFullscreen||document.fullscreenEnabled===false)$('#full').hidden=true;
 on('#full',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await race.requestFullscreen()}catch{$('#full').hidden=true}});
-on('#leave',()=>{if(phase==='online')confirmLeave();else if(practice())pauseSolo();else stop()});
+on('#leave',()=>{if(KartReview.active)$('#replayBack').click();else if(phase==='online')confirmLeave();else if(practice())pauseSolo();else stop()});
 const practice=()=>phase==='trial'||phase==='solo';
 function modal(title,copy,label,fn){
+ $('#ghostPause').hidden=!(phase==='trial'&&paused);
+ $('#watchReplay').hidden=!(raceOver&&replayTape?.duration>0);
+ $('#raceNotice').hidden=true;
  cover.hidden=false;$('#result').textContent=title;$('#times').textContent=copy;$('#again').hidden=!label;$('#again').disabled=false;
  $('#again').textContent=label;$('#again').onclick=fn;$('#exitGame').onclick=()=>stop(true);clearControls();
  $('.subactions').hidden=!practice()||!paused;
@@ -519,7 +556,7 @@ function ahead(c,o){
  return c.progress>o.progress||(c.progress===o.progress&&player===0)
 }
 function finish(){
- cancelAnimationFrame(anim);paused=false;updateHud();
+ cancelAnimationFrame(anim);paused=false;raceOver=true;replayTape.finish(state);updateHud();
  const c=state.cars[player],o=state.cars[1-player],win=ahead(c,o);
  const fastest=Number.isFinite(chronos.pb)?T('\n个人最快圈　','\nBest lap　')+duration(chronos.pb):'';
  const vs=phase==='solo'?ai[level][0]+' AI':T('对手','Rival'),other=phase==='solo'&&!o.finish?T('比赛中','Racing'):(o.finish===null?T('未完赛','DNF'):duration(o.finish));
@@ -528,6 +565,15 @@ function finish(){
  });
  endTimer=setTimeout(()=>sound.stop(),1200)
 }
+on('#watchReplay',()=>{
+ if(!raceOver||!replayTape?.duration||KartReview.active)return;
+ clearTimeout(endTimer);sound.stop();clearControls();
+ cover.hidden=true;$('#hud').hidden=true;race.dataset.phase='replay';
+ KartReview.start({view,tape:replayTape,player,state,muted,back(){
+  race.dataset.phase=phase;$('#hud').hidden=false;cover.hidden=false;
+  $('#watchReplay').focus({preventScroll:true})
+ }})
+});
 const setText=(e,t)=>{if(e.textContent!==String(t))e.textContent=t};
 const nitroCells=$$('.tank').map(node=>({node,fill:node.firstElementChild,text:node.querySelector('em')}));
 const fuelLine=$('.fuelLine'), fuelLabel=$('#fuel'), boostInfo=$('#boostInfo'), boostKey=$('.touch [data-key="boost"]');
@@ -611,7 +657,9 @@ function loop(now){
   while(acc>=1/60){
    if(practice()){
     const local=controls();local.boostPresses=boostPresses;
-    Sim.step(state,phase==='solo'?[local,Sim.bot(state,1,level)]:[local])
+    Sim.step(state,phase==='solo'?[local,Sim.bot(state,1,level)]:[local]);
+    if(trialTape?.record(state))ghostOptions();
+    replayTape?.record(state)
    }else autoDrive();
    boostPresses=0;taps.clear();acc-=1/60
   }
@@ -621,7 +669,12 @@ function loop(now){
   if(state.cars[0].progress>=Sim.length){state=Sim.create();state.time=0;view.reset()}
   shot=phase==='tour'?4:[1,0,2,0,3,4,0,1][Math.floor(state.time/4.1)%8];
  }else updateHud();
- view.race(state,player,dt,shot);sound.update(state,player,dt);
+ const ghost=showGhost&&trialTape?trialTape.sample(state):null;
+ if(trialTape){
+  dots[1].style.display=ghost?'':'none';
+  if(ghost){dots[1].setAttribute('cx',104-ghost.x);dots[1].setAttribute('cy',-ghost.z)}
+ }
+ view.race(state,player,dt,shot,ghost);sound.update(state,player,dt);
  if(phase==='solo'&&state.cars[0].finish!==null)return finish();
  anim=requestAnimationFrame(loop)
 }
