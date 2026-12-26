@@ -58,7 +58,7 @@ test('a quick reset snaps back once, and protection rejects predicted boost and 
   net.input({reset:false},3);
   const shown=net.sample(18).cars[1];
   assert.ok(Math.abs(shown.progress-(old-10))<.01);
-  assert.ok(shown.phased>1.95);
+  assert.ok(shown.phased>2.95 && shown.phased<=3);
   const next=structuredClone(s);
   sim.step(next,[{},cmd.input]);
   sim.step(next,[{},{}]);
@@ -66,7 +66,7 @@ test('a quick reset snaps back once, and protection rejects predicted boost and 
   net.input({boost:true},43);
   net.input({reset:true},66);
   const later=net.sample(90).cars[1];
-  assert.ok(later.phased>1.7 && later.phased<shown.phased);
+  assert.ok(later.phased>2.7 && later.phased<shown.phased);
   assert.equal(later.charge,2);
   assert.equal(later.boost,0);
   assert.ok(Math.abs(later.progress-shown.progress)<.01);

@@ -142,18 +142,20 @@ test('a side impact prevents escape through the rail and cancels boost', () => {
   assert.equal(c.gold, 0);
 });
 
-test('reset costs ten metres and two seconds of lockout, including held and simultaneous buttons', () => {
+test('reset costs ten metres and three seconds of lockout, including held and simultaneous buttons', () => {
   const state = trial(), c = state.cars[0], old = c.progress;
+  assert.equal(Sim.phaseDuration, 3);
+  const ticks = Math.round(Sim.phaseDuration / dt);
   Object.assign(c, {vz:40,charge:2,gold:1,boost:1});
   Sim.step(state, [{gas:true,reset:true,boost:true}]);
   close(c.progress, old - 10);
-  close(c.phased, 2 - dt);
+  close(c.phased, Sim.phaseDuration - dt);
   assert.equal(c.charge, 2);
   assert.equal(c.gold, 0);
-  for (let i = 1; i <= 120; i++) {
-    const pressed = i % 2 === 0 || i >= 119;
+  for (let i = 1; i <= ticks; i++) {
+    const pressed = i % 2 === 0 || i >= ticks - 1;
     Sim.step(state, [{gas:true,reset:pressed,boost:pressed}]);
-    close(c.phased, Math.max(0, 2 - (i+1)*dt));
+    close(c.phased, Math.max(0, Sim.phaseDuration - (i+1)*dt));
     assert.equal(c.boost, 0);
     assert.equal(c.charge, 2);
   }
@@ -164,7 +166,7 @@ test('reset costs ten metres and two seconds of lockout, including held and simu
   const next = c.progress;
   Sim.step(state, [{reset:true}]);
   close(c.progress, next - 10);
-  close(c.phased, 2 - dt);
+  close(c.phased, Sim.phaseDuration - dt);
 });
 
 test('a phased kart can cross a rival, remains contained by rails and becomes solid again', () => {
@@ -182,7 +184,12 @@ test('a phased kart can cross a rival, remains contained by rails and becomes so
   Object.assign(rail.cars[0], {x:6.1,offset:-6.1,vx:25,vz:18});
   Sim.step(rail,[{},{}]);
   assert.ok(rail.cars[0].impact > 0 && rail.cars[0].vx < 0);
-  for (let i = 2; i < 120; i++) Sim.step(state, [{},{}]);
+  for (let i = 2; i < 179; i++) Sim.step(state, [{},{}]);
+  close(a.phased,dt);
+  overlap();
+  Sim.step(state, [{},{}]);
+  assert.equal(a.impact, 0);
+  assert.equal(b.impact, 0);
   assert.equal(a.phased, 0);
   overlap();
   Sim.step(state, [{},{}]);
@@ -206,13 +213,29 @@ test('trial timing starts at the stripe, ignores recrossings and flags resets', 
   assert.deepEqual(c.invalidLaps, [1]);
 });
 
-test('a PvE reset still excludes the lap from best times', () => {
-  const state = Sim.create('pve');
-  state.time = 1;
-  Sim.step(state, [{ reset: true }, {}]);
-  assert.equal(state.cars[0].invalid, true);
-  assert.deepEqual(state.cars[0].invalidLaps, [1]);
-  assert.deepEqual(state.cars[1].invalidLaps, []);
+test('in an AI race a first-lap reset across S1 keeps the live splits, lap and personal best', () => {
+  const state = Sim.create('pve'), [c] = state.cars;
+  const clock = new globalThis.RaceTiming.Clock(0, false, 0);
+  let firstSplit;
+  while (c.lap === 1 && state.time < 90) {
+    const reset = !firstSplit && c.splits.length === 1;
+    if (reset) firstSplit = c.splits[0];
+    Sim.step(state, [reset ? {reset:true} : Sim.bot(state,0,2), Sim.bot(state,1,3)]);
+    clock.update(state);
+    if (reset) {
+      assert.ok(c.progress < Sim.cuts[0]);
+      close(c.phased, 3 - dt);
+    }
+    assert.equal(c.invalid,false);
+    assert.deepEqual(c.invalidLaps,[]);
+  }
+  assert.ok(firstSplit > 0);
+  assert.equal(c.splits.length,3);
+  close(c.splits[0],firstSplit);
+  close(c.splits.reduce((sum,t) => sum+t,0),c.lapTimes[0]);
+  close(clock.pb,c.lapTimes[0]);
+  assert.equal(clock.rows[0].length,4);
+  assert.doesNotMatch(clock.table(),/class="invalid"/);
 });
 
 for (const [id, name] of ['Coast', 'Canyon', 'Alpine', 'City'].entries()) {
@@ -241,8 +264,8 @@ for (const [id, name] of ['Coast', 'Canyon', 'Alpine', 'City'].entries()) {
     }
   });
 
-  test(`${name}: both PvP drivers keep timing, gates and valid results after recovery`, () => {
-    const sim = Sim.forTrack(id), state = sim.create('online');
+  for (const mode of ['online','pve']) test(`${name}: both ${mode} drivers keep timing, gates and valid results after recovery`, () => {
+    const sim = Sim.forTrack(id), state = sim.create(mode);
     // Recover after launch, before S1 on lap two, after S2 on lap three and just before finish.
     const resets = [0.1, sim.length + sim.cuts[0] - 1.2, 2 * sim.length + sim.cuts[1] + 0.5, 3 * sim.length - 1.2];
     const next = [0, 0];
@@ -258,6 +281,7 @@ for (const [id, name] of ['Coast', 'Canyon', 'Alpine', 'City'].entries()) {
         const c = state.cars[i];
         close(state.time, before + dt);
         close(c.progress, prev.progress - Sim.resetDistance);
+        close(c.phased, 3 - dt);
         close(Math.hypot(c.vx, c.vz), 0);
         assert.equal(c.startTime, 0);
         assert.equal(c.finish, null);

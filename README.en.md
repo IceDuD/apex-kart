@@ -62,7 +62,7 @@ Each driver controls their own replay and can keep watching if the other leaves.
 | <kbd>R</kbd> | Reset the kart 10 m back along the track. The active boost ends and you keep any unused nitro. |
 | <kbd>Esc</kbd> | Pause a solo run or open the exit prompt in multiplayer. |
 
-**After a reset** — Your kart turns translucent and pulses for 2 seconds. You can keep driving and pass through other karts, but nitro and reset are locked until the effect ends. In multiplayer, the clock keeps running and lap and sector times remain valid. In Race AI and Time Trial, a reset lap cannot set a best time.
+**After a reset** — Your kart turns translucent and pulses for 3 seconds. You can keep driving and pass through other karts, but nitro and reset are locked until the effect ends. In multiplayer and AI races, the clock keeps running and all lap and sector times count toward session bests. Only Time Trial excludes the reset lap from personal bests and ghost records.
 
 **Mobile controls** — Races open in landscape. Steer with your left thumb and use your right for drift, nitro and braking. Auto throttle is on by default. Pressing the brake cuts the throttle. Keep holding after you stop to reverse, then release to accelerate again. Turn off **Auto throttle** in **Key bindings** to show the gas pedal. Your browser remembers your choice, and keyboard controls stay the same.
 

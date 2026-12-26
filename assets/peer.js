@@ -51,7 +51,7 @@
       s.cars.every(c => c && physics.every(k => number(c[k])) &&
         (legacy ? c.gold === undefined && c.phased === undefined :
           number(c.gold) && c.gold >= 0 && c.gold <= c.boost &&
-          number(c.phased) && c.phased >= 0 && c.phased <= 2) &&
+          number(c.phased) && c.phased >= 0 && c.phased <= globalThis.Sim.phaseDuration) &&
         switches.every(k => typeof c[k] === 'boolean') &&
         (c.finish === null || (number(c.finish) && c.finish >= 0)) &&
         records.every(([k,max]) => Array.isArray(c[k]) && c[k].length <= max && c[k].every(number)));

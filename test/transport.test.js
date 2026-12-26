@@ -130,10 +130,10 @@ test('a lost activation frame cannot hide gold or protection, and malformed time
   dcs[1].onmessage({data:binary[1]});
   dcs[1].onmessage({data:binary[0]});
   assert.deepEqual(read.at(-1).state,JSON.parse(JSON.stringify(s)));
-  assert.ok(read.at(-1).state.cars[0].gold>0 && read.at(-1).state.cars[1].phased>0);
+  assert.ok(read.at(-1).state.cars[0].gold>0 && read.at(-1).state.cars[1].phased>2.9);
   assert.equal(read.at(-1).state.cars[1].resetHeld,false);
   const count=read.length;
-  for(const bad of [{gold:NaN},{gold:-1},{gold:10},{phased:Infinity},{phased:2.1},{phased:-1}]) {
+  for(const bad of [{gold:NaN},{gold:-1},{gold:10},{phased:Infinity},{phased:3.1},{phased:-1}]) {
     const invalid=structuredClone(s);
     invalid.time+=1;
     Object.assign(invalid.cars[0],bad);

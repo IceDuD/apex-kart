@@ -7,7 +7,7 @@
   const wrap = v => atan2(sin(v),cos(v));
   const width = 14, laps = 3, halfWidth = .84, halfLength = 1.30;
   const boostDuration=1.85, boostCapacity=2, goldDuration=3.2;
-  const resetDistance=10, phaseDuration=2;
+  const resetDistance=10, phaseDuration=3;
 
   // Arc-length parameterization keeps lap timing and scenery spacing consistent.
   const circuits = [
@@ -169,7 +169,9 @@
     if(other && hypot(p.x-other.x,p.z-other.z)<3.5) {
       o=-o; p=at(c.progress,o);
     }
-    if(mode!=='online' && c.startTime!==null && c.finish===null && !c.invalid) {
+    // Race recovery already costs distance and time. Only a time trial
+    // excludes the recovered lap from personal records and ghost capture.
+    if(mode==='trial' && c.startTime!==null && c.finish===null && !c.invalid) {
       c.invalid=true;
       c.invalidLaps.push(c.lap);
     }

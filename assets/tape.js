@@ -31,10 +31,10 @@
     if (fraction <= 0) return out;
     const elapsed = dt * fraction;
     if (a.phased !== undefined) {
-      // A quick reset can begin and end between snapshots. Its two-second
-      // countdown still identifies the cut even when no key-down was recorded.
-      if (b.phased > a.phased && 2 - b.phased >= dt - elapsed)
-        return {...b, phased:Math.min(2, b.phased + dt - elapsed)};
+      // Derive the cut from the simulation countdown even when the key
+      // press itself occurred between two recorded snapshots.
+      if (b.phased > a.phased && globalThis.Sim.phaseDuration - b.phased >= dt - elapsed)
+        return {...b, phased:Math.min(globalThis.Sim.phaseDuration, b.phased + dt - elapsed)};
       out.phased = Math.max(0, a.phased - elapsed);
       out.gold = Math.max(0, a.gold - elapsed);
       out.boost = Math.max(0, a.boost - elapsed);
