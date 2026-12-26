@@ -24,21 +24,40 @@ public final class KartActivity extends Activity {
     private WebView game;
     private ValueCallback<Uri[]> picker;
     private GameExport exports;
+    private boolean pageReady;
+    private String cutout = "apex-insets:0,0,0,0";
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams params = getWindow().getAttributes();
+            params.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30
+                ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(params);
+        }
+        if (Build.VERSION.SDK_INT >= 29) {
+            getWindow().setStatusBarContrastEnforced(false);
+            getWindow().setNavigationBarContrastEnforced(false);
+        }
         FrameLayout frame = new FrameLayout(this);
         game = new WebView(this);
         game.setBackgroundColor(0xff0c1328);
         frame.setBackgroundColor(0xff0c1328);
         frame.addView(game, -1, -1);
         if (Build.VERSION.SDK_INT >= 28) {
+            // Keep the canvas edge-to-edge. Only web controls need the safe bounds.
+            // A 180-degree flip can move the camera without resizing the WebView.
             frame.setOnApplyWindowInsetsListener((v, insets) -> {
                 DisplayCutout c = insets.getDisplayCutout();
-                if (c == null) v.setPadding(0, 0, 0, 0);
-                else v.setPadding(c.getSafeInsetLeft(), c.getSafeInsetTop(),
-                                 c.getSafeInsetRight(), c.getSafeInsetBottom());
+                String next = "apex-insets:" + (c == null ? "0,0,0,0"
+                    : c.getSafeInsetTop() + "," + c.getSafeInsetRight() + ","
+                    + c.getSafeInsetBottom() + "," + c.getSafeInsetLeft());
+                if (!next.equals(cutout)) {
+                    cutout = next;
+                    if (pageReady) sendInsets();
+                }
                 return insets;
             });
         }
@@ -80,6 +99,10 @@ public final class KartActivity extends Activity {
             && "/index.html".equals(uri.getPath());
     }
 
+    private void sendInsets() {
+        game.postWebMessage(new WebMessage(cutout), Uri.parse(ORIGIN));
+    }
+
     private final class LocalClient extends WebViewClient {
         @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
             return !req.isForMainFrame() || !isGame(req.getUrl());
@@ -118,6 +141,8 @@ public final class KartActivity extends Activity {
         }
         @Override public void onPageFinished(WebView view, String url) {
             if (!isGame(Uri.parse(url)) || isFinishing() || isDestroyed()) return;
+            pageReady = true;
+            sendInsets();
             if (exports != null) exports.close();
             WebMessagePort[] channel = view.createWebMessageChannel();
             exports = new GameExport(KartActivity.this, channel[0], SAVE);
@@ -161,6 +186,7 @@ public final class KartActivity extends Activity {
     @Override protected void onPause() { game.onPause(); super.onPause(); }
     @Override protected void onResume() { super.onResume(); game.onResume(); immerse(); }
     @Override protected void onDestroy() {
+        pageReady = false;
         if (picker != null) picker.onReceiveValue(null);
         if (exports != null) exports.close();
         ((FrameLayout)game.getParent()).removeView(game);

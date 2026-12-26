@@ -24,12 +24,14 @@ test('install metadata resolves under both the preview origin and a project subp
  assert.ok(html.indexOf('assets/pwa.js')>html.indexOf('assets/app.js'))
 });
 
-function simulate({standalone=false,app=false,query='',dialogOpen=false,complete=true,offline=false,enabled=true,
+function simulate({standalone=false,app=false,query='',dialogOpen=false,complete=true,offline=false,enabled=true,intro,english=false,
  userAgent='Safari',platform='MacIntel',maxTouchPoints=5,secure=true,apk=false,storage=new Map()}={}){
  const scope='https://example.test/track/',events={},els={};
- const element=()=>({
-  dataset:{},classList:{add(){},toggle(){}},setAttribute(){},children:[],
-  replaceChildren(){this.children=[]},append(child){this.children.push(child)},
+ const element=(tag='')=>({
+  tag,dataset:{},classList:{add(){},toggle(){}},attributes:{},setAttribute(k,v){this.attributes[k]=v},children:[],
+  set textContent(v){this.children=[v]},
+  get textContent(){return this.children.map(n=>typeof n==='string'?n:n.textContent).join('')},
+  replaceChildren(){this.children=[]},append(...nodes){this.children.push(...nodes)},
   showModal(){this.open=true},close(){this.open=false}
  });
  const $=sel=>els[sel]??=element();
@@ -37,9 +39,11 @@ function simulate({standalone=false,app=false,query='',dialogOpen=false,complete
  $('#race').hidden=true;
  $('#lobby').open=dialogOpen;
  let launches=0,workerChecks=0;
+ const messages=[];
  $('#enter').click=()=>{launches++;$('#lobby').open=true};
  const worker={postMessage(msg,[port]){
-  if(msg.type==='REPAIR_OFFLINE'&&!offline)complete=true;
+  messages.push(msg.type);
+  if(msg.type==='REPAIR_OFFLINE'&&navigator.onLine)complete=true;
   port.postMessage({ready:complete})
  }};
  const reg={scope,active:worker,addEventListener(){},async update(){}};
@@ -47,14 +51,15 @@ function simulate({standalone=false,app=false,query='',dialogOpen=false,complete
  if(enabled)navigator.serviceWorker={getRegistration:async()=>{workerChecks++;return reg},ready:Promise.resolve(reg)};
  const localStorage={getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)};
  const addEventListener=(k,fn)=>events[k]=fn;
- const ctx={localStorage,window:{kartT:z=>z,isSecureContext:secure,addEventListener},document:{
-  querySelector:s=>s==='dialog[open]'?(dialogOpen?$('#lobby'):null):$(s),
-  addEventListener,documentElement:$('html'),createElement:element
+ const ctx={localStorage,window:{kartIntro:intro,kartT:(z,e)=>english?e:z,isSecureContext:secure,addEventListener},document:{
+  querySelector:s=>s==='dialog[open]'?Object.values(els).find(el=>el.open)||null:$(s),
+  addEventListener,documentElement:$('html'),createElement:element,
+  createElementNS:(namespaceURI,tag)=>Object.assign(element(tag),{namespaceURI})
  },location:new URL(scope+query),URL,MessageChannel,navigator,setTimeout,clearTimeout,
  matchMedia:q=>({matches:app&&q==='(display-mode: standalone)'})};
  vm.runInNewContext(code,ctx);
  events.DOMContentLoaded?.();
- return {events,$,launches,get workerChecks(){return workerChecks}}
+ return {events,$,messages,navigator,get launches(){return launches},get workerChecks(){return workerChecks}}
 }
 const settle=()=>new Promise(resolve=>setTimeout(resolve,20));
 test('standalone opens setup once, respecting invitations, leaderboards and ordinary tab visits',async()=>{
@@ -65,16 +70,46 @@ test('standalone opens setup once, respecting invitations, leaderboards and ordi
  await settle()
 });
 
-test('offline indicator waits for actual assets and online retry repairs an incomplete cache',async()=>{
- const { $ }=simulate({standalone:true,complete:false});
+test('setup waits for the intro and rechecks dialogs and active races before launching',async()=>{
+ let finish;
+ const intro=new Promise(resolve=>{finish=resolve});
+ const launch=()=>simulate({intro,app:true,enabled:false});
+ const idle=launch(),dialog=launch(),race=launch(),lobby=launch();
+ for(const page of [idle,dialog,race,lobby])assert.equal(page.launches,0);
+ dialog.$('#appPanel').showModal();
+ race.$('#race').hidden=false;
+ lobby.$('#lobby').showModal();
+ finish();await intro;
+ assert.equal(idle.launches,1);
+ for(const page of [dialog,race,lobby])assert.equal(page.launches,0);
+ const failed=simulate({intro:Promise.reject(Error('intro unavailable')),apk:true});
+ await Promise.resolve();
+ assert.equal(failed.launches,1)
+});
+
+test('missing assets are repaired silently on launch, without opening a dialog',async()=>{
+ const {$,messages}=simulate({standalone:true,complete:false});
  assert.equal($('html').dataset.appState,'loading');
  await settle();
- assert.equal($('html').dataset.appState,'missing');
- $('#appBadge').onclick();
- await $('#appAction').onclick();
- await settle();
+ assert.deepEqual(messages,['CHECK_OFFLINE','REPAIR_OFFLINE']);
  assert.equal($('html').dataset.appState,'ready');
- assert.equal($('#appCaption').textContent,'可离线游玩')
+ assert.ok(!$('#appPanel').open);
+ assert.equal($('#offlineNotice').hidden,true)
+});
+
+test('a cache gap detected offline is repaired automatically after reconnecting',async()=>{
+ const {$,messages,navigator,events}=simulate({standalone:true,offline:true,complete:false});
+ await settle();
+ assert.deepEqual(messages,['CHECK_OFFLINE']);
+ assert.equal($('html').dataset.appState,'missing');
+ assert.equal($('#offlineNotice').hidden,false);
+ navigator.onLine=true;
+ events.online();
+ await settle();
+ assert.deepEqual(messages,['CHECK_OFFLINE','CHECK_OFFLINE','REPAIR_OFFLINE']);
+ assert.equal($('html').dataset.appState,'ready');
+ assert.equal($('#offlineNotice').hidden,true);
+ assert.ok(!$('#appPanel').open)
 });
 
 test('the installed lobby opens offline even without worker support and keeps multiplayer labelled',async()=>{
@@ -95,7 +130,6 @@ test('only secure, online iPhone and iPad browser tabs show the Home Screen invi
  for(const device of [iphone,ipad,{platform:'iPad',userAgent:'iPad Mobile Safari'}]){
   const {$}=simulate({...device,enabled:false});
   assert.equal($('#iosHint').hidden,false);
-  assert.equal($('#appBadge').hidden,false);
   $('#iosHow').onclick();
   assert.equal($('#appPanel').open,true);
   assert.equal($('#iosDone').hidden,false);
@@ -105,10 +139,48 @@ test('only secure, online iPhone and iPad browser tabs show the Home Screen invi
  for(const other of [android,{...ipad,maxTouchPoints:0},{...iphone,secure:false},{...iphone,offline:true}]){
   const {$}=simulate({...other,enabled:false});
   assert.equal($('#iosHint').hidden,true);
-  assert.equal($('#appBadge').hidden,true);
   assert.equal($('#iosDone').hidden,true);
   assert.equal($('#appSteps').children.length,0)
  }
+});
+
+test('Home Screen instructions pair two distinct SVG icons with localized action names',()=>{
+ for(const english of [false,true]){
+  const {$}=simulate({...ipad,english,enabled:false});
+  $('#iosHow').onclick();
+  const [share,add,confirm]=$('#appSteps').children;
+  assert.match(share.textContent,english?/Share/:/分享/);
+  assert.match(add.textContent,english?/Add to Home Screen/:/添加到主屏幕/);
+  assert.match(confirm.textContent,english?/Open as Web App/:/作为网页 App 打开/);
+  const shapes=[share,add].map(step=>{
+   const icon=step.children[0].children[1].children[0];
+   assert.equal(icon.namespaceURI,'http://www.w3.org/2000/svg');
+   assert.equal(icon.tag,'svg');
+   assert.equal(icon.attributes['aria-hidden'],'true');
+   assert.equal(icon.children[0].tag,'path');
+   return icon.children[0].attributes.d
+  });
+  assert.notEqual(shapes[0],shapes[1])
+ }
+});
+
+test('the Home Screen guide closes normally and stays separate from connectivity changes',()=>{
+ const {$,events,navigator}=simulate({...iphone,enabled:false});
+ $('#iosHow').onclick();
+ $('#appAction').onclick();
+ assert.equal($('#appPanel').open,false);
+ assert.equal($('#iosHint').hidden,false);
+ $('#iosHow').onclick();
+ navigator.onLine=false;
+ events.offline();
+ assert.equal($('#appPanel').open,false);
+ assert.equal($('#iosHint').hidden,true);
+ assert.equal($('#offlineNotice').hidden,false);
+ navigator.onLine=true;
+ events.online();
+ assert.equal($('#iosHint').hidden,false);
+ assert.equal($('#appPanel').open,false);
+ assert.equal($('#appSteps').children.length,3)
 });
 
 test('dismissing either iOS prompt stays dismissed across reloads and in other tabs',()=>{
@@ -118,7 +190,6 @@ test('dismissing either iOS prompt stays dismissed across reloads and in other t
   if(id==='#iosDone')$('#iosHow').onclick();
   $(id).onclick();
   assert.equal($('#iosHint').hidden,true);
-  assert.equal($('#appBadge').hidden,true);
   assert.ok(!$('#appPanel').open);
   assert.equal(simulate(options).$('#iosHint').hidden,true)
  }
@@ -132,14 +203,14 @@ test('dismissing either iOS prompt stays dismissed across reloads and in other t
  assert.equal(current.$('#iosHint').hidden,true)
 });
 
-test('app launches hide installation steps, retain offline status and remember shared installation evidence',()=>{
+test('app launches hide installation steps and remember shared installation evidence',()=>{
  for(const mode of [{standalone:true},{app:true},{query:'?launch=app'}]){
   const storage=new Map(),options={...ipad,storage,enabled:false};
   const {$}=simulate({...options,...mode});
   assert.equal($('#iosHint').hidden,true);
-  assert.equal($('#appBadge').hidden,false);
-  $('#appBadge').onclick();
-  assert.equal($('#appSteps').hidden,true);
+  $('#iosHow').onclick();
+  assert.ok(!$('#appPanel').open);
+  assert.equal($('#appSteps').children.length,0);
   assert.equal($('#iosDone').hidden,true);
   assert.equal(simulate(options).$('#iosHint').hidden,!mode.query)
  }
@@ -152,7 +223,7 @@ test('the Android APK goes to setup without install prompts or service worker do
  const apk=simulate({...android,apk:true,offline:true});
  assert.equal(apk.launches,1);
  assert.equal(apk.$('#iosHint').hidden,true);
- assert.equal(apk.$('#appBadge').hidden,true);
+ assert.ok(!apk.$('#appPanel').open);
  assert.equal(apk.$('html').dataset.appState,'ready');
  apk.events.pageshow({persisted:true});
  assert.equal(apk.workerChecks,0)

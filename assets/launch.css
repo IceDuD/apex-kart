@@ -1,0 +1,83 @@
+/* First frame matches the native window. All movement is local to this layer. */
+html.kartStarting,html.kartStarting body{overflow:hidden;overscroll-behavior:none;background:#0c1328}
+#kartLaunch{
+ position:fixed;inset:0;z-index:2147483646;overflow:hidden;isolation:isolate;
+ display:grid;place-items:center;touch-action:none;user-select:none;-webkit-user-select:none;
+ -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+ color:#fff;background:#0c1328;
+ --lamp:clamp(8px,2.15vmin,14px)
+}
+#kartLaunch::before,#kartLaunch::after{
+ content:"";position:absolute;inset:0;pointer-events:none
+}
+#kartLaunch::before{
+ background:
+   radial-gradient(ellipse 64% 74% at 1% 97%,#0068fb55,transparent 77%),
+   radial-gradient(ellipse 55% 70% at 98% 4%,#e51c5444,transparent 76%),
+   linear-gradient(120deg,#101d40,#090e22 44%,#080c1d 60%,#171c38);
+ animation:gridWake .6s ease-out both
+}
+#kartLaunch::after{
+ background:linear-gradient(104deg,transparent 30%,#416fff38 42%,#92eaff 49.8%,#f4ffff 50%,#378fff5c 50.8%,transparent 64%);
+ transform:translateX(-80%);animation:gridSweep .38s 1.46s ease-in both
+}
+.gridTrails{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.lapGlow{
+ stroke-dasharray:360 1100;stroke-dashoffset:365;
+ animation:gridLap 1.45s cubic-bezier(.28,.55,.43,1) both
+}
+.blueRun{stroke:#17beff}
+.redRun{stroke:#ff405f;animation-delay:.055s}
+.gridMark{
+ position:relative;width:min(66vw,110vh,810px);text-align:center;
+ display:grid;justify-items:center;gap:clamp(23px,5.3vmin,48px);
+ transform:translateY(1.4vmin);pointer-events:none
+}
+.startType{
+ display:block;width:100%;height:auto;aspect-ratio:8.5;overflow:visible;
+ filter:drop-shadow(0 4px 16px #050919);
+ animation:gridArrival .59s .22s cubic-bezier(.18,.81,.31,1) both,
+           gridDepart .32s 1.52s cubic-bezier(.53,0,.86,.48) forwards
+}
+.gridLights{
+ display:flex;gap:calc(var(--lamp)*.88);
+ animation:gridWake .19s .51s both,gridDark .1s 1.42s both
+}
+.gridLights i{
+ width:var(--lamp);height:var(--lamp);border-radius:50%;
+ background:#30394f;box-shadow:0 0 0 1px #dff4ff2e;
+ animation:lightStart .095s .62s ease-out forwards
+}
+.gridLights i:nth-child(2){animation-delay:.745s}
+.gridLights i:nth-child(3){animation-delay:.87s}
+.gridLights i:nth-child(4){animation-delay:.995s}
+.gridLights i:nth-child(5){animation-delay:1.12s}
+.gridSignature{
+ position:absolute;bottom:max(6.3%,calc(env(safe-area-inset-bottom,0px) + 12px));left:0;right:0;
+ text-align:center;font:italic 700 clamp(13px,2vmin,18px)/1.2 Arial,sans-serif;
+ letter-spacing:-.03em;color:#c6dbf48c;animation:gridWake .45s .32s both;pointer-events:none
+}
+@media(orientation:portrait){
+ .gridMark{width:min(78vw,680px)}
+ .gridTrails{height:76%;top:12%}
+}
+@keyframes gridWake{from{opacity:0}to{opacity:1}}
+@keyframes gridLap{0%{stroke-dashoffset:365}100%{stroke-dashoffset:-1005}}
+@keyframes gridArrival{
+ from{opacity:0;transform:translateX(-28%) skewX(-20deg) scaleX(1.28)}
+ 55%{opacity:1}
+ to{opacity:1;transform:translateX(0) skewX(0) scaleX(1)}
+}
+@keyframes lightStart{
+ from{transform:scale(.85)}
+ to{transform:scale(1);background:#ff3c50;box-shadow:inset 0 1px 2px #fff6,0 0 5px #ff345566,0 0 14px #fe143cba}
+}
+@keyframes gridDark{to{opacity:0;transform:scale(.9)}}
+@keyframes gridDepart{
+ from{opacity:1;transform:none}
+ to{opacity:0;transform:translateX(64%) skewX(-24deg) scaleX(1.36)}
+}
+@keyframes gridSweep{from{transform:translateX(-80%)}to{transform:translateX(80%)}}
+@media(prefers-reduced-motion:reduce){
+ #kartLaunch,#kartLaunch *,#kartLaunch::before,#kartLaunch::after{animation:none}
+}

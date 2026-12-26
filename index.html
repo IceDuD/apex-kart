@@ -6,7 +6,7 @@
 <title>APEX KART · 双人卡丁车竞速</title>
 <meta name="description" content="APEX KART 双人在线卡丁车竞速。四条赛道，五档 AI，从尾流超车到三圈对战榜。观看双车回放，或在单人计时赛挑战自己的影子。">
 <meta name="theme-color" content="#ffffff">
-<meta name="apex-build" content="20261226-mobile-pwa-2">
+<meta name="apex-build" content="20261226-mobile-pwa-3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="APEX KART">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -16,9 +16,10 @@
 <link rel="preload" href="assets/lang.js?v=3" as="script">
 <link rel="icon" href="assets/mark.svg">
 <link rel="preload" href="assets/coast.webp" as="image" fetchpriority="high">
-<link rel="stylesheet" href="assets/style.css?v=9"><link rel="stylesheet" href="assets/race.css?v=11"><link rel="stylesheet" href="assets/review.css?v=8"><link rel="stylesheet" href="assets/board.css?v=3">
+<link rel="stylesheet" href="assets/style.css?v=9"><link rel="stylesheet" href="assets/race.css?v=11"><link rel="stylesheet" href="assets/review.css?v=8"><link rel="stylesheet" href="assets/board.css?v=4">
 <link rel="stylesheet" href="assets/touch.css?v=1">
-<link rel="stylesheet" href="assets/pwa.css?v=2">
+<link rel="stylesheet" href="assets/pwa.css?v=3">
+<link rel="stylesheet" href="assets/launch.css?v=1">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -53,6 +54,36 @@
  <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
  </defs>
 </svg>
+<div id="kartLaunch" hidden aria-hidden="true">
+ <svg class="gridTrails" viewBox="0 0 1200 680" preserveAspectRatio="none" fill="none">
+  <defs>
+   <path id="lapBlue" pathLength="1000" d="M-130 636C245 651 287 431 530 407S879 414 1014 210Q1121 48 1310 56"/>
+   <path id="lapRed" pathLength="1000" d="M1330 6C948 64 912 186 694 229S458 186 275 281Q121 363 -138 338"/>
+  </defs>
+  <g class="lapGlow blueRun">
+   <use href="#lapBlue" stroke-width="34" opacity=".06"/>
+   <use href="#lapBlue" stroke-width="13" opacity=".26"/>
+   <use href="#lapBlue" stroke-width="5"/>
+   <use href="#lapBlue" stroke="white" stroke-width="1.7"/>
+   <use href="#lapBlue" y="16" stroke-width="2" opacity=".78"/>
+   <use href="#lapBlue" y="21" stroke-width="1" opacity=".38"/>
+  </g>
+  <g class="lapGlow redRun">
+   <use href="#lapRed" stroke-width="34" opacity=".06"/>
+   <use href="#lapRed" stroke-width="13" opacity=".24"/>
+   <use href="#lapRed" stroke-width="5"/>
+   <use href="#lapRed" stroke="white" stroke-width="1.7"/>
+   <use href="#lapRed" y="-16" stroke-width="2" opacity=".8"/>
+   <use href="#lapRed" y="-21" stroke-width="1" opacity=".38"/>
+  </g>
+ </svg>
+ <div class="gridMark">
+  <svg class="startType" preserveAspectRatio="none" viewBox="0 0 1192 110"><use href="#logo"/></svg>
+  <div class="gridLights"><i></i><i></i><i></i><i></i><i></i></div>
+ </div>
+ <span class="gridSignature">IceDuD</span>
+</div>
+<script src="assets/launch.js?v=1"></script>
 <header>
  <div class="nav">
   <a href="#overview" class="brand" aria-label="APEX KART 首页" data-en-label="APEX KART home"><svg><use href="#logo"/></svg></a>
@@ -209,8 +240,7 @@
   <div class="lobbyPhoto"><img alt="" id="lobbyImage"><div><span id="lobbyMeta"></span><b id="lobbyName"></b></div></div>
   <div class="controlsPane">
    <button type="button" id="openBoard"><svg class="ico" aria-hidden="true"><use href="#trophy"/></svg><span data-en="Leaderboard">排行榜</span></button>
-   <button id="appBadge" type="button" aria-haspopup="dialog" hidden><span class="appSignal" aria-hidden="true"></span><span id="appCaption"></span></button>
-   <div class="readyTitle"><h3 data-en="Race Setup">准备发车</h3><div class="setupActions"><button type="button" class="langToggle" aria-label="切换至英文" data-en-label="Switch to Chinese"><svg class="ico" aria-hidden="true"><use href="#globe"/></svg><span lang="en" data-en="中文">English</span></button><button class="keyLink" data-bind data-en="Controls">键位设置</button></div></div>
+   <div class="readyTitle"><h3 data-en="Race Setup">准备发车</h3><div class="setupActions"><button type="button" class="langToggle" aria-label="切换至英文" data-en-label="Switch to Chinese"><svg class="ico" aria-hidden="true"><use href="#globe"/></svg><span lang="en" data-en="中文">English</span></button><button id="lobbyLayout" class="keyLink" type="button" aria-haspopup="dialog" data-bind data-en="Controls">键位设置</button></div></div>
    <div class="routePicker" aria-label="选择赛道" data-en-label="Choose a track"></div>
    <div class="modes"><button id="pve" data-mode="solo" data-en="Race AI">人机对战</button><button id="timed" data-mode="trial" data-en="Time Trial">单人计时</button><button id="multi" data-mode="online" data-en="Multiplayer">双人联机</button></div>
    <section data-show="solo"><div class="levels" aria-label="AI 强度" data-en-label="AI difficulty"></div><p id="levelDescription"></p><button class="action primary" id="solo" data-en="Start Race">开始比赛</button></section>
@@ -390,12 +420,11 @@
  </div>
  <p id="appIntro"></p>
  <ol id="appSteps"></ol>
- <div class="appDownload"><span class="appSignal" aria-hidden="true"></span><div><strong id="appState" role="status"></strong><p id="appDetail"></p></div></div>
  <button class="action primary" id="appAction" type="button"></button>
  <button id="iosDone" type="button" hidden data-en="Already added · Don’t remind me">已添加，不再提示</button>
 </dialog>
 <script src="assets/lang.js?v=3"></script>
 <script src="assets/rivals.js?v=9"></script><script src="assets/sim.js?v=12"></script><script src="assets/karts.js"></script><script src="assets/island.js"></script><script src="assets/road.js?v=4"></script><script src="assets/render.js?v=14"></script><script src="assets/sound.js?v=2"></script><script src="assets/worlds.js?v=3"></script><script src="assets/bindings.js?v=4"></script><script src="assets/touch-layout.js?v=1"></script><script src="assets/touch.js?v=1"></script><script src="assets/timing.js?v=5"></script><script src="assets/tape.js?v=10"></script><script src="assets/review.js?v=10"></script><script src="assets/match.js?v=3"></script><script src="assets/netplay.js?v=5"></script><script src="assets/peer.js?v=10"></script><script src="assets/portable.js?v=1"></script><script src="assets/friends.js?v=1"></script><script src="assets/board.js?v=3"></script><script src="assets/duel.js?v=1"></script><script src="assets/app.js?v=22"></script>
-<script src="assets/pwa.js?v=2"></script>
+<script src="assets/pwa.js?v=3"></script>
 <script src="assets/app-nav.js?v=1"></script>
 </body></html>
