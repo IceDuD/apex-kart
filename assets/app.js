@@ -96,8 +96,8 @@ const {time:duration,short,gap,best,Clock}=RaceTiming;
 const courses=[
  [T('蔚蓝海岸','Azure Coast'),T('入门','Beginner'),'circuit',T('沿着灯塔下的海湾练习走线。','Find your line along the bay beneath the lighthouse.'),T('出弯后再开氮气，冲向终点直道。','Boost out of the last turn onto the home straight.')],
  [T('赤岩峡谷','Redrock Canyon'),T('进阶','Intermediate'),'canyon',T('穿过砂岩拱门，迎接收紧的发卡弯。','A tight hairpin waits beyond the sandstone arch.'),T('提前减速，给出弯留出空间。','Brake early and leave room on the exit.')],
- [T('雪峰环线','Alpine Circuit'),T('困难','Hard'),'alpine',T('翻过雪坡，沿缆车下的长弯下山。','Crest the ridge and sweep downhill through the pines.'),T('看见金色箭头，向左切入近道。','Follow the gold arrows into the left shortcut.')],
- [T('霓虹夜城','Neon City'),T('极限','Extreme'),'neon',T('霓虹灯下，起伏的街道连着急弯。','Rolling streets lead into tight turns under neon lights.'),T('右侧的金色近道更窄，提前选好入弯路线。','Line up early for the narrow shortcut on the right.')]
+ [T('雪峰环线','Alpine Circuit'),T('困难','Hard'),'alpine',T('翻过雪坡，沿缆车下的长弯下山。','Crest the ridge and sweep downhill through the pines.'),T('对准窄门，驶入近道就能自动加速。','Thread the narrow gate for a free boost.')],
+ [T('霓虹夜城','Neon City'),T('极限','Extreme'),'neon',T('霓虹灯下，起伏的街道连着急弯。','Rolling streets lead into tight turns under neon lights.'),T('闯进加速带，擦墙也能保持速度。','Slip onto the boost strip and keep your speed even if you clip a rail.')]
 ];
 const ai=[
  [T('新秀','Rookie'),T('会提前收油，适合熟悉路线。','Lifts early. Ideal for learning a circuit.')],
@@ -170,7 +170,7 @@ $('#ghostFile').onchange=async e=>{
 const dots=$$('#map circle'),segs=$$('#sectorStrip i');
 const cutCue=document.createElement('div');
 cutCue.id='cutCue';cutCue.hidden=true;
-cutCue.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 18V2" opacity=".45"/><path d="M5 18v-4q0-3 3-5l8-5m-6-1 6 1-1 6"/></svg><span></span>';
+cutCue.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 13 10 8 18 13V17L10 12 2 17Z" opacity=".6"/><path d="M2 6 10 1 18 6V10L10 5 2 10Z"/></svg>'+T('加速带','Boost strip');
 $('.score').append(cutCue);
 const layouts=courses.map((_,id)=>{
  const sim=window.Sim.forTrack(id),cut=sim.shortcut;
@@ -190,7 +190,7 @@ function paintMap(svg,id){
  const {box,line,short}=layouts[id],road=svg.querySelector('path');
  svg.setAttribute('viewBox',box);road.setAttribute('d',line);
  svg.querySelector('.cutPath')?.remove();
- if(short){
+ if(short&&svg.id==='map'){
   const path=document.createElementNS(svg.namespaceURI,'path');
   path.setAttribute('class','cutPath');path.setAttribute('d',short);
   road.after(path)
@@ -230,20 +230,11 @@ function chooseMap(n,save=false){
  photo.src=src;photo.alt=name+T('赛道实景',' circuit');$('#lobbyImage').src=src;
  $('#trackTitle').textContent=name+T('。','.');$('#trackStory').innerHTML=story+'<br>'+tip;
  $('#grade').textContent=grade;$('#distance').textContent=Math.round(Sim.length);
- const cut=Sim.shortcut,left=cut?.side<0;
- $('#lobbyName').textContent=name;$('#lobbyMeta').textContent=grade+(cut?' · ':'　·　')+(Sim.length/1000).toFixed(3)+' km';
- const direction=left?T('左侧近道','Shortcut left'):T('右侧近道','Shortcut right');
- if(cut){
-  const marker=document.createElement('span');
-  marker.textContent=direction;
-  $('#lobbyMeta').append(marker)
- }
+ $('#lobbyName').textContent=name;$('#lobbyMeta').textContent=grade+'　·　'+(Sim.length/1000).toFixed(3)+' km';
  cutCue.hidden=true;
- cutCue.classList.toggle('left',left);
- cutCue.lastElementChild.textContent=direction;
  for(const map of [$('#map'),$('.circuitMap')]){
   paintMap(map,Sim.id);
-  map.setAttribute('aria-label',T('赛道平面图','Track layout')+(cut?T('，金色为近道。',', shortcut in gold. ')+direction:''));
+  map.setAttribute('aria-label',map.id==='map'&&Sim.shortcut?T('赛道平面图，金色为近道。','Track layout with the shortcut in gold.'):T('赛道平面图','Track layout'));
   map.querySelector('circle').setAttribute('cx',104)
  }
  showcaseTimes()
@@ -730,11 +721,8 @@ function updateHud(){
  updateNitro(c);
  $('#hint').hidden=t>6;
  const wrong=Math.cos(c.angle-Sim.at(c.progress).angle)<-.15;
- if(Sim.shortcut){
-  const s=c.progress%Sim.length,{start,split}=Sim.shortcut;
-  const show=s>=start-55 && s<split && !wrong && c.finish===null && !c.phased && c.stuck<1.4;
-  if(cutCue.hidden===show)cutCue.hidden=!show
- }
+ const onStrip=c.finish==null&&Sim.boostingInLane(c);
+ if(cutCue.hidden===onStrip)cutCue.hidden=!onStrip;
  const reset=keyLabel('reset');
  setText($('#alert'),c.finish!==null?T('已冲线 · 等待对手','Finished · Waiting for rival'):o?.finish&&phase==='online'?T('剩余 ','Time left · ')+Math.max(0,Math.ceil(20+o.finish-t))+T(' 秒',' s'):c.phased>0?T('虚化中 · 氮气和回正已锁定','Phased · Nitro and Reset locked'):wrong?T('方向错误 · 按 ','Wrong way · Press ')+reset+T(' 回正',' to reset'):c.stuck>1.4?T('按 ','Press ')+reset+T(' 回到赛道',' to return to the track'):c.invalid?T('本圈无效 · 下一圈恢复计时','Invalid lap · Timing resumes next lap'):trial&&c.startTime===null?T('驶过起点开始计时','Cross the line to start the clock'):t<-.15?(player?T('你驾驶 02 蓝车','You drive 02 · Blue'):T('你驾驶 01 红车','You drive 01 · Red')):'');
  // Separate the two dots slightly when the cars run side by side.

@@ -293,14 +293,14 @@ for (const [id, name] of ['Coast', 'Canyon', 'Alpine', 'City'].entries()) {
       for (const speed of [47,55]) {
         const state = sim.create('trial'), c = state.cars[0];
         state.time = 2;
-        const offset = side*(6.15-.035*1.26), p = sim.at(s,offset), angle = p.angle-side*.035;
+        const offset = side*(sim.width/2-.85-.035*1.26), p = sim.at(s,offset), angle = p.angle-side*.035;
         Object.assign(c,p,{offset,angle,progress:s,vx:Math.sin(angle)*speed,vz:Math.cos(angle)*speed,
           boost:1.5,gold:speed>49?1.5:0});
         for (let i = 0; i < 3; i++) sim.step(state,[{gas:true,steer:side}]);
         let clear = 0;
         for (let i = 0; i < 30 && clear < 3; i++) {
           sim.step(state,[{gas:true,steer:-side}]);
-          clear = side*c.offset < 5.2 ? clear+1 : 0;
+          clear = side*c.offset < sim.width/2-1.8 ? clear+1 : 0;
           assert.ok(Math.abs(c.offset) < sim.width/2 && c.boost > 0);
         }
         assert.equal(clear, 3, `stuck at ${s} m at ${speed} m/s`);

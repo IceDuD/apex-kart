@@ -357,23 +357,16 @@ html:lang(en) #race .modeName{white-space:nowrap}
  #lobby .controlsPane{padding-block:12px}
 }
 
-/* The gold fork uses the same lane as the roadside arrows. Keep both
-   paths under the driver dots and the approach cue out of the racing line. */
-.switcher .cutPath,.routePicker .cutPath{stroke:#ec9600;stroke-width:19}
-.circuitMap .cutPath,#map .cutPath{stroke:#ffca38;stroke-width:10;stroke-linecap:round;filter:drop-shadow(0 0 2px #422400)}
-#lobbyMeta:has(span){display:flex;align-items:center;flex-wrap:wrap;gap:1px 12px}
-#lobbyMeta span{font-weight:650;color:#ffdb68;white-space:nowrap}
-@media(max-width:380px) and (orientation:portrait){
- #lobby #choices .lobbyPhoto:has(#lobbyMeta span){height:auto;min-height:90px;padding:12px 14px}
- .lobbyPhoto:has(#lobbyMeta span):after{background:linear-gradient(0deg,#080918dc,#08091857)}
- #lobbyMeta:has(span){gap:1px 8px;padding-right:48px}
- #lobbyMeta:has(span),#lobbyMeta span{font-size:12px}
-}
-#cutCue:not([hidden]){display:flex;align-items:center;gap:.4em;background:#101827dc;color:#ffdb68;
- border:1px solid #ffdb6870;border-radius:30px;padding:.4em .72em;font-size:clamp(12px,1.15vw,16px);font-weight:700;
+/* Leave the shortcut for drivers to discover during the race. */
+#map .cutPath{stroke:#ffca38;stroke-width:10;stroke-linecap:round;filter:drop-shadow(0 0 2px #422400)}
+#cutCue:not([hidden]){display:flex;align-items:center;gap:.35em;background:linear-gradient(110deg,#ffed9a,#ffc03d);color:#362102;
+ box-shadow:0 2px 10px #25160038,inset 0 1px #fff9;border-radius:30px;padding:.4em .72em;font-size:clamp(12px,1.15vw,16px);font-weight:750;
  white-space:nowrap;text-shadow:none;line-height:1.15}
-#cutCue svg{width:1.2em;height:1.2em;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
-#cutCue.left svg{transform:scaleX(-1)}
+#cutCue svg{width:1.15em;height:1.15em;fill:currentColor}
+@media(prefers-reduced-motion:no-preference){
+ #cutCue:not([hidden]){animation:stripIn .18s ease-out}
+ @keyframes stripIn{from{opacity:0;transform:translateY(4px)}}
+}
 @media(max-height:540px),(pointer:coarse) and (max-width:540px){
  #cutCue:not([hidden]){font-size:11px;padding:.3em .6em}
 }

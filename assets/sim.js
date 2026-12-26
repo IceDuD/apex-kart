@@ -5,7 +5,7 @@
   const clamp = (v, lo, hi) => max(lo, min(hi, v));
   const mod = (v, n) => ((v % n) + n) % n;
   const wrap = v => atan2(sin(v),cos(v));
-  const width = 14, laps = 3, halfWidth = .84, halfLength = 1.30;
+  const laps = 3, halfWidth = .84, halfLength = 1.30;
   const boostDuration=1.85, boostCapacity=2, goldDuration=3.2;
   const resetDistance=10, phaseDuration=3;
 
@@ -126,6 +126,7 @@
     return cache[id] || (cache[id]=makeSim(id));
   }
   function makeSim(id) {
+  const width=id>=2 ? 15.4 : 14, wall=width/2;
   const {track,length}=buildRoad(circuits[id]), count=track.length, spacing=length/count;
   const xs=track.map(p=>p.x), zs=track.map(p=>p.z);
   const bounds={minX:min(...xs),maxX:max(...xs),minZ:min(...zs),maxZ:max(...zs)};
@@ -150,28 +151,42 @@
   // gains real distance, without a teleport, a time bonus or an alternate clock.
   const shortcut=id===2 ? {start:563,end:775,side:-1,split:621,merge:717} :
                  id===3 ? {start:285,end:453,side:1,split:333,merge:405} : null;
+  // A faster road can share its centreline length with an older layout.
+  const recordId=shortcut ? id+'.'+round(length*1000)+'.strip1' : String(id);
   function shortcutAt(s) {
     if(!shortcut) return null;
     if(s<0 || s>=length) s=mod(s,length);
     const {start,end,side,split,merge}=shortcut;
     if(s<start-1e-8 || s>end+1e-8) return null;
     const ramp=t=>.5-.5*cos(Math.PI*clamp(t,0,1));
-    const edge=min(s-start,end-s), throat=min(s-split,merge-s);
-    const outer=7+9.6*ramp(edge/(split-start));
-    const island=2.2*ramp(throat/14);
-    const center=side*12.9*ramp(edge/(split-start+9));
-    return {side,outer,island,center};
+    // Keep the first six metres at 3.2 m (1.9 kart widths), then let the
+    // acceleration strip expand. Mesh, AI and contact share these boundaries.
+    const nose=.6*ramp((s-split)/6), open=ramp((s-split-6)/26);
+    const lip=nose+1.6*open, island=lip*ramp((merge-s)/14);
+    const span=3.2+4.2*open, edge=min(s-start,end-s);
+    const outer=wall+(lip+span)*ramp(edge/(split-start));
+    const center=side*(wall+lip+span/2)*ramp(edge/(split-start));
+    return {side,outer,inner:wall+island,island,center};
   }
-  // Offset for the existing tyre/rail model: zero near the middle of a
-  // lane and ±7 at a physical wall, even in the narrow inside channel.
+  function inBoostLane(s,offset) {
+    const f=shortcutAt(s);
+    return !!f && f.island>0 && offset*f.side>=f.inner && offset*f.side<=f.outer;
+  }
+  function boostingInLane(c) {
+    if(c.brake || c.phased>0 || !inBoostLane(c.progress,c.offset)) return false;
+    const road=at(c.progress).angle;
+    return cos(c.angle-road)>0 && c.vx*sin(road)+c.vz*cos(road)>=0;
+  }
+  // Preserve the main road's steering and grip thresholds. In a separated
+  // channel use the local lane centre and half-width for tyre feedback.
   function laneOffset(s,offset) {
     const fork=shortcutAt(s);
     if(!fork) return offset;
     const {side,outer,island}=fork, u=offset*side;
-    if(island && u<=7+island/2) return offset;
-    const inner=island ? 7+island : -7;
-    const gap=min(u-inner,outer-u);
-    return side*sign(u-(inner+outer)/2)*max(0,7-gap);
+    if(u<=0) return offset;
+    if(!island) return side*max(0,u-(outer-wall));
+    if(u<=wall+island/2) return offset;
+    return side*7*(2*u-fork.inner-outer)/(outer-fork.inner);
   }
   function curvature(s) {
     return wrap(at(s+.5).angle-at(s-.5).angle);
@@ -283,12 +298,16 @@
 
     // Resolve tyre forces in the chassis frame, then integrate in world space.
     // Less lateral grip and more yaw at the rear let the tail swing wide.
-    const limit=c.gold>0?55:clamp(v,49,55);
+    // A strip is a track force, independent of the two nitro timers.
+    // Braking still takes precedence, including the normal nitro cutoff.
+    const strip=boostingInLane(c);
+    const limit=c.gold>0?55:clamp(v,strip?(c.boost>0?53:50):49,55);
     let motor=c.gold>0 ? 35.5 : c.boost>0 ? 26 : c.gas ? 13.7 : 0;
+    if(strip) motor=43+(c.boost>0?5:0)+(c.gold>0?4:0);
     if(c.brake) motor=v>0 ? -25 : c.gas ? 0 : -6.5;
     const drag=.0096*v*abs(v)+.035*v;
     v+=h*(motor-drag);
-    if(!c.gas && !c.brake && !c.boost) v-=sign(v)*min(abs(v),1.5*h);
+    if(!c.gas && !c.brake && !c.boost && !strip) v-=sign(v)*min(abs(v),1.5*h);
     v=clamp(v,-8,limit);
     const catchTail=catching && steer*side<0;
     const recoveryGrip=catchTail?7:c.recovery>0&&(neutral||counter)?2.1:0;
@@ -300,7 +319,8 @@
     side+=h*lat;
     c.vx=fx*v+fz*side;
     c.vz=fz*v-fx*side;
-    if(v>6 && abs(edge)>4.8 && steer*edge<0) steerOffRail(c,steer,h,edge);
+    if(strip) guideStrip(c,h);
+    else if(v>6 && abs(edge)>4.8 && steer*edge<0) steerOffRail(c,steer,h,edge);
     if(id>=2) {
       // Convert height change into speed along the current velocity only.
       // The low speed fade keeps stopped cars still, even on a steep grade.
@@ -309,6 +329,23 @@
       c.vx*=scale; c.vz*=scale;
     }
     c.x+=c.vx*h; c.z+=c.vz*h;
+  }
+
+  // A fast kart cannot take the inside radius with normal steering lock.
+  // Bend its momentum along the strip, leaving a steering window on either
+  // side of the painted line. Never snap position or add lap progress.
+  function guideStrip(c,h) {
+    const s=c.progress, f=shortcutAt(s), road=at(s).angle;
+    const speed=hypot(c.vx,c.vz), metric=max(.42,1+c.offset*curvature(s));
+    const advance=speed*h/metric, sweep=wrap(at(s+advance).angle-road);
+    const lead=min(8,4+.08*speed);
+    const goal=shortcutAt(s+lead/metric)?.center ?? f.center;
+    const aim=road-atan2(goal-c.offset,lead);
+    const rollIn=1-exp(-h*11);
+    const heading=atan2(c.vx,c.vz);
+    const line=heading+sweep+wrap(aim-heading)*rollIn;
+    c.angle=wrap(c.angle+sweep+wrap(aim-c.angle)*rollIn);
+    c.vx=sin(line)*speed; c.vz=cos(line)*speed;
   }
 
   // At an outside rail the tangent itself turns away from the kart. Allow
@@ -370,20 +407,24 @@
   const radius=(ax,n)=>abs(dot(ax[0],n))*halfLength+abs(dot(ax[1],n))*halfWidth;
   function barrier(c,h,steer) {
     const p=project(c);
-    if(abs(p.offset)<width/2-1.57) return;
-    let side=sign(p.offset), gap=width/2-abs(p.offset), angle=p.angle;
+    if(abs(p.offset)<wall-1.57) return;
+    let side=sign(p.offset), gap=wall-abs(p.offset), angle=p.angle, protectedRail=false;
     const fork=shortcutAt(p.s);
     if(fork && side===fork.side) {
-      const u=abs(p.offset), inner=7+fork.island;
+      const u=abs(p.offset), inner=fork.inner;
       // Stay on the same side of the median until the two routes merge.
       // At its nose use the actual approach, not a latched input or a warp.
       const previous=shortcutAt(c.progress);
-      const lane=previous?.island ? side*c.offset>7+previous.island/2 : u>7+fork.island/2;
+      // The kart must clear the tip with its full projected width. A nose
+      // clipping the splitter stays on the main road with ordinary penalties.
+      const lane=previous?.island ? side*c.offset>wall+previous.island/2 :
+        u>=inner+radius(axes(c),{x:cos(angle),z:-sin(angle)});
       if(!fork.island || lane) {
+        protectedRail=fork.island>0;
         const median=fork.island>0 && u-inner<fork.outer-u;
         const rail=s=>{
           const f=shortcutAt(s);
-          return median ? 7+(f?.island||0) : f?.outer||7;
+          return median ? f?.inner ?? wall : f?.outer ?? wall;
         };
         // Collision normal follows the actual taper of both entrance rails.
         const slope=side*(rail(p.s+.5)-rail(p.s-.5));
@@ -401,6 +442,17 @@
       r.x+=u.x*scale; r.z+=u.z*scale;
     }
     c.x+=n.x*(depth+.001); c.z+=n.z*(depth+.001);
+    if(protectedRail) {
+      // Redirect into the taper without friction, lost speed or a nitro cut.
+      if(c.vx*n.x+c.vz*n.z<0) {
+        const along=c.vx*sin(angle)+c.vz*cos(angle);
+        const speed=hypot(c.vx,c.vz)*(along<0?-1:1);
+        c.vx=sin(angle)*speed; c.vz=cos(angle)*speed;
+        c.angle=wrap(angle+(along<0?Math.PI:0));
+        c.yaw=0;
+      }
+      return;
+    }
     // Do not let a glancing rear contact pin the steering against the
     // wall. Keep the normal impulse, friction and full hard-hit response.
     const peeling=side*steer<-.1 && dot(ax[0],n)>=0 &&
@@ -458,7 +510,10 @@
     for(const p of polygon) { x+=p.x; z+=p.z; }
     x/=polygon.length; z/=polygon.length;
     const {x:nx,z:nz}=normal;
-    impulse(a,{x:x-a.x,z:z-a.z},b,{x:x-b.x,z:z-b.z},nx,nz,.41,.31);
+    // Cars still occupy space on the strip. Separate their bodies without
+    // trading speed or cancelling either driver's current nitro.
+    if(!inBoostLane(a.progress,a.offset) && !inBoostLane(b.progress,b.offset))
+      impulse(a,{x:x-a.x,z:z-a.z},b,{x:x-b.x,z:z-b.z},nx,nz,.41,.31);
     const fix=depth*.5+.0002;
     a.x+=nx*fix; a.z+=nz*fix; b.x-=nx*fix; b.z-=nz*fix;
   }
@@ -554,7 +609,7 @@
     const choose=globalThis.rivalInput||externalAI;
     return typeof choose==='function'?choose(sim,state,index,level):basicBot(state,index);
   }
-  const sim={id,track,width,length,laps,boostCapacity,boostDuration,goldDuration,resetDistance,phaseDuration,spacing,bounds,cuts,forTrack,at,height,shortcut,shortcutAt,laneOffset,create,basicBot,bot,step};
+  const sim={id,recordId,track,width,length,laps,boostCapacity,boostDuration,goldDuration,resetDistance,phaseDuration,spacing,bounds,cuts,forTrack,at,height,shortcut,shortcutAt,inBoostLane,boostingInLane,laneOffset,create,basicBot,bot,step};
   return sim;
   }
   const Sim=forTrack();

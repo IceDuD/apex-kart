@@ -83,14 +83,21 @@
     const s=c.progress,cut=sim.shortcut;
     const pos=s-(c.lap-1)*sim.length;
     if(pos<cut.start-30 || pos>cut.end+5) return null;
-    const entered=c.offset*cut.side>7;
+    const entered=c.offset*cut.side>sim.width/2;
     const take=level===3 && c.lap===2;
     if(!entered && (!take || (pos>=cut.split && pos<cut.merge))) return null;
-    const point=t=>sim.at(t,sim.shortcutAt(t)?.center||0);
+    // Lead the narrowing entrance slightly to account for tyre slip. Once
+    // through, let the strip do the work rather than braking against it.
+    if(sim.inBoostLane(s,c.offset))return {gas:true,steer:0};
+    const point=t=>{
+      const aim=sim.shortcutAt(t)?.center||0;
+      const lead=sim.id===3?.68*max(0,1-abs(t-s+pos-cut.split)/23):0;
+      return sim.at(t,aim+cut.side*lead);
+    };
     const a=point(s-.5),b=point(s+.5),look=4+.34*v;
     const to=point(s+look/max(.45,hypot(b.x-a.x,b.z-a.z)));
     const err=wrap(atan2(to.x-c.x,to.z-c.z)-c.angle);
-    const cap=min((profiles[level]||profiles[1]).pace,sim.id===2?33:29);
+    const cap=min((profiles[level]||profiles[1]).pace,sim.id===2?30:27);
     const rate=max(.79,1.47*Math.tanh(v/8)/(1+.0105*v));
     return {gas:v<cap,brake:v>cap+2,steer:clamp(-2*err*v/(look*rate),-1,1),
       drift:false,boost:false,reset:c.stuck>2&&!c.resetHeld&&!c.phased};

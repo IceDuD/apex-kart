@@ -11,7 +11,7 @@
 
 <a href="https://icedud.github.io/apex-kart/?lang=en#start"><img src="./docs/race.webp" width="100%" alt="APEX KART gameplay. Click to open the game page."></a>
 
-> **Preview branch** — [Download the hills and shortcuts preview](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/terrain-shortcuts.zip). Extract the ZIP and open `index.html` for solo play. To test with a friend, use the LAN instructions below. The website links open the stable version.
+> **Preview branch** — [Download the boost strip preview](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/boost-lanes.zip). Extract the ZIP and open `index.html` for solo play. To test with a friend, use the LAN instructions below. The website links open the stable version.
 
 ## Boost now or save for Gold Nitro?
 
@@ -30,10 +30,9 @@ At speed, the rear slides a little farther when you release drift. Countersteer 
   </tr>
 </table>
 
-**Preview · Look for the gold CUT signs** — The lengths above are for the main routes. Each shortcut takes a narrower line on the inside of a bend. Follow the gold arrows on approach or stay on the wider main route. Both routes count toward your lap and sector times, and drifting charges nitro on either one.
+**Preview · Boost strips** — Alpine Circuit and Neon City now have wider main roads at 15.4 m. Each shortcut entrance is just under two karts wide. Look for the CUT sign and line up early.
 
-- **Alpine Circuit** — The two hairpins after the start are gentler, with about 13 m of elevation change between the circuit’s lowest and highest points. Keep left after the S1 timing gate. Following the arrows saves about 32 m compared with driving down the center of the main route.
-- **Neon City** — The opening sequence of turns and the tight bends later in the lap are more open. The circuit spans about 10 m in elevation. Look to the right in the first sector. Following the arrows saves about 33 m compared with the main route’s centerline.
+Drive through the gate for an automatic boost that costs no nitro. On the strip, hitting a rail or another kart won’t slow you down or interrupt a nitro burst. The nitro timer keeps running. Braking or resetting still ends the burst. The distances above follow the main routes. Both routes count toward your lap and sector times.
 
 For a first run, choose **Azure Coast → Race AI → Rookie**. Hold drift through the first left turn and release as the kart lines up with the exit. Once you have a full nitro charge, hit Space on the straight.
 
@@ -81,7 +80,7 @@ Use the same version to make sure you both see the same circuit layout. To try t
 
 **Local network** — If both devices can reach each other on the same Wi-Fi, a LAN race keeps traffic local and can reduce the impact of an unstable internet connection. Only the host needs to download the game.
 
-1. The host installs [Node.js](https://nodejs.org/) 22.6 or later, [downloads the preview ZIP](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/terrain-shortcuts.zip) and extracts it. On Windows, double-click `启动游戏.cmd`. Alternatively, run `npm start` in the project root. Leave the terminal open.
+1. The host installs [Node.js](https://nodejs.org/) 22.6 or later, [downloads the preview ZIP](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/boost-lanes.zip) and extracts it. On Windows, double-click `启动游戏.cmd`. Alternatively, run `npm start` in the project root. Leave the terminal open.
 2. On the local page opened by the launcher or listed in the terminal, select **Multiplayer → Create Room** and send your friend the invite link.
 3. Your friend opens the link in a browser and selects **Join Race**. They can also open the LAN address marked **同网联机** in the host’s terminal and enter the six-digit code. LAN and public rooms use separate codes.
 

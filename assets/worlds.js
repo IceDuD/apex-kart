@@ -8,12 +8,12 @@ window.buildWorld=function buildWorld(m,sim){
   const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
   const rand=(a,b)=>a+(b-a)*rnd(),one=a=>a[floor(a.length*rnd())];
   const cx=(minX+maxX)/2,cz=(minZ+maxZ)/2,placed=[];
-  const rolling=id>=2, branch=[];
+  const rolling=id>=2, branch=[], wall=sim.width/2;
   // The main spline alone misses scenery standing in the new lane.
   // Sample its extension, keeping the same buffer at the outer rail.
   if(sim.shortcut)for(let s=sim.shortcut.start;s<=sim.shortcut.end;s+=1.5){
     const {side,outer}=sim.shortcutAt(s);
-    branch.push(sim.at(s,side*(outer-sim.width/2)));
+    branch.push(sim.at(s,side*(outer-wall)));
   }
   const box=(...args)=>m.box(...args);
   const light=(fn)=>{m.kind=7;fn();m.kind=0};
@@ -26,7 +26,7 @@ window.buildWorld=function buildWorld(m,sim){
       d=min(d,(x-p.x)**2+(z-p.z)**2);
     }
     for(const p of branch)d=min(d,(x-p.x)**2+(z-p.z)**2);
-    return sqrt(d)-10.8;
+    return sqrt(d)-(wall+3.8);
   }
   function claim(x,z,r,spacing=1){
     if(clearance(x,z)<r)return false;
@@ -360,16 +360,16 @@ window.buildWorld=function buildWorld(m,sim){
     // Illuminated porticoes are confined to the straights. Their chamfered
     // sections leave the whole road width and 7.3 metres of vertical space.
     function portal(s,color){
-      const P=station(s);
+      const P=station(s), post=wall+5.2;
       for(const side of [-1,1]){
-        const [x,,z]=P(12.2*side,0,0);
+        const [x,,z]=P(post*side,0,0);
         if(clearance(x,z)<1.1)return;
       }
-      const ring=[[-12.2,-.41],[-12.2,5.5],[-9.6,8.25],[9.6,8.25],[12.2,5.5],[12.2,-.41]];
+      const ring=[[-post,-.41],[-post,5.5],[2.6-post,8.25],[post-2.6,8.25],[post,5.5],[post,-.41]];
       for(const sign of [-1,1]){
-        const [x,,z]=P(sign*12.2,0,0);
+        const [x,,z]=P(sign*post,0,0);
         placed.push({x,z,r:.91});
-        P.box(sign*12.2,.69,0,1.65,1.96,1.54,steel);
+        P.box(sign*post,.69,0,1.65,1.96,1.54,steel);
       }
       for(let i=1;i<ring.length;i++){
         const [a,b]=ring[i-1],[u,v]=ring[i];
@@ -552,7 +552,7 @@ window.buildWorld=function buildWorld(m,sim){
     }
     // Orderly twin lamp rows provide a high-frequency speed cue along rails.
     for(let i=0;i<132;i++){
-      const side=i%2?1:-1,p=sample(floor(i/2)*L/66+9,side*11.62);
+      const side=i%2?1:-1,p=sample(floor(i/2)*L/66+9,side*(wall+4.62));
       if(!claim(p.x,p.z,.55,.88))continue;
       const P=frame(p.x,p.z,p.angle),c=side<0?cyan:pink;
       P.box(0,3.16,0,.22,6.91,.24,steel);

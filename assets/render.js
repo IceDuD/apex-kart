@@ -17,6 +17,16 @@ function projection(fov,aspect,n=.09,f=1350){
  const k=1/Math.tan(fov*PI/360);
  return [k/aspect,0,0,0,0,k,0,0,0,0,(f+n)/(n-f),-1,0,0,2*n*f/(n-f),0]
 }
+// Keep the low cameras on the kart's side of the gate posts, blending
+// back to the free camera as the narrow entrance fans out.
+function gateLens(path,wall,kart,lens){
+ if(!path?.island)return lens;
+ const {side,inner,outer,island}=path;
+ const weight=clamp(min(island*2,(6-(outer-inner))*.5),0,1);
+ const inside=clamp((side*kart-wall+.75)/1.5,0,1);
+ const main=min(side*lens,wall-.85),strip=clamp(side*lens,inner+.65,outer-.65);
+ return lens+weight*(side*(main+inside*(strip-main))-lens);
+}
 function kartPose(sim,k){
  const {x,z,angle}=k,s=sin(angle),c=cos(angle),height=sim.height;
  const y=.004+.035*k.impact,r=k.roll*.77;
@@ -387,7 +397,7 @@ class RaceView {
   this.boostMix=0;this.boostRate=0;this.drone=null;this.dualActive=false;
   this.ghostTrails=[];this.lastGhost=null;
  }
- effects(cars,dt,program,poses){
+ effects(cars,dt,program,poses,strip){
   const {gl,fx,marks,sim}=this,height=sim.height;
   const rnd=Math.random;
   const points=[];
@@ -433,6 +443,16 @@ class RaceView {
       const t=j/15,q=pos(k*.155,-1.28-t*(1+rnd()*.64),.36+t*.06);
       particle(...q,.53-t*.24,.1,.66,1,.9-t*.75);
       particle(...q,.24-t*.17,.63,1,1,.94-t*.82)
+     }
+    }else if(strip[i]){
+     // Short mint jets distinguish strip power from regular and gold nitro.
+     // Link the pulse to distance so a paused or scrubbed replay stays still.
+     const length=1.14+.07*sin(c.progress*.51+k);
+     particle(...pos(k*.24,-1.82,.32),.88,.02,1,.66,.19);
+     for(let layer=0;layer<2;layer++)for(let j=0;j<14;j++){
+      const t=j/14,q=pos(k*(.155+.12*t),-1.28-t*length,.36+.025*t);
+      if(!layer)particle(...q,.44-t*.25,.02,1,.61,.73*(1-t*t));
+      else particle(...q,.20-t*.15,.84-.55*t,1,.95-.25*t,.92*(1-t))
      }
     }
     if(c.brake)particle(...pos(k*.46,-1.18,.52),.63,1,.015,0,.85)
@@ -565,18 +585,19 @@ class RaceView {
   });
   // At a fork, favour the kart's heading as its lane diverges from the
   // centreline. Keep the lens inside the actual outer rail on both paths.
-  const fork=Sim.shortcutAt(c.progress);
-  const branch=fork?clamp((fork.side*c.offset-5.8)/3.4,0,1):0;
+  const wall=Sim.width/2,fork=Sim.shortcutAt(c.progress);
+  const branch=fork?clamp((fork.side*c.offset-wall+1.2)/3.4,0,1):0;
+  const strip=cars.map(k=>Sim.boostingInLane(k));
   const head=road.angle+wrap(c.angle-road.angle)*(.56+.28*branch);
   if(this.yaw==null||abs(wrap(this.yaw-head))>1.9)this.yaw=head;
   this.yaw+=wrap(head-this.yaw)*(1-exp(-dt*8.6));
-  const a=this.yaw,v=min(speed/43,1),shake=c.impact*.11;
+  const a=this.yaw,v=min(speed/43,1),shake=c.impact*(strip[index] ? .04 : .11);
   const dist=gl.canvas.clientWidth/gl.canvas.clientHeight<.92?6.6:5.2;
   let eye=[c.x-sin(a)*dist+shake*sin(t*120),2.46+.26*v+shake*sin(t*136),c.z-cos(a)*dist],
   target=[c.x+sin(a)*4,.76+v*.24,c.z+cos(a)*4],fov=57+v*5+clamp(1.-state.time*.65,0,1)*7;
   // Exact critically damped response. Base the goal on whether the jet is
   // burning, so extending a burst never restarts the camera transition.
-  const goal=c.boost>0&&!this.reducedMotion?.matches?1:0;
+  const goal=this.reducedMotion?.matches ? 0 : c.boost>0 ? 1 : strip[index] ? .64 : 0;
   const w=10.8, decay=exp(-w*dt), delta=this.boostMix-goal;
   const slope=this.boostRate+w*delta;
   this.boostMix=goal+(delta+slope*dt)*decay;
@@ -587,8 +608,9 @@ class RaceView {
    const dx=eye[0]-behind.x,dz=eye[2]-behind.z;
    const side=-dx*cos(behind.angle)+dz*sin(behind.angle);
    const path=Sim.shortcutAt(c.progress-dist);
-   const limit=path?path.side*clamp(path.side*side,-6.55,path.outer-.45):clamp(side,-6.55,6.55);
-   const correction=limit-side;
+   const edge=wall-.45;
+   const limit=path?path.side*clamp(path.side*side,-edge,path.outer-.45):clamp(side,-edge,edge);
+   const correction=gateLens(path,wall,c.offset,limit)-side;
    eye[0]-=cos(behind.angle)*correction;eye[2]+=sin(behind.angle)*correction;
   }
   if(!shot&&state.time<1.6){
@@ -620,8 +642,9 @@ class RaceView {
    const bend=branch?wrap(Sim.at(c.progress+6).angle-Sim.at(c.progress).angle)/6:0;
    const ahead=c.progress+6.4/clamp(1+branch*bend*c.offset,.5,1.25);
    const path=Sim.shortcutAt(ahead);
-   const d=path?path.side*clamp(path.side*(c.offset-.7),-4.4,path.outer-2.6):clamp(c.offset-.7,-4.4,4.4);
-   const f=Sim.at(ahead,d);
+   const edge=wall-2.6;
+   const d=path?path.side*clamp(path.side*(c.offset-.7),-edge,path.outer-2.6):clamp(c.offset-.7,-edge,edge);
+   const f=Sim.at(ahead,gateLens(path,wall,c.offset,d));
    eye=[f.x,1.1,f.z];target=[c.x,.88,c.z];fov=41;
   }else if(shot===2){
    const f=Sim.at(c.progress-8,4+branch*c.offset);
@@ -682,7 +705,7 @@ class RaceView {
    }else this.draw(this.karts[i],pose,scene)
   }
   if(fade[0]||fade[1])gl.uniform4f(u.phase,0,0,0,0);
-  this.effects(cars,dt,scene,poses);
+  this.effects(cars,dt,scene,poses,strip);
   if(ghost&&cars.length===1)this.drawGhost(ghost,eye);
   else if(this.lastGhost||this.ghostTrails.length){this.ghostTrails=[];this.lastGhost=null}
  }

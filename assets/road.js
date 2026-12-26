@@ -26,6 +26,7 @@ window.buildRoad = function buildRoad(m,Sim) {
     }
   }
   const steps=max(480,4*round(Sim.length/8)), ds=Sim.length/steps, wall=Sim.width/2;
+  const asphaltEdge=wall-1.16, extraWidth=Sim.width-14;
   // Put vertices at the exact split and merge stations. The top of the
   // median tapers to zero width on the same boundaries as the collider.
   const stations=Array.from({length:steps},(_,j)=>j*ds);
@@ -41,7 +42,7 @@ window.buildRoad = function buildRoad(m,Sim) {
   m.kind=1;
   for(let j=0;j<steps;j++) {
     const a=stations[j],b=stations[(j+1)%steps];
-    paint(a,b,-5.84,5.84,asphalt,0);
+    paint(a,b,-asphaltEdge,asphaltEdge,asphalt,0);
   }
   m.kind=0;
   for(let j=0;j<steps;j++) {
@@ -49,19 +50,28 @@ window.buildRoad = function buildRoad(m,Sim) {
     const stripe=(j%2)===0;
     for(const d of [-1,1]) {
       const left=extra(j,d),right=extra(k,d);
-      const A=(x,y)=>p(a,d*(x+left),y),B=(x,y)=>p(b,d*(x+right),y);
+      // The narrow gate needs a slim shoulder. Compress only the kerb,
+      // leaving both the guardrail and main racing surface in place.
+      const inset=w=>.68*min(1,w/3);
+      const rim=(x,w)=>x+w+max(0,wall-x)*inset(w);
+      const A=(x,y)=>p(a,d*rim(x,left),y),B=(x,y)=>p(b,d*rim(x,right),y);
       const branch=left>0||right>0;
       if(branch){
         // Keep a common seam with the regular racing line. Both shoulders
         // and the outside rail move outwards by the physical lane width.
-        const ribbon=(s,t,w)=>p(s,d*(5.84+w*t));
+        const ia=lanes[j]?.island||0,ib=lanes[k]?.island||0;
+        const ribbon=(s,t,w)=>{
+          const far=rim(asphaltEdge,w),near=min(wall,far);
+          return p(s,d*(near+(far-near)*t));
+        };
+        const laneTint=ia||ib ? (night?0x69344a:0x744638) : (night?0x493753:0x4e5265);
         m.kind=1;
+        m.quad(p(a,d*asphaltEdge),ribbon(a,0,left),ribbon(b,0,right),p(b,d*asphaltEdge),asphalt);
         for(let i=0;i<4;i++){
           const l=i/4,r=(i+1)/4;
-          m.quad(ribbon(a,l,left),ribbon(a,r,left),ribbon(b,r,right),ribbon(b,l,right),night?0x493753:0x4e5265);
+          m.quad(ribbon(a,l,left),ribbon(a,r,left),ribbon(b,r,right),ribbon(b,l,right),laneTint);
         }
         m.kind=0;
-        const ia=lanes[j]?.island||0,ib=lanes[k]?.island||0;
         if(ia>0||ib>0){
           const strip=(r,y,t,h,tint)=>{
             const P=(s,f,z,w)=>p(s,d*(wall+w*f),z);
@@ -86,15 +96,15 @@ window.buildRoad = function buildRoad(m,Sim) {
       }
       // Striping, raised rumble strip, drainage gutter and verge.
       illuminate(night);
-      band(5.84,0,6.00,0,branch?gold:night?0x35dfff:0xf8f8f2);
+      band(asphaltEdge,0,wall-1,0,branch?gold:night?0x35dfff:0xf8f8f2);
       illuminate(false);
-      band(6,0,6.09,0,0x424554);
-      band(6.09,0,6.50,.045,stripe?curb:night?0x5544b7:white);
-      band(6.50,.045,6.69,.039,stripe?shade:night?0x493397:0xd2dae2);
-      band(6.69,.039,6.72,0,stripe?edge:steel);
-      band(6.72,0,wall,0,0x485365);
-      band(wall,0,8,0,verge);
-      band(8,0,8,hills?-.85:-.30,slate);
+      band(wall-1,0,wall-.91,0,0x424554);
+      band(wall-.91,0,wall-.50,.045,stripe?curb:night?0x5544b7:white);
+      band(wall-.50,.045,wall-.31,.039,stripe?shade:night?0x493397:0xd2dae2);
+      band(wall-.31,.039,wall-.28,0,stripe?edge:steel);
+      band(wall-.28,0,wall,0,0x485365);
+      band(wall,0,wall+1,0,verge);
+      band(wall+1,0,wall+1,hills?-.85:-.30,slate);
       // High-contrast crash pads outside bends and brushed rails on straights.
       const pad=hasPad(j,d);
       if(pad) {
@@ -132,9 +142,10 @@ window.buildRoad = function buildRoad(m,Sim) {
   }
 
   // Two rows of square tiles, with precise end strokes, and the painted grid.
-  for(let row=0;row<2;row++) for(let j=-12;j<12;j++)
-    paint(.50*row-.5,.50*row,j*.5,(j+1)*.5,(row+j)%2?white:ink);
-  for(const s of [-.604,.514]) paint(s,s+.089,-6,6,white);
+  const tiles=round((wall-1)*2),cell=(wall-1)/tiles;
+  for(let row=0;row<2;row++) for(let j=-tiles;j<tiles;j++)
+    paint(.50*row-.5,.50*row,j*cell,(j+1)*cell,(row+j)%2?white:ink);
+  for(const s of [-.604,.514]) paint(s,s+.089,1-wall,wall-1,white);
   for(let j=0;j<7;j++) {
     const z=-3.41-j*7;
     for(const d of [-1.95,1.95]) {
@@ -145,28 +156,30 @@ window.buildRoad = function buildRoad(m,Sim) {
       }
     }
   }
-  // The black and gold route is optional. The first cantilever points to
-  // the opening. The second sits over the cut itself, beyond the divider.
-  function cutSign(s,entry){
-    const d=fork.side,edge=Sim.shortcutAt(s)?.outer||wall;
-    const centre=d*(edge-(entry?1.6:3.39)),q=Sim.at(s,centre);
+  // Frame the narrow throat. One upright sits inside the splitter while
+  // the opposite upright is behind the rail, outside the collision surface.
+  function cutGate(s){
+    const {side,inner,outer}=Sim.shortcutAt(s), gap=outer-inner;
+    const q=Sim.at(s,side*(inner+outer)/2);
     const a=q.angle,c=cos(a),u=sin(a);
     const V=(x,y,z=0)=>[q.x-c*x+u*z,y,q.z+u*x+c*z];
     const B=(x,y,z,w,h,r,tint)=>m.box(...V(x,y,z),w,h,r,tint,0,a);
-    const offset=d*(edge+.79)-centre;
-    const foot=Sim.at(s,d*(edge+.79));
-    const w=entry?5.8:4.35;
+    const w=gap+.93;
     const build=()=>{
-      B(offset,1.45,.32,.24,6,.27,slate);
-      B(offset/2,4.64,.32,abs(offset)+.27,.24,.28,slate);
-      m.tube(V(offset,3.18,.32),V(offset-1.4*d,4.61,.32),.1,steel,6);
-      B(0,4.64,0,w+.18,2.06,.28,ink);
-      illuminate(night);
-      B(0,4.64,-.156,w,1.88,.043,gold);
+      for(const k of [-1,1]){
+        const x=k*(gap/2+.26);
+        B(x,2.06,0,.31,4.40,.4,charcoal);
+        illuminate(true);
+        B(x,2.34,-.215,.14,2.41,.045,gold);
+        for(const y of [.87,1.04])B(x,y,-.215,.14,.10,.045,white);
+        illuminate(false);
+      }
+      B(0,4.27,0,w+.18,1.96,.44,ink);
+      illuminate(true);
+      B(0,4.27,-.23,w,1.78,.046,gold);
       illuminate(false);
-      B(0,4.64,-.2,w-.17,1.71,.062,charcoal);
-      const base=-1.57-(entry?.84*d:0);
-      const P=(x,y)=>V(base+x+.13*y,4.64+y,-.244);
+      B(0,4.27,-.27,w-.18,1.60,.062,charcoal);
+      const P=(x,y)=>V(x-1.57+.13*y,4.27+y,-.31);
       const rect=(x0,y0,x1,y1)=>m.quad(P(x0,y0),P(x1,y0),P(x1,y1),P(x0,y1),white);
       illuminate(true);
       rect(0,-.56,.246,.56);
@@ -174,39 +187,57 @@ window.buildRoad = function buildRoad(m,Sim) {
       rect(1.05,-.56,1.30,.56);rect(1.77,-.56,2.02,.56);
       rect(1.30,-.56,1.77,-.32);
       rect(2.18,.32,3.18,.56);rect(2.55,-.56,2.81,.32);
-      if(entry)for(const x of [1.12,1.86]){
-        const chevron=(t,y)=>V(d*(x+t),4.64+y,-.244);
-        for(const k of [-1,1])m.quad(chevron(0,k*.56),chevron(.42,k*.56),chevron(.85,0),chevron(.43,0),gold);
-      }
       illuminate(false);
     };
-    if(m.anchor)m.anchor(foot.x,foot.z,build);else build();
+    if(m.anchor)m.anchor(q.x,q.z,build);else build();
   }
   if(fork){
     const {start,split,merge,end,side}=fork;
-    const centre=Sim.shortcutAt((split+merge)/2).center;
-    cutSign(start-5,true);
-    cutSign(split+6,false);
-    // The paired chevrons follow a drivable line, including the two
-    // transitions where the route leaves and rejoins the main asphalt.
-    const guide=s=>Sim.at(s,3.5*side+(Sim.shortcutAt(s)?.center||0)*(1-3.5/abs(centre)));
-    const count=max(5,round((end-start+12)/16));
-    illuminate(night);
-    for(let i=0;i<=count;i++){
-      const s=start-6+(end-start+12)*i/count;
+    cutGate(split+5);
+    // Steer the approach into the actual gate. The exit marks follow the
+    // return curve; once on the strip the paired arrows span its changing width.
+    const centre=abs(Sim.shortcutAt(split).center);
+    const guide=s=>{
+      const offset=Sim.shortcutAt(s)?.center||0;
+      return Sim.at(s,s<split?3*side+offset*(1-3/centre):offset);
+    };
+    function arrow(s){
       const q=guide(s),a=guide(s-1),b=guide(s+1);
       const angle=atan2(b.x-a.x,b.z-a.z),l=cos(angle),u=sin(angle);
-      const V=(x,t)=>[q.x-l*x+u*t,.028,q.z+u*x+l*t];
+      const V=(x,t)=>[q.x-l*x+u*t,.029,q.z+u*x+l*t];
       for(const z of [0,1.82]){
-        for(const k of [-1,1])m.quad(V(k*1.02,z-.95),V(k*1.02,z-.25),V(0,z+.83),V(0,z+.13),gold);
+        for(const k of [-1,1])m.quad(V(k*.94,z-.95),V(k*.94,z-.25),V(0,z+.83),V(0,z+.13),gold);
       }
     }
+    illuminate(night);
+    for(let s=split-8;s>start-12;s-=14)arrow(s);
+    for(let s=merge+6;s<end-3;s+=16)arrow(s);
+    // The luminous edges and boost marks follow the road coordinates in
+    // both axes, including the twist at the crest and the narrow entry.
+    function strip(s,t){
+      const f=Sim.shortcutAt(s);
+      const lo=f.inner+.16,hi=f.outer-.56;
+      return p(s,side*(lo+(hi-lo)*t),.03);
+    }
+    illuminate(true);
+    for(let s=split;s<merge;s+=2){
+      const t=min(s+2,merge);
+      for(const x of [0,.965])
+        m.quad(strip(s,x),strip(s,x+.035),strip(t,x+.035),strip(t,x),gold);
+    }
+    for(let s=split+1;s<merge-5;s+=10){
+      for(const t of [s,s+2.65]){
+        for(const x of [.12,.88])
+          m.quad(strip(t,x),strip(t+1.08,x),strip(t+2.8,.5),strip(t+1.72,.5),t===s?gold:0xffec94);
+      }
+    }
+    illuminate(night);
     // Short hatch marks warn of the splitter nose without hiding the
     // regular racing line or suggesting another collision boundary.
     for(const [s,dir] of [[split,-1],[merge,1]]){
       const V=(t,d)=>p(s+dir*t,side*(wall+d),.024);
-      for(let i=0;i<5;i++){
-        const t=1.2+i*1.7,w=.83-.13*i;
+      for(let i=0;i<3;i++){
+        const t=1.2+i*1.6,w=.62-.14*i;
         m.quad(V(t,-w),V(t+.48,-w),V(t-.15,w),V(t-.63,w),gold);
       }
     }
@@ -214,7 +245,7 @@ window.buildRoad = function buildRoad(m,Sim) {
   }
   // Turn boards are canted toward the oncoming driver, on the outside only.
   function turnBoard(s,sign) {
-    const q=Sim.at(s,sign*9.21),incoming=Sim.at(s-20);
+    const q=Sim.at(s,sign*(wall+2.21)),incoming=Sim.at(s-20);
     const a=atan2(q.x-incoming.x,q.z-incoming.z),c=cos(a),u=sin(a);
     const V=(x,y,z=0)=>[q.x-c*x*.90+u*z,y,q.z+u*x*.90+c*z];
     const block=(x,y,z,w,h,d,t)=>m.box(...V(x,y,z),w*.90,h,d,t,0,a);
@@ -243,12 +274,12 @@ window.buildRoad = function buildRoad(m,Sim) {
 
   // A row of tapering, wind-filled pennants on the home straight.
   function pennant(s,d,j) {
-    const q=Sim.at(s,d*7.90),a=q.angle+d*.74,c=cos(a),u=sin(a);
+    const q=Sim.at(s,d*(wall+.90)),a=q.angle+d*.74,c=cos(a),u=sin(a);
     const point=(w,t)=>{
       const x=w*d*(1-.22*t)+d*.32*t*t, z=.19*sin(w*3.42+t*3.1)*w;
       return [q.x-c*x+u*z,1.37+4.18*t-.26*w*(1-t),q.z+u*x+c*z];
     };
-    m.tube(p(s,d*7.90,0),point(0,1.02),.051,steel,7,.036);
+    m.tube(p(s,d*(wall+.90),0),point(0,1.02),.051,steel,7,.036);
     const base=j%2?white:accent,alt=j%2?accent:white;
     illuminate(night);
     for(let l=0;l<4;l++) {
@@ -269,7 +300,7 @@ window.buildRoad = function buildRoad(m,Sim) {
     const B=(x,y,z,w,h,d,c)=>m.box(-x,y,z+1,w,h,d,c);
     const V=(x,y,z)=>[-x,y,z+1];
     for(const d of [-1,1]) {
-      const x=d*7.72;
+      const x=d*(wall+.72);
       B(x,2.87,0,1.12,5.74,1.21,ink);
       B(x,.95,0,1.31,1.90,1.47,stone);
       B(x,1.90,0,1.35,.18,1.50,white);
@@ -282,15 +313,15 @@ window.buildRoad = function buildRoad(m,Sim) {
       }
       illuminate(false);
       for(const z of [-.392,.392])
-        m.tube(V(x,2.74,z),V(5.70*d,4.52,z),.174,slate,6);
+        m.tube(V(x,2.74,z),V((wall-1.30)*d,4.52,z),.174,slate,6);
       B(x,4.99,0,1.28,1.97,1.41,accent);
-      B(d*8.24,4.99,-.728,.22,1.97,.077,white);
+      B(d*(wall+1.24),4.99,-.728,.22,1.97,.077,white);
     }
-    B(0,4.96,0,14.59,1.91,1.31,ink);
+    B(0,4.96,0,Sim.width+.59,1.91,1.31,ink);
     illuminate(night);
-    B(0,5.941,0,14.88,.104,1.42,accent);
-    B(0,4.016,0,14.83,.135,1.43,steel);
-    B(0,4.111,-.674,14.22,.045,.055,night?trim:accent);
+    B(0,5.941,0,Sim.width+.88,.104,1.42,accent);
+    B(0,4.016,0,Sim.width+.83,.135,1.43,steel);
+    B(0,4.111,-.674,Sim.width+.22,.045,.055,night?trim:accent);
     for(const d of [-1,1]) {
       for(let j=0;j<5;j++)for(let k=0;k<4;k++) {
         const X=(u,v)=>V(d*(4.65+.400*u+.071*v),4.227+.36*v,-.669);
@@ -337,25 +368,25 @@ window.buildRoad = function buildRoad(m,Sim) {
     const mark=night?0x64faff:0x01e5ca;
     const dark=0x0a1730;
     // Back assembly, angled braces and beam.
-    B(0,4.97,0,15.24,.32,.38,dark);
+    B(0,4.97,0,Sim.width+1.24,.32,.38,dark);
     for(const side of [-1,1]){
-      const x=side*7.48;
+      const x=side*(wall+.48);
       B(x,2.57,0,.34,5.14,.41,dark);
       B(x,.81,0,.58,1.62,.66,slate);
       B(x,1.16,0,.60,.62,.68,dark);
       for(const z of [-.103,.103])
-        m.tube(V(x,3.86,z),V(side*6.24,4.93,z),.085,dark,5);
+        m.tube(V(x,3.86,z),V(side*(wall-.76),4.93,z),.085,dark,5);
       B(x,4.97,0,.48,.51,.47,steel);
     }
     B(0,5.02,0,3.9,1.70,.55,dark);
     B(0,5.02,-.28,3.75,1.56,.055,0x162643);
     illuminate(true);
     for(const side of [-1,1]){
-      const x=side*7.48;
+      const x=side*(wall+.48);
       B(x,3.21,-.212,.11,2.96,.026,mark);
       B(x,1.16,-.35,.32,.16,.035,0xffac28);
       B(x,4.97,-.251,.34,.34,.038,white);
-      B(side*4.67,4.972,-.196,5.31,.12,.033,mark);
+      B(side*(4.67+extraWidth/4),4.972,-.196,5.31+extraWidth/2,.12,.033,mark);
       B(side*1.79,5.02,-.32,.115,1.45,.035,mark);
       for(let i=0;i<3;i++) B(side*(2.25+i*.33),4.968,-.233,.16,.26,.046,white);
     }
@@ -383,8 +414,8 @@ window.buildRoad = function buildRoad(m,Sim) {
       panel(.09,-.59,1.10,-.35);
       m.tri(at(.09,-.25),at(.39,-.37),at(.09,-.37),white);
     }
-    paint(s-.13,s+.13,-5.82,5.82,mark,.013);
-    for(const z of [-.32,.23])paint(s+z,s+z+.09,-5.82,5.82,white,.012);
+    paint(s-.13,s+.13,.02-asphaltEdge,asphaltEdge-.02,mark,.013);
+    for(const z of [-.32,.23])paint(s+z,s+z+.09,.02-asphaltEdge,asphaltEdge-.02,white,.012);
     illuminate(false);
   }
   timingGate(cuts[0],1);
