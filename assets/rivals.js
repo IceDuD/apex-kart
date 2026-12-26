@@ -77,9 +77,32 @@
     return target+close*(side>0?max(0,safe-target):min(0,safe-target));
   }
 
+  // Look ahead along the physical centre of the cut. A metre of progress
+  // on the inside line is shorter than a metre of the main route.
+  function insideLine(sim,c,v,level){
+    const s=c.progress,cut=sim.shortcut;
+    const pos=s-(c.lap-1)*sim.length;
+    if(pos<cut.start-30 || pos>cut.end+5) return null;
+    const entered=c.offset*cut.side>7;
+    const take=level===3 && c.lap===2;
+    if(!entered && (!take || (pos>=cut.split && pos<cut.merge))) return null;
+    const point=t=>sim.at(t,sim.shortcutAt(t)?.center||0);
+    const a=point(s-.5),b=point(s+.5),look=4+.34*v;
+    const to=point(s+look/max(.45,hypot(b.x-a.x,b.z-a.z)));
+    const err=wrap(atan2(to.x-c.x,to.z-c.z)-c.angle);
+    const cap=min((profiles[level]||profiles[1]).pace,sim.id===2?33:29);
+    const rate=max(.79,1.47*Math.tanh(v/8)/(1+.0105*v));
+    return {gas:v<cap,brake:v>cap+2,steer:clamp(-2*err*v/(look*rate),-1,1),
+      drift:false,boost:false,reset:c.stuck>2&&!c.resetHeld&&!c.phased};
+  }
+
   function rivalInput(sim,state,index,level=1){
     const spec=profiles[level]||profiles[1],c=state.cars[index];
     const info=cache.get(sim)||plan(sim),s=c.progress,v=hypot(c.vx,c.vz);
+    if(sim.shortcut){
+      const branch=insideLine(sim,c,v,level);
+      if(branch)return branch;
+    }
     const ahead=6+spec.look*v;
     let lane=spec.line*info.lane(s+ahead);
     if(level===0)lane+=.87*sin(s*.042+index);
@@ -115,6 +138,8 @@
     const full=c.charge>=(sim.boostCapacity||2);
     const clear=speed>v+(full?6:3);
     if(!c.boost) speed=min(speed,spec.pace);
+    // Leave enough grip for the next change of direction on a downhill boost.
+    if(sim.shortcut && c.gold>0 && bend>.029) speed=min(speed,46);
     const brake=v>speed+2.5;
     // Harvest into the second cell even while the first is firing. Give the
     // trigger a clean release and reassess the next bend before spending it.

@@ -17,13 +17,32 @@ function projection(fov,aspect,n=.09,f=1350){
  const k=1/Math.tan(fov*PI/360);
  return [k/aspect,0,0,0,0,k,0,0,0,0,(f+n)/(n-f),-1,0,0,2*n*f/(n-f),0]
 }
-function model(x,y,z,a=0,r=0){
- const s=sin(a),c=cos(a),b=cos(r),d=sin(r);
- return [c*b,d,-s*b,0,-c*d,b,s*d,0,s,0,c,0,x,y,z,1];
+function kartPose(sim,k){
+ const {x,z,angle}=k,s=sin(angle),c=cos(angle),height=sim.height;
+ const y=.004+.035*k.impact,r=k.roll*.77;
+ if(sim.id<2){
+  const b=cos(r),d=sin(r);
+  return [c*b,d,-s*b,0,-c*d,b,s*d,0,s,0,c,0,x,y,z,1];
+ }
+ // Sample across the wheelbase and track width. Construct an orthonormal
+ // chassis frame, then roll it about its pitched longitudinal axis.
+ const pitch=atan2(height(x+s*.75,z+c*.75)-height(x-s*.75,z-c*.75),1.5);
+ const h=cos(pitch),v=sin(pitch);
+ const bank=atan2((height(x+c*.7,z-s*.7)-height(x-c*.7,z+s*.7))*h,1.4);
+ const b=cos(bank+r),d=sin(bank+r);
+ return [c*b-s*v*d,h*d,-s*b-c*v*d,0,-c*d-s*v*b,h*b,s*d-c*v*b,0,
+         s*h,v,c*h,0,x,height(x,z)+y,z,1];
 }
 const colour=c=>typeof c==='string'?parseInt(c.replace('#',''),16):c;
 class Mesh{
- constructor(){this.data=new Float32Array(300000);this.size=0;this.kind=0}
+ constructor(sim){this.data=new Float32Array(300000);this.size=0;this.kind=0;this.height=sim?.id>=2?sim.height:null}
+ // Rigid structures like a railway viaduct use a common foundation height.
+ anchor(x,z,build){
+  if(!this.height)return build();
+  const old=this.base;this.base=this.height(x,z);
+  try{return build()}finally{this.base=old}
+ }
+ lift(p){return [p[0],p[1]+(this.base??this.height(p[0],p[2])),p[2]]}
  v(p,n,c){
   let i=this.size,a=this.data;
   if(i+10>a.length){const old=a;a=this.data=new Float32Array(a.length*2);a.set(old)}
@@ -31,7 +50,11 @@ class Mesh{
   a[i+6]=((c>>16)&255)/255;a[i+7]=((c>>8)&255)/255;a[i+8]=(c&255)/255;a[i+9]=this.kind;this.size+=10;
  }
  smooth(a,b,c,na,nb,nc,col){col=colour(col);this.v(a,na,col);this.v(b,nb,col);this.v(c,nc,col)}
- tri(a,b,c,col){let n=norm(cross(sub(b,a),sub(c,a)));this.smooth(a,b,c,n,n,n,col)}
+ tri(a,b,c,col){
+  // Bake terrain once so the colour and shadow passes share the same mesh.
+  if(this.height){a=this.lift(a);b=this.lift(b);c=this.lift(c)}
+  const n=norm(cross(sub(b,a),sub(c,a)));this.smooth(a,b,c,n,n,n,col)
+ }
  quad(a,b,c,d,col){this.tri(a,b,c,col);this.tri(c,d,a,col)}
  box(x,y,z,w,h,d,col,rx=0,ry=0,rz=0){
   const p=Array.from({length:8},(_,i)=>{
@@ -94,12 +117,12 @@ in vec3 point,n;
 in vec4 col;
 out vec4 pixel;
 uniform vec3 eye;
-uniform mat4 sunSpace;
+uniform mat4 sunSpace,model;
 uniform highp sampler2DShadow shade;
 uniform sampler2D grain;
 uniform float time;
 uniform vec4 tires[2];
-uniform vec2 shadowFade;
+uniform vec2 shadowFade,ground;
 uniform vec4 phase;
 uniform bool studio;
 uniform bool multisampled;
@@ -135,11 +158,19 @@ float shadow(){
  vec2 e=vec2(.00015,0.);
  return .25*(texture(shade,p+e.xyy)+texture(shade,p-e.xyy)+texture(shade,p+e.yxy)+texture(shade,p-e.yxy));
 }
-float kartAO(vec4 t){
+float kartAO(vec4 t,float h){
+ if(point.y-h>(venue>=2?.42:.1))return 1.;
  vec2 v=point.xz-t.xy;
  vec2 s=vec2(v.x*t.z-v.y*t.w,dot(v,t.wz))*vec2(1.,.68);
  return 1.-.92*(1.-smoothstep(.54,1.53,length(s)));
 }
+#ifdef AERIAL
+float sightline(vec4 t,float h){
+ if(point.y<=h+1.25)return 1e4;
+ vec2 p=eye.xz+(point.xz-eye.xz)*(eye.y-h-.7)/(eye.y-point.y);
+ return distance(p,t.xy);
+}
+#endif
 void main(){
  vec3 V=normalize(eye-point);
  float dist=distance(eye,point);
@@ -147,11 +178,11 @@ void main(){
 #ifdef AERIAL
  // Fade layers close to the lens, especially from inside a city block.
  // Widen the clear area around each kart as the camera backs away.
- if(point.y>1.25 && point.y<eye.y && (col.a<.5 || col.a>6.5)){
-   vec2 p=eye.xz+(point.xz-eye.xz)*(eye.y-.7)/(eye.y-point.y);
-   float gap=min(distance(p,tires[0].xy),distance(p,tires[1].xy));
-   float depth=.559/((eye.y-.7)*gl_FragCoord.w);
-   float radius=1.9+max(0.,eye.y-12.)*.32;
+ if(point.y>min(ground.x,ground.y)+1.25 && point.y<eye.y && (col.a<.5 || col.a>6.5)){
+   float gap=min(sightline(tires[0],ground.x),sightline(tires[1],ground.y));
+   float altitude=max(1.,eye.y-.5*(ground.x+ground.y));
+   float depth=.559/((altitude-.7)*gl_FragCoord.w);
+   float radius=1.9+max(0.,altitude-12.)*.32;
    coverage=smoothstep(.42,.65,depth)*smoothstep(radius,radius+1.8,gap);
    if(coverage<=0. || (!multisampled && coverage<texelFetch(grain,ivec2(gl_FragCoord.xy)&255,0).r))discard;
  }
@@ -184,11 +215,12 @@ void main(){
    vec3 reflection=heavens(refl);
    reflection=mix(vec3(.23,.26,.32),reflection,smoothstep(-.1,.035,refl.y));
    float shine=max(0.,dot(refl,light));
-   color*=smoothstep(-.52,.75,point.y)*.43+.62;
+   float localY=venue>=2?point.y-model[3].y:point.y;
+   color*=smoothstep(-.52,.75,localY)*.43+.62;
    color+=pow(shine,72.)*.36+pow(shine,650.)*.97;
-   color+=reflection*(.047+.093*gloss+fresnel*.36)*smoothstep(.08,.80,point.y);
+   color+=reflection*(.047+.093*gloss+fresnel*.36)*smoothstep(.08,.80,localY);
    color+=vec3(.7,.91,1.)*.115*smoothstep(.14,.22,refl.y)*(1.-smoothstep(.25,.32,refl.y))*gloss;
-   if(base.r<.13 && base.b>base.r*1.9 && point.y>.83) color+=reflection*.24;
+   if(base.r<.13 && base.b>base.r*1.9 && localY>.83) color+=reflection*.24;
    if(phase.a>0.){
      float rim=pow(1.-clamp(dot(N,V),0.,1.),2.);
      color=mix(color,phase.rgb,phase.a*(.24+.83*rim));
@@ -206,7 +238,7 @@ void main(){
      color=color*.7+(flow*flow+.17)*tint*.62+grit*.04;
    }
  }
- if(!car && point.y<.1)color*=mix(kartAO(tires[0]),1.,shadowFade.x)*mix(kartAO(tires[1]),1.,shadowFade.y);
+ if(!car)color*=mix(kartAO(tires[0],ground.x),1.,shadowFade.x)*mix(kartAO(tires[1],ground.y),1.,shadowFade.y);
  if(!studio){
    vec3 fog=venue==1?vec3(1.,.786,.58):venue==2?vec3(.885,.946,1.):venue==3?vec3(.20,.116,.40):vec3(.80,.927,1.);
    color=mix(color,fog,1.-exp(-dist*dist*(venue==3?.000024:.000009)));
@@ -306,7 +338,7 @@ class RaceView {
  }
  select(sim){
   if(sim.id===this.sim?.id)return;
-  const gl=this.gl,res=this.shadowRes,m=new Mesh();
+  const gl=this.gl,res=this.shadowRes,m=new Mesh(sim);
   if(!sim.id)buildIsland(m,sim);else buildWorld(m,sim);
   m.kind=0;buildRoad(m,sim);
   const cx=(sim.bounds.minX+sim.bounds.maxX)*.5,scale=sim.id?257:205;
@@ -355,19 +387,26 @@ class RaceView {
   this.boostMix=0;this.boostRate=0;this.drone=null;this.dualActive=false;
   this.ghostTrails=[];this.lastGhost=null;
  }
- effects(cars,dt,program){
-  const {gl,fx,marks}=this;
+ effects(cars,dt,program,poses){
+  const {gl,fx,marks,sim}=this,height=sim.height;
   const rnd=Math.random;
   const points=[];
   const particle=(x,y,z,size,r,g,b,a)=>points.push(x,y,z,size,r,g,b,a);
   this.trails=this.trails.filter(t=>t[0]>this.tick-3.8);
   cars.forEach((c,i)=>{
    const s=sin(c.angle),l=cos(c.angle);
-   const pos=(x,z,y=.021)=>[c.x+x*l+z*s,y,c.z-x*s+z*l];
+   const pos=(x,z,y)=>{
+    if(y!==undefined && sim.id>=2){
+     const p=poses[i];
+     return [p[12]+x*p[0]+y*p[4]+z*p[8],p[13]+x*p[1]+y*p[5]+z*p[9],p[14]+x*p[2]+y*p[6]+z*p[10]];
+    }
+    const u=c.x+x*l+z*s,v=c.z-x*s+z*l;
+    return [u,y??(height(u,v)+.021),v]
+   };
    const slide=abs(c.drift),stress=slide>.2||(c.brake&&hypot(c.vx,c.vz)>10);
    if(dt>0 && c.impact>this.oldImpact[i]+.06){
     for(let j=0;j<c.impact*28+5;j++){
-     this.sparks.push({x:c.x+c.hitX,y:.36,z:c.z+c.hitZ,vx:c.vx*.32+(rnd()-.5)*10,vy:rnd()*5.4,vz:c.vz*.32+(rnd()-.5)*10,life:.12+rnd()*.38,hot:true})
+     this.sparks.push({x:c.x+c.hitX,y:height(c.x+c.hitX,c.z+c.hitZ)+.36,z:c.z+c.hitZ,vx:c.vx*.32+(rnd()-.5)*10,vy:rnd()*5.4,vz:c.vz*.32+(rnd()-.5)*10,life:.12+rnd()*.38,hot:true})
     }
    }
    this.oldImpact[i]=c.impact;
@@ -378,7 +417,7 @@ class RaceView {
      const prev=last?.[marksNow.length];
      if(prev&&hypot(...sub(prev[0],a))<2.5)this.trails.push([this.tick,prev[0],prev[1],b,a]);
      marksNow.push([a,b]);
-     this.sparks.push({x:p[0],y:.17,z:p[2],vx:(rnd()-.5)*2,vy:.45+rnd(),vz:(rnd()-.5)*2,life:.45+rnd()*.28})
+     this.sparks.push({x:p[0],y:p[1]+.149,z:p[2],vx:(rnd()-.5)*2,vy:.45+rnd(),vz:(rnd()-.5)*2,life:.45+rnd()*.28})
     }
     if(c.gold>0&&c.boost>0){
      // Drive the longer amber jets from simulation time so they freeze on pause.
@@ -407,7 +446,7 @@ class RaceView {
   if(marks.size)this.draw(this.upload(marks,this.markBuf),identity,program);
   this.sparks=this.sparks.filter(p=>p.life>0);
   for(const p of this.sparks){
-   p.life-=dt;p.x+=p.vx*dt;p.y=max(.06,p.y+p.vy*dt);p.z+=p.vz*dt;
+   p.life-=dt;p.x+=p.vx*dt;p.z+=p.vz*dt;p.y=max(height(p.x,p.z)+.06,p.y+p.vy*dt);
    if(p.hot){p.vy-=12*dt;particle(p.x,p.y,p.z,.22,1,.39,.025,.96);particle(p.x,p.y,p.z,.094,1,.95,.58,1)}
    else particle(p.x,p.y,p.z,1.95-p.life*2,.96,.977,1,p.life*.52)
   }
@@ -427,7 +466,10 @@ class RaceView {
    const travel=prev?hypot(g.x-prev.x,g.z-prev.z):Infinity;
    if(travel>=.12){
     const s=sin(g.angle),l=cos(g.angle);
-    const wheel=x=>[g.x+x*l-.755*s,.026,g.z-x*s-.755*l];
+    const wheel=x=>{
+     const u=g.x+x*l-.755*s,v=g.z-x*s-.755*l;
+     return [u,this.sim.height(u,v)+.026,v]
+    };
     const xy=[-.79,-.556,.556,.79].map(wheel);
     if(travel<6.5&&abs(g.progress-prev.progress)<8)this.ghostTrails.push({time:this.tick,from:prev.xy,to:xy});
     this.lastGhost={x:g.x,z:g.z,progress:g.progress,xy};
@@ -448,7 +490,7 @@ class RaceView {
  }
  drawGhost(g,eye){
   const gl=this.gl,program=this.ghostProgram??=compile(gl,vert,ghostF);
-  const {p,u}=program,kart=this.karts[0],pose=model(g.x,.004+.035*g.impact,g.z,g.angle,g.roll*.77);
+  const {p,u}=program,kart=this.karts[0],pose=kartPose(this.sim,g);
   gl.useProgram(p);gl.uniformMatrix4fv(u.matrix,false,this.matrix);gl.uniform3fv(u.eye,eye);
   gl.uniform2f(u.motion,g.progress,-.34*g.steer);
   this.ghostSkids(g,program);
@@ -491,8 +533,12 @@ class RaceView {
   cam.extra??=extra;cam.extra+=(extra-cam.extra)*(1-exp(-dt*6));
   const r=29*clamp(1/aspect,1,2)/zoom+cam.extra;
   const bias=.42*depth;
-  const target=[cam.x-s*bias,.7,cam.z-l*bias];
-  return {eye:[target[0]-s*r*.829,.7+r*.559,target[2]-l*r*.829],target};
+  const height=this.sim.height;
+  const y=height(c.x,c.z),dy=other?height(other.x,other.z)-y:0;
+  cam.y??=y+dy*w;
+  cam.y+=(y+dy*w-cam.y)*move;
+  const target=[cam.x-s*bias,cam.y+.7,cam.z-l*bias];
+  return {eye:[target[0]-s*r*.829,target[1]+r*.559,target[2]-l*r*.829],target};
  }
  race(state,index,dt,shot=0,ghost=null,zoom=1){
   const {gl}=this,cars=state.cars,c=cars[index];
@@ -517,7 +563,11 @@ class RaceView {
     fade[i]=min(1,remaining/.18)*pulse;
    }
   });
-  const head=road.angle+wrap(c.angle-road.angle)*.56;
+  // At a fork, favour the kart's heading as its lane diverges from the
+  // centreline. Keep the lens inside the actual outer rail on both paths.
+  const fork=Sim.shortcutAt(c.progress);
+  const branch=fork?clamp((fork.side*c.offset-5.8)/3.4,0,1):0;
+  const head=road.angle+wrap(c.angle-road.angle)*(.56+.28*branch);
   if(this.yaw==null||abs(wrap(this.yaw-head))>1.9)this.yaw=head;
   this.yaw+=wrap(head-this.yaw)*(1-exp(-dt*8.6));
   const a=this.yaw,v=min(speed/43,1),shake=c.impact*.11;
@@ -536,12 +586,18 @@ class RaceView {
    const behind=Sim.at(c.progress-dist);
    const dx=eye[0]-behind.x,dz=eye[2]-behind.z;
    const side=-dx*cos(behind.angle)+dz*sin(behind.angle);
-   const correction=clamp(side,-6.55,6.55)-side;
+   const path=Sim.shortcutAt(c.progress-dist);
+   const limit=path?path.side*clamp(path.side*side,-6.55,path.outer-.45):clamp(side,-6.55,6.55);
+   const correction=limit-side;
    eye[0]-=cos(behind.angle)*correction;eye[2]+=sin(behind.angle)*correction;
   }
   if(!shot&&state.time<1.6){
    const amount=clamp(1-state.time/1.6,0,1);
    target[0]-=amount*c.x*.64;eye[0]-=amount*c.x*.22;
+  }
+  const height=Sim.height;
+  if(!shot){
+   eye[1]+=height(eye[0],eye[2]);target[1]+=height(target[0],target[2]);
   }
   if(!shot&&this.boostMix>1e-6){
    // Widen the view of the road, keeping the rear axle at the same apparent
@@ -549,6 +605,7 @@ class RaceView {
    const wide=fov+2.5*this.boostMix;
    const forward=norm(sub(target,eye));
    const axle=[c.x-.755*sin(c.angle),.317,c.z-.755*cos(c.angle)];
+   axle[1]+=height(axle[0],axle[2]);
    const depth=dot(sub(axle,eye),forward);
    const push=depth*(1-Math.tan(fov*PI/360)/Math.tan(wide*PI/360));
    for(let j=0;j<3;j++){
@@ -558,28 +615,38 @@ class RaceView {
    fov=wide;
   }
   if(shot===1){
-   const f=Sim.at(c.progress+6.4,clamp(c.offset-.7,-4.4,4.4));
+   // A station advances fewer metres on the inside of a tight turn.
+   // Compensate for the smaller radius to keep the front camera clear.
+   const bend=branch?wrap(Sim.at(c.progress+6).angle-Sim.at(c.progress).angle)/6:0;
+   const ahead=c.progress+6.4/clamp(1+branch*bend*c.offset,.5,1.25);
+   const path=Sim.shortcutAt(ahead);
+   const d=path?path.side*clamp(path.side*(c.offset-.7),-4.4,path.outer-2.6):clamp(c.offset-.7,-4.4,4.4);
+   const f=Sim.at(ahead,d);
    eye=[f.x,1.1,f.z];target=[c.x,.88,c.z];fov=41;
   }else if(shot===2){
-   const f=Sim.at(c.progress-8,4);
+   const f=Sim.at(c.progress-8,4+branch*c.offset);
    eye=[f.x,6.8,f.z];target=[c.x,.1,c.z];fov=48;
   }else if(shot===3){
-   const f=Sim.at(c.progress+1,-5.8);
+   const f=Sim.at(c.progress+1,-5.8+branch*c.offset);
    eye=[f.x,1.45,f.z];target=[c.x,.94,c.z];fov=42;
   }else if(shot===4){
    const f=Sim.at(c.progress-19,Sim.id===3?3:Sim.id?8:17);
-   const look=Sim.at(c.progress+23);
-   eye=[f.x,Sim.id===3?12:19.5,f.z];target=[look.x,3,look.z];fov=47;
+   // A distant uphill target would put the kart below the frame.
+   const look=Sim.at(c.progress+(Sim.id>=2?9:23));
+   eye=[f.x,Sim.id===3?12:19.5,f.z];target=[look.x,Sim.id>=2?1.15:3,look.z];fov=47;
   }else if(air){
    const drone=this.aerial(c,shot===6?cars[1-index]:null,dt,zoom);
    eye=drone.eye;target=drone.target;fov=49;
    scene=this.airProgram??=compile(gl,vert,frag(true));
   }
+  if(shot&&!air){
+   eye[1]+=height(eye[0],eye[2]);target[1]+=height(target[0],target[2]);
+  }
   if(!air&&zoom!==1){
    // Optical zoom keeps the low cameras clear of the barriers.
    fov=Math.atan(Math.tan(fov*PI/360)/zoom)*360/PI;
    if(!shot&&zoom>1){
-    const focus=[c.x,.58,c.z];
+    const focus=[c.x,.58+height(c.x,c.z),c.z];
     target=target.map((v,i)=>v+(focus[i]-v)*(zoom-1)/.65);
    }else if(shot===1&&zoom>1)target[1]-=(zoom-1)*.31;
   }
@@ -591,6 +658,9 @@ class RaceView {
    gl.uniformMatrix4fv(u.sunSpace,false,this.sunSpace);
    gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
   }
+  const poses=cars.map(k=>kartPose(Sim,k));
+  const ground=cars.map(k=>Sim.height(k.x,k.z));
+  gl.uniform2f(u.ground,ground[0],ground[1]??ground[0]);
   const footprints=cars.flatMap(k=>[k.x,k.z,cos(k.angle),sin(k.angle)]);
   if(cars.length===1)footprints.push(1e4,1e4,1,0);
   gl.uniform4fv(u.tires,footprints);
@@ -603,7 +673,7 @@ class RaceView {
   const reverse=cars.length===2&&fade[0]&&(!fade[1]||distance(cars[0])<distance(cars[1]));
   for(let j=0;j<cars.length;j++){
    const i=reverse?1-j:j;
-   const k=cars[i],pose=model(k.x,.004+.035*k.impact,k.z,k.angle,k.roll*.77);
+   const k=cars[i],pose=poses[i];
    gl.uniform2f(u.motion,k.progress,-.34*k.steer);
    if(fade[i]){
     if(i)gl.uniform4f(u.phase,.46,.78,1,fade[i]);
@@ -612,7 +682,7 @@ class RaceView {
    }else this.draw(this.karts[i],pose,scene)
   }
   if(fade[0]||fade[1])gl.uniform4f(u.phase,0,0,0,0);
-  this.effects(cars,dt,scene);
+  this.effects(cars,dt,scene,poses);
   if(ghost&&cars.length===1)this.drawGhost(ghost,eye);
   else if(this.lastGhost||this.ghostTrails.length){this.ghostTrails=[];this.lastGhost=null}
  }

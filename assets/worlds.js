@@ -8,6 +8,13 @@ window.buildWorld=function buildWorld(m,sim){
   const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
   const rand=(a,b)=>a+(b-a)*rnd(),one=a=>a[floor(a.length*rnd())];
   const cx=(minX+maxX)/2,cz=(minZ+maxZ)/2,placed=[];
+  const rolling=id>=2, branch=[];
+  // The main spline alone misses scenery standing in the new lane.
+  // Sample its extension, keeping the same buffer at the outer rail.
+  if(sim.shortcut)for(let s=sim.shortcut.start;s<=sim.shortcut.end;s+=1.5){
+    const {side,outer}=sim.shortcutAt(s);
+    branch.push(sim.at(s,side*(outer-sim.width/2)));
+  }
   const box=(...args)=>m.box(...args);
   const light=(fn)=>{m.kind=7;fn();m.kind=0};
   // Placement tests check every portion of the road, including the far side
@@ -18,6 +25,7 @@ window.buildWorld=function buildWorld(m,sim){
       const p=sim.track[i];
       d=min(d,(x-p.x)**2+(z-p.z)**2);
     }
+    for(const p of branch)d=min(d,(x-p.x)**2+(z-p.z)**2);
     return sqrt(d)-10.8;
   }
   function claim(x,z,r,spacing=1){
@@ -55,11 +63,21 @@ window.buildWorld=function buildWorld(m,sim){
   }
   function ground(base,tones){
     m.kind=0;
-    m.quad([cx-780,-.24,cz-780],[cx-780,-.24,cz+780],[cx+780,-.24,cz+780],[cx+780,-.24,cz-780],base);
+    const far=rolling?-20:-.24;
+    m.quad([cx-780,far,cz-780],[cx-780,far,cz+780],[cx+780,far,cz+780],[cx+780,far,cz-780],base);
     if(!tones)return;
-    for(let x=minX-100;x<maxX+100;x+=19)for(let z=minZ-100;z<maxZ+100;z+=19){
-      const a=[x,-.14,z],b=[x,-.14,z+19],c=[x+19,-.14,z+19],d=[x+19,-.14,z];
+    // Subdivide the near ground so its interpolated height cannot poke
+    // through the road at a crest. A distant skirt meets the horizon.
+    const step=rolling?8:19,y=rolling?-.40:-.14;
+    for(let x=minX-100;x<maxX+100;x+=step)for(let z=minZ-100;z<maxZ+100;z+=step){
+      const a=[x,y,z],b=[x,y,z+step],c=[x+step,y,z+step],d=[x+step,y,z];
       m.tri(a,b,c,one(tones));m.tri(a,c,d,one(tones));
+      if(!rolling)continue;
+      const skirt=(p,q,dx,dz)=>m.quad(p,q,[q[0]+dx,far,q[2]+dz],[p[0]+dx,far,p[2]+dz],base);
+      if(x===minX-100)skirt(a,b,-110,0);
+      if(x+step>=maxX+100)skirt(c,d,110,0);
+      if(z===minZ-100)skirt(d,a,0,-110);
+      if(z+step>=maxZ+100)skirt(b,c,0,110);
     }
   }
   // Low roofs and projecting eaves are shared by the lumber buildings.
@@ -242,7 +260,7 @@ window.buildWorld=function buildWorld(m,sim){
       const r=h*rand(.175,.224);
       const lower=one([0x234447,0x153f46,0x174455,0x1d4a43]),upper=one([0x296562,0x23717b,0x395d6b]);
       const t=(j)=>j*h;
-      form(x,z,r,[[-.35,.14],[t(.17),.14,timber],
+      form(x,z,r,[[-.68,.14],[t(.17),.14,timber],
         [t(.18),1,lower],[t(.29),.85,upper,0,0,t(.047)],[t(.48),.39,ice],
         [t(.41),.84,lower],[t(.49),.72,upper,0,0,t(.045)],[t(.66),.31,snow],
         [t(.61),.60,lower],[t(.69),.46,upper,0,0,t(.04)],[h,0,snow]],n,.12);
@@ -286,7 +304,8 @@ window.buildWorld=function buildWorld(m,sim){
         }
       }
     }
-    lift(38,0xf22526);lift(445,0xff6320);lift(934,0xe62c4d);
+    const marker=s=>s*L/1538;
+    lift(marker(38),0xf22526);lift(marker(445),0xff6320);lift(marker(934),0xe62c4d);
     // Clock tower in each of the two villages, with dark cones and snow caps.
     function clock(s,d){
       const p=sample(s,d);
@@ -310,16 +329,16 @@ window.buildWorld=function buildWorld(m,sim){
         }
       }
     }
-    clock(108,17);clock(671,-18);clock(1320,18);
+    clock(marker(108),17);clock(marker(671),-18);clock(marker(1320),18);
     for(const [s,side] of [[11,-1],[49,1],[228,-1],[381,1],[595,1],[698,-1],[959,1],[1170,-1],[1308,1],[1441,1]]){
       for(let j=0;j<4;j++){
-        const p=sample(s+j*18,side*rand(19,22));
+        const p=sample(marker(s)+j*18,side*rand(19,22));
         if(claim(p.x,p.z,7.69))lodge(p,side,true);
       }
     }
     for(let j=0;j<215;j++){
       const x=rand(minX-67,maxX+67),z=rand(minZ-67,maxZ+67),r=rand(10.3,32);
-      if(claim(x,z,r,.88))peak(x,z,r,r*rand(.92,1.85));
+      if(claim(x,z,1.46*r,.70))peak(x,z,r,r*rand(.92,1.85));
     }
     // A mixed height forest alternates with small snow banks and blue ice.
     for(let j=0;j<736;j++){
@@ -337,10 +356,15 @@ window.buildWorld=function buildWorld(m,sim){
     const ink=0x101331,steel=0x374366,cyan=0x27e5ff,pink=0xff3ea7,purple=0x974eff,gold=0xffb84b;
     const palette=[cyan,pink,purple,0x4e8aff,0x36ffc7,0x8266ff,0xff5e77];
     ground(0x191d40,[0x242743,0x292e51,0x29274b,0x251e43]);
+    const marker=s=>s*L/1440;
     // Illuminated porticoes are confined to the straights. Their chamfered
     // sections leave the whole road width and 7.3 metres of vertical space.
     function portal(s,color){
       const P=station(s);
+      for(const side of [-1,1]){
+        const [x,,z]=P(12.2*side,0,0);
+        if(clearance(x,z)<1.1)return;
+      }
       const ring=[[-12.2,-.41],[-12.2,5.5],[-9.6,8.25],[9.6,8.25],[12.2,5.5],[12.2,-.41]];
       for(const sign of [-1,1]){
         const [x,,z]=P(sign*12.2,0,0);
@@ -357,19 +381,35 @@ window.buildWorld=function buildWorld(m,sim){
         });
       }
     }
-    for(let i=0;i<6;i++)portal(160+i*13,i<2?cyan:i<4?purple:pink);
-    for(let i=0;i<4;i++)portal(1374+i*13,i%2?pink:cyan);
+    for(let i=0;i<6;i++)portal(marker(160+i*13),i<2?cyan:i<4?purple:pink);
+    for(let i=0;i<4;i++)portal(marker(1374+i*13),i%2?pink:cyan);
     // Suspended high-speed rail. The openings between carriages, bright
     // windows, roof beacons and nose lights are visible from the track.
-    function skytrain(s,paint){
-      const P=station(s),B=P.box;
+    function skytrain(near,paint){
+      // A neighbouring hairpin or a cut can pass under the viaduct. Move
+      // the span a little along the road until all four piers are clear.
+      for(let i=0;i<=50;i++){
+        const s=near+(i%2?1:-1)*Math.ceil(i/2)*3,P=station(s);
+        if(![-41,-14.5,14.5,41].every(u=>{
+          const [x,,z]=P(u,0,0);
+          return clearance(x,z)>(abs(u)>20?6.9:2.7);
+        }))continue;
+        const q=sample(s,0),draw=()=>train(P,paint);
+        if(m.anchor)m.anchor(q.x,q.z,draw);else draw();
+        return;
+      }
+    }
+    function train(P,paint){
+      const B=P.box;
       for(const sign of [-1,1]){
         const [x,,z]=P(14.5*sign,0,0);
         placed.push({x,z,r:3.14});
-        B(14.5*sign,4.39,0,2.17,9.71,4.5,steel);
+        B(14.5*sign,3,0,2.17,12.49,4.5,steel);
         B(14.5*sign,8.81,0,6.6,1.19,5.7,ink);
         light(()=>B(14.5*sign,4.1,-2.31,.46,8.35,.13,paint));
-        B(41*sign,7.94,0,8.7,16.98,8.57,ink);
+        const [tx,,tz]=P(41*sign,0,0);
+        placed.push({x:tx,z:tz,r:6.9});
+        B(41*sign,4.7,0,8.7,23.46,8.57,ink);
         B(41*sign,16.5,0,9.64,.67,9.37,steel);
         light(()=>{
           B(41*sign,16.24,0,9.69,.19,9.4,paint);
@@ -394,7 +434,7 @@ window.buildWorld=function buildWorld(m,sim){
         });
       }
     }
-    skytrain(603,cyan);skytrain(1020,pink);
+    skytrain(marker(603),cyan);skytrain(marker(1020),pink);
 
     function spire(x,z,h){
       if(!claim(x,z,9.32))return;
@@ -413,6 +453,7 @@ window.buildWorld=function buildWorld(m,sim){
     spire(18,76,83);spire(113,-44,98);spire(291,91,128);spire(-89,-98,112);
 
     function billboard(s,d,theme){
+      if(sim.shortcut && d*sim.shortcut.side>0 && abs(s-sim.shortcut.start)<22)return;
       const p=sample(s,d);
       if(!claim(p.x,p.z,6.25))return;
       const P=frame(p.x,p.z,p.angle+Math.sign(d)*2.42),B=P.box;

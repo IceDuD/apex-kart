@@ -1,8 +1,10 @@
 /* Centreline-driven road mesh, barriers, bend markers and the start gantry. */
 window.buildRoad = function buildRoad(m,Sim) {
   'use strict';
-  const {sin,cos,atan2,abs,max,round}=Math;
+  const {sin,cos,atan2,abs,min,max,round}=Math;
   const id=Sim.id||0,night=id===3;
+  const fork=Sim.shortcut, hills=id>=2;
+  const gold=0xffc22d, charcoal=0x161929;
   const white=0xf9fbff, ink=night?0x0e0d30:0x121b2e;
   const [asphalt,verge,curb,shade,edge,trim,accent,turn,stone,slate,steel,silver]=[
     [0x575969,0xb8becb,0xf63126,0xcc1d1b,0x8c241c,0xff583b,0xff6a14,0xffae13,0xe83a1d,0x526176,0x9eafc4,0xd2dfeb],
@@ -17,9 +19,19 @@ window.buildRoad = function buildRoad(m,Sim) {
     return atan2(sin(a),cos(a))/(2*r);
   };
   function paint(s1,s2,d1,d2,c,y=.009) {
-    m.quad(p(s1,d1,y),p(s1,d2,y),p(s2,d2,y),p(s2,d1,y),c);
+    const n=hills?Math.ceil(abs(d2-d1)/3):1;
+    for(let i=0;i<n;i++){
+      const l=d1+(d2-d1)*i/n,r=d1+(d2-d1)*(i+1)/n;
+      m.quad(p(s1,l,y),p(s1,r,y),p(s2,r,y),p(s2,l,y),c);
+    }
   }
   const steps=max(480,4*round(Sim.length/8)), ds=Sim.length/steps, wall=Sim.width/2;
+  // Put vertices at the exact split and merge stations. The top of the
+  // median tapers to zero width on the same boundaries as the collider.
+  const stations=Array.from({length:steps},(_,j)=>j*ds);
+  if(fork)for(const s of [fork.start,fork.split,fork.merge,fork.end])stations[round(s/ds)]=s;
+  const lanes=stations.map(s=>fork&&Sim.shortcutAt(s));
+  const extra=(j,d)=>lanes[j]?.side===d?lanes[j].outer-wall:0;
   function hasPad(j,d) {
     const a=((j+steps)%steps)*ds;
     return curve(a+ds/2)*d>.009 || a<13 || a>Sim.length-16;
@@ -28,22 +40,53 @@ window.buildRoad = function buildRoad(m,Sim) {
   // vertices rather than floating above it, even through the tight hairpin.
   m.kind=1;
   for(let j=0;j<steps;j++) {
-    const a=j*ds,b=(j+1)%steps*ds;
-    m.quad(p(a,-5.84),p(a,5.84),p(b,5.84),p(b,-5.84),asphalt);
+    const a=stations[j],b=stations[(j+1)%steps];
+    paint(a,b,-5.84,5.84,asphalt,0);
   }
   m.kind=0;
   for(let j=0;j<steps;j++) {
-    const a=j*ds,b=(j+1)%steps*ds;
+    const k=(j+1)%steps,a=stations[j],b=stations[k];
     const stripe=(j%2)===0;
     for(const d of [-1,1]) {
-      const A=(x,y)=>p(a,d*x,y),B=(x,y)=>p(b,d*x,y);
+      const left=extra(j,d),right=extra(k,d);
+      const A=(x,y)=>p(a,d*(x+left),y),B=(x,y)=>p(b,d*(x+right),y);
+      const branch=left>0||right>0;
+      if(branch){
+        // Keep a common seam with the regular racing line. Both shoulders
+        // and the outside rail move outwards by the physical lane width.
+        const ribbon=(s,t,w)=>p(s,d*(5.84+w*t));
+        m.kind=1;
+        for(let i=0;i<4;i++){
+          const l=i/4,r=(i+1)/4;
+          m.quad(ribbon(a,l,left),ribbon(a,r,left),ribbon(b,r,right),ribbon(b,l,right),night?0x493753:0x4e5265);
+        }
+        m.kind=0;
+        const ia=lanes[j]?.island||0,ib=lanes[k]?.island||0;
+        if(ia>0||ib>0){
+          const strip=(r,y,t,h,tint)=>{
+            const P=(s,f,z,w)=>p(s,d*(wall+w*f),z);
+            m.quad(P(a,r,y,ia),P(a,t,h,ia),P(b,t,h,ib),P(b,r,y,ib),tint);
+          };
+          const hot=(j%4)<2;
+          for(const side of [0,1]){
+            strip(side,0,side,.15,slate);
+            strip(side,.15,side,.61,hot?gold:charcoal);
+            illuminate(night);
+            strip(side,.61,side,.70,gold);
+            illuminate(false);
+          }
+          strip(0,.70,1,.70,charcoal);
+          strip(0,.71,.08,.71,gold);
+          strip(.92,.71,1,.71,gold);
+        }
+      }
       function band(x,y,u,v,tint) {
         if(d>0) m.quad(A(x,y),A(u,v),B(u,v),B(x,y),tint);
         else m.quad(B(x,y),B(u,v),A(u,v),A(x,y),tint);
       }
       // Striping, raised rumble strip, drainage gutter and verge.
       illuminate(night);
-      band(5.84,0,6.00,0,night?0x35dfff:0xf8f8f2);
+      band(5.84,0,6.00,0,branch?gold:night?0x35dfff:0xf8f8f2);
       illuminate(false);
       band(6,0,6.09,0,0x424554);
       band(6.09,0,6.50,.045,stripe?curb:night?0x5544b7:white);
@@ -51,7 +94,7 @@ window.buildRoad = function buildRoad(m,Sim) {
       band(6.69,.039,6.72,0,stripe?edge:steel);
       band(6.72,0,wall,0,0x485365);
       band(wall,0,8,0,verge);
-      band(8,0,8,-.30,slate);
+      band(8,0,8,hills?-.85:-.30,slate);
       // High-contrast crash pads outside bends and brushed rails on straights.
       const pad=hasPad(j,d);
       if(pad) {
@@ -65,21 +108,22 @@ window.buildRoad = function buildRoad(m,Sim) {
         band(wall+.50,.690,wall+.50,0,hot?shade:steel);
         for(const s of [a,b]) {
           if(hasPad(j+(s===a?-1:1),d)) continue;
-          m.quad(p(s,d*wall,0),p(s,d*wall,.675),p(s,d*(wall+.5),.675),p(s,d*(wall+.5),0),hot?shade:steel);
+          const q=s===a?A:B;
+          m.quad(q(wall,0),q(wall,.675),q(wall+.5,.675),q(wall+.5,0),hot?shade:steel);
         }
       } else {
         band(wall,0,wall,.127,slate);
         band(wall,.127,wall+.24,.127,steel);
         band(wall+.08,.277,wall,.327,slate);
         illuminate(night);
-        band(wall,.327,wall,.410,night?accent:silver);
+        band(wall,.327,wall,.410,branch?gold:night?accent:silver);
         illuminate(false);
         band(wall,.410,wall+.069,.471,steel);
         band(wall+.069,.471,wall,.532,slate);
         band(wall,.532,wall,.61,silver);
         band(wall,.61,wall+.12,.636,white);
         if(!(j%2)) {
-          const q=Sim.at(a+ds/2,d*(wall+.169));
+          const q=Sim.at((a+(b||Sim.length))/2,d*(wall+.169+(left+right)*.5));
           m.box(q.x,.347,q.z,.137,.695,.147,steel,0,q.angle);
           if(!(j%6)) m.box(q.x,.679,q.z,.16,.066,.18,accent,0,q.angle);
         }
@@ -100,6 +144,73 @@ window.buildRoad = function buildRoad(m,Sim) {
         paint(z-3.22,z-2.91,d+w*1.23,d+w*1.115,white);
       }
     }
+  }
+  // The black and gold route is optional. The first cantilever points to
+  // the opening. The second sits over the cut itself, beyond the divider.
+  function cutSign(s,entry){
+    const d=fork.side,edge=Sim.shortcutAt(s)?.outer||wall;
+    const centre=d*(edge-(entry?1.6:3.39)),q=Sim.at(s,centre);
+    const a=q.angle,c=cos(a),u=sin(a);
+    const V=(x,y,z=0)=>[q.x-c*x+u*z,y,q.z+u*x+c*z];
+    const B=(x,y,z,w,h,r,tint)=>m.box(...V(x,y,z),w,h,r,tint,0,a);
+    const offset=d*(edge+.79)-centre;
+    const foot=Sim.at(s,d*(edge+.79));
+    const w=entry?5.8:4.35;
+    const build=()=>{
+      B(offset,1.45,.32,.24,6,.27,slate);
+      B(offset/2,4.64,.32,abs(offset)+.27,.24,.28,slate);
+      m.tube(V(offset,3.18,.32),V(offset-1.4*d,4.61,.32),.1,steel,6);
+      B(0,4.64,0,w+.18,2.06,.28,ink);
+      illuminate(night);
+      B(0,4.64,-.156,w,1.88,.043,gold);
+      illuminate(false);
+      B(0,4.64,-.2,w-.17,1.71,.062,charcoal);
+      const base=-1.57-(entry?.84*d:0);
+      const P=(x,y)=>V(base+x+.13*y,4.64+y,-.244);
+      const rect=(x0,y0,x1,y1)=>m.quad(P(x0,y0),P(x1,y0),P(x1,y1),P(x0,y1),white);
+      illuminate(true);
+      rect(0,-.56,.246,.56);
+      rect(.246,.32,.88,.56);rect(.246,-.56,.88,-.32);
+      rect(1.05,-.56,1.30,.56);rect(1.77,-.56,2.02,.56);
+      rect(1.30,-.56,1.77,-.32);
+      rect(2.18,.32,3.18,.56);rect(2.55,-.56,2.81,.32);
+      if(entry)for(const x of [1.12,1.86]){
+        const chevron=(t,y)=>V(d*(x+t),4.64+y,-.244);
+        for(const k of [-1,1])m.quad(chevron(0,k*.56),chevron(.42,k*.56),chevron(.85,0),chevron(.43,0),gold);
+      }
+      illuminate(false);
+    };
+    if(m.anchor)m.anchor(foot.x,foot.z,build);else build();
+  }
+  if(fork){
+    const {start,split,merge,end,side}=fork;
+    const centre=Sim.shortcutAt((split+merge)/2).center;
+    cutSign(start-5,true);
+    cutSign(split+6,false);
+    // The paired chevrons follow a drivable line, including the two
+    // transitions where the route leaves and rejoins the main asphalt.
+    const guide=s=>Sim.at(s,3.5*side+(Sim.shortcutAt(s)?.center||0)*(1-3.5/abs(centre)));
+    const count=max(5,round((end-start+12)/16));
+    illuminate(night);
+    for(let i=0;i<=count;i++){
+      const s=start-6+(end-start+12)*i/count;
+      const q=guide(s),a=guide(s-1),b=guide(s+1);
+      const angle=atan2(b.x-a.x,b.z-a.z),l=cos(angle),u=sin(angle);
+      const V=(x,t)=>[q.x-l*x+u*t,.028,q.z+u*x+l*t];
+      for(const z of [0,1.82]){
+        for(const k of [-1,1])m.quad(V(k*1.02,z-.95),V(k*1.02,z-.25),V(0,z+.83),V(0,z+.13),gold);
+      }
+    }
+    // Short hatch marks warn of the splitter nose without hiding the
+    // regular racing line or suggesting another collision boundary.
+    for(const [s,dir] of [[split,-1],[merge,1]]){
+      const V=(t,d)=>p(s+dir*t,side*(wall+d),.024);
+      for(let i=0;i<5;i++){
+        const t=1.2+i*1.7,w=.83-.13*i;
+        m.quad(V(t,-w),V(t+.48,-w),V(t-.15,w),V(t-.63,w),gold);
+      }
+    }
+    illuminate(false);
   }
   // Turn boards are canted toward the oncoming driver, on the outside only.
   function turnBoard(s,sign) {
@@ -123,7 +234,8 @@ window.buildRoad = function buildRoad(m,Sim) {
   const cuts=Sim.cuts||[Sim.length/3,2*Sim.length/3,Sim.length];
   for(let s=24;s<Sim.length-24;){
     const k=curve(s,8);
-    if(abs(k)>.013 && cuts.every(x=>abs(x-s)>7)){
+    const inFork=fork && s>fork.start-16 && s<fork.end+6 && Math.sign(k)===fork.side;
+    if(!inFork && abs(k)>.013 && cuts.every(x=>abs(x-s)>7)){
       turnBoard(s,k>0?1:-1);
       s+=abs(k)>.025?12:16;
     }else s+=2;

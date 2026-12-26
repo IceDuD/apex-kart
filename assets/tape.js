@@ -158,7 +158,11 @@
     let last;
     for (const frame of frames) {
       const c = frame.cars[0], p = sim.at(c.progress, c.offset);
-      if (Math.abs(c.offset) > sim.width / 2 || Math.hypot(p.x-c.x, p.z-c.z) > .5 ||
+      const fork = sim.shortcutAt(c.progress);
+      const lane = fork && c.offset*fork.side;
+      if ((fork && lane > 0 ? lane > fork.outer || (fork.island > 0 && lane > 7 && lane < 7+fork.island)
+                             : Math.abs(c.offset) > sim.width / 2) ||
+          Math.hypot(p.x-c.x, p.z-c.z) > .5 ||
           Math.hypot(c.vx,c.vz) > 65 || Math.abs(c.angle) > 4 ||
           Math.abs(c.steer) > 1 || Math.abs(c.drift) > 1 || Math.abs(c.roll) > 1 ||
           c.impact < 0 || c.impact > 1 || Math.hypot(c.hitX,c.hitZ) > 2 ||

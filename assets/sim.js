@@ -41,52 +41,52 @@
     [-37,-81, 0,-77, 0,-46],
     [0,-29, 0,-15, 0,0]
   ],
-  [ // Alpine: staggered switchbacks with alternating entries and exits.
-    [0,13, 0,28, 0,41],
-    [0,71, -18,91, -18,125],
-    [-18,146, -4,160, 17,160],
-    [40,160, 55,146, 55,121],
-    [55,87, 39,69, 39,24],
-    [39,3, 51,-8, 67,-8],
-    [85,-8, 96,4, 96,24],
-    [96,77, 119,143, 163,160],
-    [201,175, 232,153, 232,122],
-    [232,81, 175,75, 175,35],
+  [ // Alpine: open the first pair of hairpins and the south switchback.
+    [0,12, 0,25, 0,38],
+    [0,68, -32,84, -32,117],
+    [-32,142, -12,162, 13,162],
+    [38,162, 59,142, 59,117],
+    [59,83, 34,62, 34,27],
+    [34,5, 51,-12, 72,-12],
+    [93,-12, 111,5, 111,27],
+    [111,83, 128,144, 167,160],
+    [205,176, 239,151, 239,118],
+    [239,78, 175,74, 175,35],
     [175,-4, 233,-10, 233,-55],
-    [233,-106, 207,-157, 168,-157],
-    [132,-157, 130,-123, 130,-97],
-    [130,-73, 120,-60, 101,-60],
-    [81,-60, 73,-74, 73,-96],
-    [73,-136, 54,-163, 18,-163],
-    [-12,-163, -36,-142, -36,-115],
+    [233,-106, 210,-157, 177,-157],
+    [153,-157, 140,-136, 140,-110],
+    [140,-79, 126,-55, 103,-55],
+    [81,-55, 66,-73, 66,-96],
+    [66,-136, 48,-163, 14,-163],
+    [-14,-163, -36,-142, -36,-115],
     [-36,-83, 0,-77, 0,-45],
     [0,-30, 0,-15, 0,0]
   ],
-  [ // City: square street blocks, two chicanes and a narrow eastern loop.
-    [0,8, 0,17, 0,25],
-    [0,50, -43,55, -43,82],
-    [-43,104, -31,117, -10,117],
-    [14,117, 51,117, 75,117],
-    [93,117, 104,106, 104,88],
-    [104,77, 104,68, 104,57],
-    [104,41, 115,30, 131,30],
-    [147,30, 158,41, 158,57],
-    [158,83, 158,104, 158,130],
-    [158,149, 171,162, 190,162],
-    [209,162, 222,149, 222,130],
-    [222,102, 222,65, 222,37],
-    [222,8, 203,-10, 173,-10],
-    [156,-10, 146,-21, 146,-37],
-    [146,-53, 157,-64, 173,-64],
-    [187,-64, 198,-64, 212,-64],
-    [232,-64, 246,-78, 246,-98],
-    [246,-118, 232,-132, 212,-132],
-    [188,-132, 166,-132, 142,-132],
-    [109,-132, 115,-76, 84,-76],
-    [46,-76, 61,-157, 16,-157],
-    [-10,-157, -27,-142, -27,-117],
-    [-27,-85, 0,-82, 0,-51],
-    [0,-34, 0,-17, 0,0]
+  [ // City: successive right angles and room to unwind between U-turns.
+    [0,6, 0,13, 0,19],
+    [0,49, -39,58, -39,88],
+    [-39,109, -22,126, -1,126],
+    [22,126, 42,126, 62,126],
+    [82,126, 98,110, 98,90],
+    [98,81, 98,71, 98,62],
+    [98,43, 113,28, 132,28],
+    [151,28, 166,43, 166,62],
+    [166,81, 166,110, 166,128],
+    [166,148, 182,164, 202,164],
+    [222,164, 238,148, 238,128],
+    [238,101, 238,64, 238,38],
+    [238,13, 219,-4, 191,-4],
+    [168,-4, 147,-16, 147,-38],
+    [147,-57, 162,-72, 181,-72],
+    [194,-72, 205,-72, 219,-72],
+    [239,-72, 255,-88, 255,-108],
+    [255,-128, 239,-144, 219,-144],
+    [200,-144, 185,-144, 172,-144],
+    [132,-144, 130,-88, 89,-88],
+    [45,-88, 50,-161, 6,-161],
+    [-18,-161, -37,-141, -37,-116],
+    [-37,-85, 0,-81, 0,-49],
+    [0,-32, 0,-16, 0,0]
   ]];
   function buildRoad(sections) {
     const samples = [{x:0,z:0,s:0}];
@@ -139,12 +139,52 @@
     return {x:a.x+(b.x-a.x)*t-cos(angle)*offset,
             z:a.z+(b.z-a.z)*t+sin(angle)*offset,angle};
   }
+  // The terrain is a continuous world surface, including both sides of a fork.
+  // Use the same elevation for scenery, racing, replays and recorded ghosts.
+  function height(x,z) {
+    if(id===2) return 5*(1-cos(.020*x+.012*z))+1.75*(1-cos(.022*z-.012*x));
+    if(id===3) return 4.1*(1-cos(.009*x-.022*z))+1.1*(1-cos(.025*x+.010*z));
+    return 0;
+  }
+  // Offset lanes share the same lap coordinate. Driving the shorter inside arc
+  // gains real distance, without a teleport, a time bonus or an alternate clock.
+  const shortcut=id===2 ? {start:563,end:775,side:-1,split:621,merge:717} :
+                 id===3 ? {start:285,end:453,side:1,split:333,merge:405} : null;
+  function shortcutAt(s) {
+    if(!shortcut) return null;
+    if(s<0 || s>=length) s=mod(s,length);
+    const {start,end,side,split,merge}=shortcut;
+    if(s<start-1e-8 || s>end+1e-8) return null;
+    const ramp=t=>.5-.5*cos(Math.PI*clamp(t,0,1));
+    const edge=min(s-start,end-s), throat=min(s-split,merge-s);
+    const outer=7+9.6*ramp(edge/(split-start));
+    const island=2.2*ramp(throat/14);
+    const center=side*12.9*ramp(edge/(split-start+9));
+    return {side,outer,island,center};
+  }
+  // Offset for the existing tyre/rail model: zero near the middle of a
+  // lane and ±7 at a physical wall, even in the narrow inside channel.
+  function laneOffset(s,offset) {
+    const fork=shortcutAt(s);
+    if(!fork) return offset;
+    const {side,outer,island}=fork, u=offset*side;
+    if(island && u<=7+island/2) return offset;
+    const inner=island ? 7+island : -7;
+    const gap=min(u-inner,outer-u);
+    return side*sign(u-(inner+outer)/2)*max(0,7-gap);
+  }
+  function curvature(s) {
+    return wrap(at(s+.5).angle-at(s-.5).angle);
+  }
   function project(c) {
     let s=c.progress;
-    // Two tangent iterations also account for the inside/outside wheel paths.
+    // The inside branch covers less ground per metre of main-line progress.
+    // Account for that metric so projection stays accurate even at full boost.
+    const fork=shortcut && abs(c.offset)>5 && shortcutAt(s);
     for(let i=0;i<2;i++) {
       const p=at(s);
-      s+=(c.x-p.x)*sin(p.angle)+(c.z-p.z)*cos(p.angle);
+      const along=(c.x-p.x)*sin(p.angle)+(c.z-p.z)*cos(p.angle);
+      s+=fork ? along/clamp(1+c.offset*curvature(s),.42,1.6) : along;
     }
     const p=at(s);
     p.s=s;
@@ -183,6 +223,7 @@
     return 1.47*Math.tanh(v/8)/(1+.0105*abs(v));
   }
   function drive(c,input,h) {
+    const edge=laneOffset(c.progress,c.offset);
     c.impact=max(0,c.impact-h*3.25);
     c.gas=!!input.gas; c.brake=!!input.brake;
     const steer=clamp(+input.steer||0,-1,1);
@@ -201,7 +242,7 @@
     const slide=input.drift && v>8 && steer*c.steer>0 && abs(c.steer)>.15 && !c.brake ? c.steer : 0;
     // Let a loaded rear tyre slide longer on lift. Restore grip progressively
     // toward the rails without applying steering or moving the kart sideways.
-    const room=clamp((4.5-abs(c.offset))/2.25,0,1);
+    const room=clamp((4.5-abs(edge))/2.25,0,1);
     const carry=!slide && !c.brake && !counter && c.impact<.03 ?
       clamp((v-11)/17,0,1)*clamp((abs(c.drift)-.13)/.44,0,1)*room : 0;
     const release=catching?32:neutral||counter||c.brake?16:10;
@@ -210,7 +251,7 @@
     const d=abs(c.drift);
     // Energy in reserve is independent of an active boost. A drift may fill
     // either tank and carries its fractional charge across the tank boundary.
-    if(slide && d>.15 && abs(c.offset)<5.7) {
+    if(slide && d>.15 && abs(edge)<5.7) {
       c.charge=min(boostCapacity,c.charge+h*d*clamp((v+abs(side)*1.4)/38,.20,.94));
     }
     // Short post-drift self-alignment. Apply a bounded yaw torque only.
@@ -259,22 +300,29 @@
     side+=h*lat;
     c.vx=fx*v+fz*side;
     c.vz=fz*v-fx*side;
-    if(v>6 && abs(c.offset)>4.8 && steer*c.offset<0) steerOffRail(c,steer,h);
+    if(v>6 && abs(edge)>4.8 && steer*edge<0) steerOffRail(c,steer,h,edge);
+    if(id>=2) {
+      // Convert height change into speed along the current velocity only.
+      // The low speed fade keeps stopped cars still, even on a steep grade.
+      const rise=height(c.x+c.vx*h,c.z+c.vz*h)-height(c.x,c.z);
+      const scale=sqrt(1-19.62*rise/max(25,c.vx*c.vx+c.vz*c.vz));
+      c.vx*=scale; c.vz*=scale;
+    }
     c.x+=c.vx*h; c.z+=c.vz*h;
   }
 
   // At an outside rail the tangent itself turns away from the kart. Allow
   // the front tyres to follow it while steering out of a shallow scrape.
   // Rotate existing momentum only, fading out once the rear is clear.
-  function steerOffRail(c,steer,h) {
-    const side=sign(c.offset), road=at(c.progress).angle;
+  function steerOffRail(c,steer,h,edge) {
+    const side=sign(edge), road=at(c.progress).angle;
     const speed=hypot(c.vx,c.vz), heading=atan2(c.vx,c.vz);
     const nose=side*wrap(c.angle-road), line=side*wrap(heading-road);
-    const weight=abs(steer)*clamp((abs(c.offset)-4.8)/.85,0,1)*
+    const weight=abs(steer)*clamp((abs(edge)-4.8)/.85,0,1)*
       clamp((.46-abs(nose))/.25,0,1)*clamp((.28-abs(line))/.16,0,1);
     if(!weight || c.impact>.25) return;
     const bend=side*wrap(at(c.progress+1).angle-at(c.progress-1).angle)*.5;
-    const sweep=clamp(bend*speed/(1+max(0,bend*abs(c.offset))),0,2.4);
+    const sweep=clamp(bend*speed/(1+max(0,bend*abs(edge))),0,2.4);
     const aim=min(.24,5/speed);
     const turn=min(max(0,aim-line),h*(sweep+min(1.7,48/speed))*weight);
     if(turn>0) {
@@ -323,9 +371,29 @@
   function barrier(c,h,steer) {
     const p=project(c);
     if(abs(p.offset)<width/2-1.57) return;
-    const side=sign(p.offset);
-    const n={x:side*cos(p.angle),z:-side*sin(p.angle)};
-    const ax=axes(c), depth=abs(p.offset)+radius(ax,n)-width/2;
+    let side=sign(p.offset), gap=width/2-abs(p.offset), angle=p.angle;
+    const fork=shortcutAt(p.s);
+    if(fork && side===fork.side) {
+      const u=abs(p.offset), inner=7+fork.island;
+      // Stay on the same side of the median until the two routes merge.
+      // At its nose use the actual approach, not a latched input or a warp.
+      const previous=shortcutAt(c.progress);
+      const lane=previous?.island ? side*c.offset>7+previous.island/2 : u>7+fork.island/2;
+      if(!fork.island || lane) {
+        const median=fork.island>0 && u-inner<fork.outer-u;
+        const rail=s=>{
+          const f=shortcutAt(s);
+          return median ? 7+(f?.island||0) : f?.outer||7;
+        };
+        // Collision normal follows the actual taper of both entrance rails.
+        const slope=side*(rail(p.s+.5)-rail(p.s-.5));
+        angle-=atan2(slope,max(.42,1+side*rail(p.s)*curvature(p.s)));
+        gap=(median?u-inner:fork.outer-u)*cos(angle-p.angle);
+        if(median) side=-side;
+      }
+    }
+    const n={x:side*cos(angle),z:-side*sin(angle)};
+    const ax=axes(c), depth=radius(ax,n)-gap;
     if(depth<=0) return;
     const r={x:0,z:0};
     for(const u of ax) {
@@ -336,11 +404,11 @@
     // Do not let a glancing rear contact pin the steering against the
     // wall. Keep the normal impulse, friction and full hard-hit response.
     const peeling=side*steer<-.1 && dot(ax[0],n)>=0 &&
-      c.vx*n.x+c.vz*n.z>-5 && c.vx*sin(p.angle)+c.vz*cos(p.angle)>6;
+      c.vx*n.x+c.vz*n.z>-5 && c.vx*sin(angle)+c.vz*cos(angle)>6;
     impulse(c,peeling?{x:0,z:0}:r,null,null,n.x,n.z,.21,.22);
     // The sloping rails guide a kart scraping the wall back onto the road.
     const velocity=hypot(c.vx,c.vz);
-    if(!peeling)c.yaw+=clamp(wrap(p.angle-c.angle),-1,1)*(15+max(0,9-velocity)*3.5)*h;
+    if(!peeling)c.yaw+=clamp(wrap(angle-c.angle),-1,1)*(15+max(0,9-velocity)*3.5)*h;
     const rub=exp(-.63*h);
     c.vx*=rub; c.vz*=rub;
   }
@@ -486,7 +554,7 @@
     const choose=globalThis.rivalInput||externalAI;
     return typeof choose==='function'?choose(sim,state,index,level):basicBot(state,index);
   }
-  const sim={id,track,width,length,laps,boostCapacity,boostDuration,goldDuration,resetDistance,phaseDuration,spacing,bounds,cuts,forTrack,at,create,basicBot,bot,step};
+  const sim={id,track,width,length,laps,boostCapacity,boostDuration,goldDuration,resetDistance,phaseDuration,spacing,bounds,cuts,forTrack,at,height,shortcut,shortcutAt,laneOffset,create,basicBot,bot,step};
   return sim;
   }
   const Sim=forTrack();

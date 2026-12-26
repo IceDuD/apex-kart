@@ -11,7 +11,7 @@
 
 <a href="https://icedud.github.io/apex-kart/?lang=en#start"><img src="./docs/race.webp" width="100%" alt="APEX KART gameplay. Click to open the game page."></a>
 
-> **Preview branch** — [Download the Gold Nitro and handling preview](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/handling-gold-nitro.zip). Extract the ZIP and open `index.html` for solo play. To test with a friend, use the LAN instructions below. The website links open the stable version.
+> **Preview branch** — [Download the hills and shortcuts preview](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/terrain-shortcuts.zip). Extract the ZIP and open `index.html` for solo play. To test with a friend, use the LAN instructions below. The website links open the stable version.
 
 ## Boost now or save for Gold Nitro?
 
@@ -25,10 +25,15 @@ At speed, the rear slides a little farther when you release drift. Countersteer 
   <tr>
     <td width="25%" align="center"><img src="./assets/circuit.webp" alt="Coastal highway"><br><strong>Azure Coast</strong><br>960 m · Beginner</td>
     <td width="25%" align="center"><img src="./assets/canyon.webp" alt="Sandstone cliffs"><br><strong>Redrock Canyon</strong><br>1,346 m · Intermediate</td>
-    <td width="25%" align="center"><img src="./assets/alpine.webp" alt="Mountain pass"><br><strong>Alpine Circuit</strong><br>1,538 m · Hard</td>
-    <td width="25%" align="center"><img src="./assets/neon.webp" alt="City streets at night"><br><strong>Neon City</strong><br>1,440 m · Extreme</td>
+    <td width="25%" align="center"><img src="./assets/alpine.webp" alt="Mountain pass"><br><strong>Alpine Circuit</strong><br>1,583 m · Hard</td>
+    <td width="25%" align="center"><img src="./assets/neon.webp" alt="City streets at night"><br><strong>Neon City</strong><br>1,488 m · Extreme</td>
   </tr>
 </table>
+
+**Preview · Look for the gold CUT signs** — The lengths above are for the main routes. Each shortcut takes a narrower line on the inside of a bend. Follow the gold arrows on approach or stay on the wider main route. Both routes count toward your lap and sector times, and drifting charges nitro on either one.
+
+- **Alpine Circuit** — The two hairpins after the start are gentler, with about 13 m of elevation change between the circuit’s lowest and highest points. Keep left after the S1 timing gate. Following the arrows saves about 32 m compared with driving down the center of the main route.
+- **Neon City** — The opening sequence of turns and the tight bends later in the lap are more open. The circuit spans about 10 m in elevation. Look to the right in the first sector. Following the arrows saves about 33 m compared with the main route’s centerline.
 
 For a first run, choose **Azure Coast → Race AI → Rookie**. Hold drift through the first left turn and release as the kart lines up with the exit. Once you have a full nitro charge, hit Space on the straight.
 
@@ -40,7 +45,7 @@ For a first run, choose **Azure Coast → Race AI → Rookie**. Hold drift throu
 
 **Time Trial · Best lap ghost** — Turn on **Show best lap ghost** before the start. The pause menu lists the current ghost’s source and lap time above the **Show ghost** switch. Complete a valid lap, then cross the line alongside a translucent blue kart on your next lap. It cannot collide with you or affect the clock. Try braking a little later and see who pulls ahead on the exit.
 
-The switch starts off and controls visibility only. This browser saves the fastest recorded valid lap for each circuit at the current site address, even with the ghost hidden. Reset laps never replace it. Times from earlier versions still count, but you need to drive a new valid lap to record a path.
+The switch starts off and controls visibility only. This browser saves the fastest recorded valid lap for each circuit at the current site address, even with the ghost hidden. Reset laps never replace it. The revised Alpine Circuit and Neon City layouts save lap times and ghosts separately from their earlier versions. Your old records stay with the old layouts. Complete a valid lap on each new layout to race your ghost on the next lap.
 
 **Swap ghosts** — The ghost stays translucent at close range. Twin cyan tire marks trace each drift. Select **Export my ghost** in Time Trial or **Export ghost** while paused to save your fastest recorded lap as a `.ghost.json` file. Friends can select the same circuit and choose **Import ghost**. Imported runs last only for the current page and never replace personal records. Beat an imported time on a valid lap and your fastest recorded ghost takes over at the line. Ties and invalid laps keep the imported target.
 
@@ -70,11 +75,13 @@ You can remap the keys. Your browser saves your language, controls and personal 
 
 ## Racing with a friend
 
+Use the same version to make sure you both see the same circuit layout. To try the preview together, have your friend open the host’s LAN invite link.
+
 **Online** — PeerJS Cloud handles signaling, then the browsers connect directly over WebRTC. The host’s browser runs the race simulation for both drivers, so keep its game tab in the foreground. The game captures no audio or video. A direct connection may reveal your public IP addresses to each other. Share invites only with people you trust.
 
 **Local network** — If both devices can reach each other on the same Wi-Fi, a LAN race keeps traffic local and can reduce the impact of an unstable internet connection. Only the host needs to download the game.
 
-1. The host installs [Node.js](https://nodejs.org/) 22.6 or later, [downloads the preview ZIP](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/handling-gold-nitro.zip) and extracts it. On Windows, double-click `启动游戏.cmd`. Alternatively, run `npm start` in the project root. Leave the terminal open.
+1. The host installs [Node.js](https://nodejs.org/) 22.6 or later, [downloads the preview ZIP](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/terrain-shortcuts.zip) and extracts it. On Windows, double-click `启动游戏.cmd`. Alternatively, run `npm start` in the project root. Leave the terminal open.
 2. On the local page opened by the launcher or listed in the terminal, select **Multiplayer → Create Room** and send your friend the invite link.
 3. Your friend opens the link in a browser and selects **Join Race**. They can also open the LAN address marked **同网联机** in the host’s terminal and enter the six-digit code. LAN and public rooms use separate codes.
 

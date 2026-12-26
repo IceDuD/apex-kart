@@ -10,7 +10,9 @@ const time=t=>{
 };
 const short=t=>Number.isFinite(t)?(ms(t)/1000).toFixed(3):'—';
 const gap=d=>Number.isFinite(d)?(d>0?'+':d<0?'−':'±')+short(Math.abs(d)):'';
-const key=id=>'apex.trial.v2.'+id;
+// Keep flat-course records intact. Match revised circuits to the same
+// millimetre layout identifier as their ghost files.
+const key=id=>'apex.trial.v2.'+id+(id>=2?'.'+ms(globalThis.Sim.forTrack(id).length):'');
 const valid=a=>Array.isArray(a)&&a.length===3&&a.every(t=>Number.isFinite(t)&&t>0);
 const store=new Map();
 function best(id){

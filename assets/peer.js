@@ -2,7 +2,8 @@
 (() => {
   'use strict';
   const t = window.kartT;
-  const prefix = 'apex-kart-icedud-v1-';
+  // Drivers must share the same geometry, including the split lanes.
+  const prefix = 'apex-kart-icedud-terrain-v1-';
   const random = () => crypto.getRandomValues(new Uint32Array(1))[0];
   const code = () => String(100000 + random() % 900000);
   const sources = [
