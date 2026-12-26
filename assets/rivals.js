@@ -7,10 +7,10 @@
   const wrap=t=>atan2(sin(t),cos(t));
   const cache=new WeakMap();
   const profiles=[
-    {pace:24,corner:14,line:.12,look:.61,drift:2,boost:0},
+    {pace:24,corner:14,line:.12,look:.61,drift:.35,boost:.005},
     {pace:31,corner:23,line:.44,look:.55,drift:.48,boost:.007},
-    {pace:36,corner:31,line:.74,look:.54,drift:.30,boost:.013},
-    {pace:49,corner:59,line:1,look:.73,drift:.18,boost:.042},
+    {pace:36,corner:40,line:.74,look:.54,drift:.30,boost:.018},
+    {pace:49,corner:59,line:1,look:.71,drift:.18,boost:.042},
   ];
 
   // Fit a flexible closed racing line. The first differences shorten the path
@@ -57,7 +57,7 @@
     const dir=sim.at(r.progress).angle;
     const approach=v-r.vx*sin(dir)-r.vz*cos(dir);
     const oncoming=approach>v+3;
-    const reach=oncoming?clamp(18+approach*.94,22,67):clamp(9+approach*.98,8,40);
+    const reach=oncoming?clamp(18+approach*.94,22,67):clamp(9+approach*1.2,8,67);
     const close=clamp((reach-lead)/max(4,reach*.55),0,1)*clamp((lead+5)/3,0,1);
     if(close===0) return target;
     const lateral=-r.vx*cos(dir)+r.vz*sin(dir);
@@ -66,10 +66,14 @@
     const travel=oncoming ? clamp(lateral*clamp(lead/approach,.12,.65),-3.5,3.5)
                           : clamp(.29*lateral,-.9,.9);
     const next=clamp(r.offset+travel,-5.8,5.8);
-    const diff=c.offset-next;
+    // At gold-nitro speeds, choose the passing side from the intended exit
+    // line while there's room, then hold the actual side once alongside.
+    const look=clamp((approach-10)/20,0,1)*clamp((lead-6)/14,0,1);
+    const diff=c.offset+(target-c.offset)*look-next;
     let side=abs(diff)>.75?sign(diff):sign(target-next)||sign(-next)||(index?1:-1);
-    if(abs(next+side*2.76)>5.42 && lead>3) side=-side;
-    const safe=next+side*(oncoming?3.30:2.72);
+    const clearance=oncoming?3.30:3;
+    if(abs(next+side*clearance)>5.42 && lead>3) side=-side;
+    const safe=next+side*clearance;
     return target+close*(side>0?max(0,safe-target):min(0,safe-target));
   }
 
@@ -92,31 +96,35 @@
     // A spin has very little turning room. Slow down first, then drive out
     // toward the open side rather than scrubbing backwards along the rail.
     const back=wrap(c.angle-sim.at(s).angle);
+    const reset=c.stuck>2&&!c.resetHeld&&!c.phased;
     if(abs(back)>1.53) return {
       gas:v<8,brake:v>9.5,steer:abs(back)>2.7&&abs(c.offset)>2?sign(c.offset):sign(back),
-      drift:false,boost:false,reset:c.stuck>2&&!c.resetHeld
+      drift:false,boost:false,reset
     };
     // Sample the next approach and brake to a speed reachable before each apex.
     // Stay on the throttle during nitro, unless the next bend requires braking.
-    let speed=spec.pace+(c.boost>0?8:0), bend=0;
+    let speed=Infinity, bend=0;
     for(let j=0;j<=9;j++){
       const dist=j*8,b=abs(info.bend(s+dist));
       bend=max(bend,b);
       speed=min(speed,sqrt(spec.corner/max(.001,b)+max(0,dist-8)*35));
     }
     if(abs(err)>.72 || c.impact>.35) speed=min(speed,19);
+    // Require more room to accelerate before committing both tanks.
+    // The next corner, not cruising pace, sets the braking point under boost.
+    const full=c.charge>=(sim.boostCapacity||2);
+    const clear=speed>v+(full?6:3);
+    if(!c.boost) speed=min(speed,spec.pace);
     const brake=v>speed+2.5;
     // Harvest into the second cell even while the first is firing. Give the
     // trigger a clean release and reassess the next bend before spending it.
-    const reset=c.stuck>2&&!c.resetHeld;
-    const full=c.charge>=(sim.boostCapacity||2);
-    const ready=c.charge>=1 && c.boost<=0 && !c.boostHeld && !reset && !brake;
+    const ready=c.charge>=1 && c.boost<=0 && !c.boostHeld && !c.phased && !reset && !brake;
     // The fastest driver can charge on long sweepers. Save a second shot
     // until the previous speed surge has subsided, or a clear straight opens.
     const spend=level!==3 || v<35.7 || (full && bend<.005);
     return {gas:v<speed,brake,steer,reset,
       drift:abs(steer)>spec.drift && v>16 && !brake && abs(err)<.72 && (!full || abs(steer)>.82),
-      boost:ready && spend && bend<spec.boost && abs(err)<.37 && abs(c.offset)<5.3};
+      boost:ready && clear && spend && bend<spec.boost && abs(err)<.37 && abs(c.offset)<5.3};
   }
   globalThis.rivalInput=rivalInput;
   if(typeof module!=='undefined'&&module.exports)module.exports=rivalInput;

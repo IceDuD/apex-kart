@@ -99,6 +99,8 @@ uniform highp sampler2DShadow shade;
 uniform sampler2D grain;
 uniform float time;
 uniform vec4 tires[2];
+uniform vec2 shadowFade;
+uniform vec4 phase;
 uniform bool studio;
 uniform bool multisampled;
 uniform int venue;
@@ -187,6 +189,11 @@ void main(){
    color+=reflection*(.047+.093*gloss+fresnel*.36)*smoothstep(.08,.80,point.y);
    color+=vec3(.7,.91,1.)*.115*smoothstep(.14,.22,refl.y)*(1.-smoothstep(.25,.32,refl.y))*gloss;
    if(base.r<.13 && base.b>base.r*1.9 && point.y>.83) color+=reflection*.24;
+   if(phase.a>0.){
+     float rim=pow(1.-clamp(dot(N,V),0.,1.),2.);
+     color=mix(color,phase.rgb,phase.a*(.24+.83*rim));
+     coverage=1.-phase.a*(1.-.53*rim);
+   }
  }else if(col.a>.5){
    vec2 uv=point.xz;
    float grit=noise(uv*72.)*.6+noise(uv*9.)*.3+noise(uv*1.82)*.1;
@@ -199,7 +206,7 @@ void main(){
      color=color*.7+(flow*flow+.17)*tint*.62+grit*.04;
    }
  }
- if(!car && point.y<.1)color*=kartAO(tires[0])*kartAO(tires[1]);
+ if(!car && point.y<.1)color*=mix(kartAO(tires[0]),1.,shadowFade.x)*mix(kartAO(tires[1]),1.,shadowFade.y);
  if(!studio){
    vec3 fog=venue==1?vec3(1.,.786,.58):venue==2?vec3(.885,.946,1.):venue==3?vec3(.20,.116,.40):vec3(.80,.927,1.);
    color=mix(color,fog,1.-exp(-dist*dist*(venue==3?.000024:.000009)));
@@ -344,6 +351,7 @@ class RaceView {
  }
  reset(){
   this.sparks=[];this.trails=[];this.history=[];this.yaw=null;this.oldImpact=[0,0];
+  this.phasing=[0,0];this.phaseFade=[0,0];
   this.boostMix=0;this.boostRate=0;this.drone=null;this.dualActive=false;
   this.ghostTrails=[];this.lastGhost=null;
  }
@@ -372,7 +380,16 @@ class RaceView {
      marksNow.push([a,b]);
      this.sparks.push({x:p[0],y:.17,z:p[2],vx:(rnd()-.5)*2,vy:.45+rnd(),vz:(rnd()-.5)*2,life:.45+rnd()*.28})
     }
-    if(c.boost>0){
+    if(c.gold>0&&c.boost>0){
+     // Drive the longer amber jets from simulation time so they freeze on pause.
+     const wave=c.gold*18+k,length=1.73+.1*sin(wave);
+     particle(...pos(.18*k,-2.05,.1),1.45,1,.59,.02,.15);
+     for(let layer=0;layer<2;layer++)for(let j=0;j<20;j++){
+      const t=j/20,q=pos(k*(.155+.05*t)+.019*t*sin(wave+8*t),-1.28-t*length,.36+t*.08);
+      if(!layer)particle(...q,.55-t*.36,1,.74-.17*t,.02,.73*(1-t*t));
+      else particle(...q,.27-t*.21,1,.99-.18*t,.82-.73*t,.98*(1-t))
+     }
+    }else if(c.boost>0){
      for(let j=0;j<15;j++){
       const t=j/15,q=pos(k*.155,-1.28-t*(1+rnd()*.64),.36+t*.06);
       particle(...q,.53-t*.24,.1,.66,1,.9-t*.75);
@@ -435,8 +452,12 @@ class RaceView {
   gl.useProgram(p);gl.uniformMatrix4fv(u.matrix,false,this.matrix);gl.uniform3fv(u.eye,eye);
   gl.uniform2f(u.motion,g.progress,-.34*g.steer);
   this.ghostSkids(g,program);
+  this.drawTranslucent(kart,pose,program);
+ }
+ drawTranslucent(kart,pose,program){
+  const gl=this.gl;
   // Only blend the front surface. Accumulating alpha from the interior of
-  // the helmet, wheels and chassis would turn the ghost into an opaque kart.
+  // the helmet, wheels and chassis would turn the kart opaque.
   gl.colorMask(false,false,false,false);
   this.draw(kart,pose,program);
   gl.colorMask(true,true,true,true);gl.depthFunc(gl.EQUAL);
@@ -481,6 +502,21 @@ class RaceView {
   let scene=this.main;
   this.tick+=dt;
   const Sim=this.sim,t=this.tick,road=Sim.at(c.progress+3),speed=hypot(c.vx,c.vz);
+  const fade=this.phaseFade;
+  cars.forEach((k,i)=>{
+   const remaining=k.phased||0;
+   if(remaining>this.phasing[i]+.5){
+    this.history[i]=null; // Do not connect tire marks across a reset.
+    if(i===index)this.yaw=null;
+   }
+   this.phasing[i]=remaining;
+   // A gentle pulse during recovery, fading back to solid over the last 180 ms.
+   fade[i]=0;
+   if(remaining>0){
+    const pulse=this.reducedMotion?.matches ? .48 : .52+.16*cos(remaining*PI*2.5);
+    fade[i]=min(1,remaining/.18)*pulse;
+   }
+  });
   const head=road.angle+wrap(c.angle-road.angle)*.56;
   if(this.yaw==null||abs(wrap(this.yaw-head))>1.9)this.yaw=head;
   this.yaw+=wrap(head-this.yaw)*(1-exp(-dt*8.6));
@@ -558,13 +594,24 @@ class RaceView {
   const footprints=cars.flatMap(k=>[k.x,k.z,cos(k.angle),sin(k.angle)]);
   if(cars.length===1)footprints.push(1e4,1e4,1,0);
   gl.uniform4fv(u.tires,footprints);
+  gl.uniform2f(u.shadowFade,fade[0],fade[1]);
   this.draw(this.island,identity,scene);
   if(air)gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
   this.draw(this.env,identity,scene);
-  cars.forEach((k,i)=>{
+  // Opaque karts first, then recovering karts from far to near.
+  const distance=k=>hypot(k.x-eye[0],k.z-eye[2]);
+  const reverse=cars.length===2&&fade[0]&&(!fade[1]||distance(cars[0])<distance(cars[1]));
+  for(let j=0;j<cars.length;j++){
+   const i=reverse?1-j:j;
+   const k=cars[i],pose=model(k.x,.004+.035*k.impact,k.z,k.angle,k.roll*.77);
    gl.uniform2f(u.motion,k.progress,-.34*k.steer);
-   this.draw(this.karts[i],model(k.x,.004+.035*k.impact,k.z,k.angle,k.roll*.77),scene)
-  });
+   if(fade[i]){
+    if(i)gl.uniform4f(u.phase,.46,.78,1,fade[i]);
+    else gl.uniform4f(u.phase,1,.54,.61,fade[i]);
+    this.drawTranslucent(this.karts[i],pose,scene);
+   }else this.draw(this.karts[i],pose,scene)
+  }
+  if(fade[0]||fade[1])gl.uniform4f(u.phase,0,0,0,0);
   this.effects(cars,dt,scene);
   if(ghost&&cars.length===1)this.drawGhost(ghost,eye);
   else if(this.lastGhost||this.ghostTrails.length){this.ghostTrails=[];this.lastGhost=null}

@@ -204,6 +204,12 @@
    const car=state.cars[index],kmh=String(Math.round(Math.hypot(car.vx,car.vz)*3.6));
    if(speed.textContent!==kmh)speed.textContent=kmh;
    const value=Math.min(2,Math.max(0,car.charge));
+   charge.classList.toggle('gold-ready',value===2);
+   charge.classList.toggle('gold-firing',car.gold>0);
+   charge.classList.toggle('phased',car.phased>0);
+   const label=car.phased>0?T('虚化中，氮气锁定','Phased, nitro locked'):car.gold>0?T('金色氮气加速中','Gold Nitro active'):
+    value===2?T('金色氮气就绪','Gold Nitro ready'):T('氮气储备','Nitro charge');
+   if(charge.getAttribute('aria-label')!==label)charge.setAttribute('aria-label',label);
    const level=String(Math.floor(value*10000)/10000);
    if(!bars[0].style.width||charge.getAttribute('aria-valuenow')!==level){
     charge.setAttribute('aria-valuenow',level);

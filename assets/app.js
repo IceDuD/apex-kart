@@ -246,7 +246,7 @@ const active=k=>taps.has(k)||touchKeys.has(k)||Bindings.active(k,keys);
 function controls(){
  const brake=active('brake'),reset=active('reset');
  const auto=coarseInput.matches&&Bindings.autoGas()&&!paused&&!suspended&&!document.hidden&&cover.hidden;
- const gas=coarseInput.matches?(active('gas')||auto)&&!brake&&!reset:active('gas');
+ const gas=coarseInput.matches?(active('gas')||auto)&&!brake:active('gas');
  return {gas,brake,steer:+active('right')-active('left'),drift:active('drift'),boost:active('boost'),reset}
 }
 const keyLabel=k=>Bindings.label(k);
@@ -254,13 +254,13 @@ function updateKeysUI(){
  const [w,a,s,d,shift,space,r]=['gas','left','brake','right','drift','boost','reset'].map(keyLabel);
  $$('.keyset kbd').forEach((e,i)=>{e.textContent=[w,a,s,d,shift,space,r][i];e.classList.toggle('longKey',e.textContent.length>3)});
  $('#steeringText').textContent=T('按住 '+w+' 加速，用 '+a+' / '+d+' 转向。按住 '+s+' 刹车，停稳后继续按可倒车。','Hold '+w+' to accelerate. Steer with '+a+' / '+d+'. Hold '+s+' to brake, then keep holding to reverse.');
- $('#driftText').textContent=T('转向时按住 '+shift+' 漂移，松开方向键收住车尾。氮气最多存两格，按一次 '+space+' 用一格。加速中漂移照样蓄能，还能再按一次续喷。','Hold '+shift+' while turning to drift. Release steering to straighten up. Store two nitro charges. Press '+space+' to use one, drift to recharge, or press again to extend your boost.');
+ $('#driftText').textContent=T('转向时按住 '+shift+' 漂移。松开后车尾还会滑一小段，轻压反方向就能收住。满一格按 '+space+' 加速，攒满两格会自动合成更强、更持久的金色氮气。加速中也能漂移蓄能，按键续喷。','Hold '+shift+' while turning to drift. The rear slides briefly after you release. Countersteer to straighten up. Press '+space+' with one full tank to boost, or fill both for a stronger, longer Gold Nitro boost. Drift during a boost to recharge and press again to extend it.');
  $('#resetKey').textContent=r;
  if(coarseInput.matches){
   $('#steeringText').textContent=Bindings.autoGas()
    ?T('发车后自动加速。左手按箭头转向，右手按住刹车减速，停稳后继续按可倒车。','Acceleration is automatic. Use the arrows to steer and hold Brake to slow down. Keep holding to reverse.')
    :T('右手按住油门加速，左手按箭头转向。按住刹车减速，停稳后继续按可倒车。','Hold Gas with your right thumb and steer with your left. Hold Brake to slow down, then keep holding to reverse.');
-  $('#driftText').textContent=T('转向时按住漂移，出弯松开方向键。每点一次氮气消耗一格，加速中也能漂移蓄能，再点一次就能续喷。','Hold Drift as you steer. Release the arrow to straighten up. Tap Nitro to use one tank. Drift to recharge during a boost, or tap again to extend it.');
+  $('#driftText').textContent=T('转向时按住漂移。松开后车尾还会滑一小段，轻点反方向就能收住。满一格点氮气加速，攒满两格会自动合成更强、更持久的金色氮气。加速中也能漂移蓄能，再点一次续喷。','Hold Drift as you turn. The rear slides briefly after you release. Tap the opposite arrow to straighten up. Tap Nitro with one full tank to boost, or fill both for a stronger, longer Gold Nitro boost. Drift during a boost to recharge and tap again to extend it.');
   $('#resetKey').textContent=T('左侧按钮','Reset')
  }
  $('#hint').textContent=T(w+' 加速　 '+s+' 刹车　 '+a+' / '+d+' 转向　 '+shift+' 漂移　 '+space+' 氮气　 '+r+T(' 回正',' to reset'),w+' Gas　'+s+' Brake　'+a+' / '+d+' Steer　'+shift+' Drift　'+space+' Boost　'+r+' Reset')
@@ -343,7 +343,7 @@ function releasePad(e){
 }
 for(const b of padButtons){
  b.onpointerdown=e=>{
-  if(!cover.hidden||paused||e.button!==0)return;
+  if(!cover.hidden||paused||e.button!==0||b.getAttribute('aria-disabled')==='true')return;
   e.preventDefault();suspended=false;
   if(b.hasPointerCapture?.(e.pointerId)===false){
    try{b.setPointerCapture(e.pointerId)}catch{}
@@ -622,22 +622,43 @@ on('#watchReplay',()=>{
 const setText=(e,t)=>{if(e.textContent!==String(t))e.textContent=t};
 const nitroCells=$$('.tank').map(node=>({node,fill:node.firstElementChild,text:node.querySelector('em')}));
 const fuelLine=$('.fuelLine'), fuelLabel=$('#fuel'), boostInfo=$('#boostInfo'), boostKey=$('.touch [data-key="boost"]');
+const hud=$('#hud'),resetKey=$('.touch [data-key="reset"]'),boostCaption=boostKey.querySelector('span');
+const secondsLeft=t=>(Math.ceil(t*10-1e-8)/10).toFixed(1)+' s';
 function updateNitro(c){
- const count=Math.floor(c.charge),burn=c.boost>0;
- const charging=count<Sim.boostCapacity&&Math.abs(c.drift)>.15&&Math.abs(c.offset)<5.7;
+ const count=Math.floor(c.charge),burn=c.boost>0,gold=count===Sim.boostCapacity,phased=c.phased>0;
+ const charging=!gold&&Math.abs(c.drift)>.15&&Math.abs(c.offset)<5.7&&active('drift')&&!active('brake')&&active('left')!==active('right');
+ hud.classList.toggle('gold-ready',gold);
+ hud.classList.toggle('gold-firing',c.gold>0);
+ if(hud.classList.contains('phased')!==phased){
+  hud.classList.toggle('phased',phased);
+  // Keep existing touch captures until release, including a held reset.
+  for(const button of [boostKey,resetKey])button.setAttribute('aria-disabled',String(phased))
+ }
  for(let i=0;i<nitroCells.length;i++){
   const {node,fill,text}=nitroCells[i],fraction=Math.max(0,Math.min(1,c.charge-i));
   node.classList.toggle('ready',fraction>=1);
   const bar='scaleX('+Number(fraction.toFixed(3))+')';
   if(fill.style.transform!==bar)fill.style.transform=bar;
-  setText(text,fraction>=1?T('就绪','Ready'):Math.min(99,Math.floor(100*fraction+1e-9))+'%')
+  setText(text,gold&&i===0?T('金色氮气','Gold Nitro'):fraction>=1?T('就绪','Ready'):Math.min(99,Math.floor(100*fraction+1e-9))+'%')
  }
- boostKey.classList.toggle('ready',count>0);
+ boostKey.classList.toggle('ready',count>0&&!phased);
+ setText(boostCaption,gold?T('金喷','Gold'):T('氮气','Nitro'));
  fuelLine.classList.toggle('firing',burn);
- fuelLine.classList.toggle('harvest',charging);
- setText(fuelLabel,burn?T('加速 ','Boost ')+(Math.ceil(c.boost*10-1e-8)/10).toFixed(1)+' s':T('氮气 ×','Nitro ×')+count);
- const key=coarseInput.matches?T('轻触','Tap'):keyLabel('boost');
- setText(boostInfo,charging?T('漂移蓄能','Charging'):count?key+(burn?T('续喷',' · Extend'):T('释放',' · Boost')):burn?T('氮气 ×0','Nitro ×0'):'')
+ fuelLine.classList.toggle('harvest',charging&&!phased);
+ const reserve=T('氮气 ×','Nitro ×')+count;
+ let fuel=reserve,info='';
+ if(c.gold>0)fuel=T('金喷 ','Gold ')+secondsLeft(c.gold);
+ else if(burn)fuel=T('加速 ','Boost ')+secondsLeft(c.boost);
+ else if(gold)fuel=phased?T('已储存','Stored'):T('持续 ','')+secondsLeft(Sim.goldDuration);
+ if(phased)info=T('锁定 ','Locked ')+secondsLeft(c.phased);
+ else if(charging)info=T('漂移蓄能','Charging');
+ else if(count){
+  const action=burn?T('续喷','Extend'):T('释放','Boost');
+  info=(coarseInput.matches?T('轻触','Tap'):keyLabel('boost'))+' · '+action
+ }else if(c.gold>0&&c.boost>c.gold+.001)info='+'+secondsLeft(c.boost-c.gold);
+ else if(burn)info=reserve;
+ setText(fuelLabel,fuel);
+ setText(boostInfo,info)
 }
 function updateHud(){
  const c=state.cars[player],o=state.cars[1-player],t=state.time,trial=phase==='trial';
@@ -675,7 +696,7 @@ function updateHud(){
  $('#hint').hidden=t>6;
  const wrong=Math.cos(c.angle-Sim.at(c.progress).angle)<-.15;
  const reset=keyLabel('reset');
- setText($('#alert'),c.finish!==null?T('已冲线 · 等待对手','Finished · Waiting for rival'):o?.finish&&phase==='online'?T('剩余 ','Time left · ')+Math.max(0,Math.ceil(20+o.finish-t))+T(' 秒',' s'):wrong?T('方向错误 · 按 ','Wrong way · Press ')+reset+T(' 回正',' to reset'):c.stuck>1.4?T('按 ','Press ')+reset+T(' 回到赛道',' to return to the track'):c.invalid?T('本圈无效 · 下一圈恢复计时','Invalid lap · Timing resumes next lap'):trial&&c.startTime===null?T('驶过起点开始计时','Cross the line to start the clock'):t<-.15?(player?T('你驾驶 02 蓝车','You drive 02 · Blue'):T('你驾驶 01 红车','You drive 01 · Red')):'');
+ setText($('#alert'),c.finish!==null?T('已冲线 · 等待对手','Finished · Waiting for rival'):o?.finish&&phase==='online'?T('剩余 ','Time left · ')+Math.max(0,Math.ceil(20+o.finish-t))+T(' 秒',' s'):c.phased>0?T('虚化中 · 氮气和回正已锁定','Phased · Nitro and Reset locked'):wrong?T('方向错误 · 按 ','Wrong way · Press ')+reset+T(' 回正',' to reset'):c.stuck>1.4?T('按 ','Press ')+reset+T(' 回到赛道',' to return to the track'):c.invalid?T('本圈无效 · 下一圈恢复计时','Invalid lap · Timing resumes next lap'):trial&&c.startTime===null?T('驶过起点开始计时','Cross the line to start the clock'):t<-.15?(player?T('你驾驶 02 蓝车','You drive 02 · Blue'):T('你驾驶 01 红车','You drive 01 · Red')):'');
  // Separate the two dots slightly when the cars run side by side.
  let dx=0,dz=0;
  if(o){

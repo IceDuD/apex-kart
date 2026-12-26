@@ -298,8 +298,9 @@ setInterval(() => {
     if (room.elapsed < DT) continue;
     // Timeout only neutralizes the simulation. Keep the last received key
     // level for edge detection if a stalled connection resumes mid-press.
-    const inputs = room.players.map(p => {
-      const result = now - p.lastInput > INPUT_TIMEOUT ? neutral() :
+    const inputs = room.players.map((p,i) => {
+      const result = now - p.lastInput > INPUT_TIMEOUT ?
+        {...neutral(),reset:p.input.reset && room.state.cars[i].resetHeld} :
         {...p.input,reset:p.input.reset||p.tapReset,boostPresses:p.boostPresses};
       p.tapReset = false;
       p.boostPresses = 0;

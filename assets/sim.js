@@ -6,7 +6,8 @@
   const mod = (v, n) => ((v % n) + n) % n;
   const wrap = v => atan2(sin(v),cos(v));
   const width = 14, laps = 3, halfWidth = .84, halfLength = 1.30;
-  const boostDuration=1.85, boostCapacity=2;
+  const boostDuration=1.85, boostCapacity=2, goldDuration=3.2;
+  const resetDistance=10, phaseDuration=2;
 
   // Arc-length parameterization keeps lap timing and scenery spacing consistent.
   const circuits = [
@@ -153,7 +154,7 @@
   function car(i,trial=false) {
     const offset=trial ? 0 : i ? 1.95 : -1.95;
     return {...at(-5,offset),vx:0,vz:0,yaw:0,steer:0,roll:0,impact:0,hitX:0,hitZ:0,
-      drift:0,recovery:0,charge:0,boost:0,progress:-5,offset,lap:1,finish:null,lapTimes:[],
+      drift:0,recovery:0,charge:0,boost:0,gold:0,phased:0,progress:-5,offset,lap:1,finish:null,lapTimes:[],
       startTime:trial?null:0,splits:[],invalid:false,invalidLaps:[],
       gas:false,brake:false,boostHeld:false,resetHeld:false,stuck:0};
   }
@@ -161,16 +162,19 @@
     return {mode,time:-3,cars:mode==='trial'?[car(0,true)]:[car(0),car(1)]};
   }
   function resetCar(c,other,i,mode) {
+    // Progress is an unwrapped arc length. Keep the pending timing gate even
+    // when backing over the line, so a recrossing cannot create another split.
+    c.progress-=resetDistance;
     let o=!other?0:i?2:-2, p=at(c.progress,o);
     if(other && hypot(p.x-other.x,p.z-other.z)<3.5) {
       o=-o; p=at(c.progress,o);
     }
-    // PvP recovery costs speed, not a lap. Keep the exact distance, gates and race clock.
     if(mode!=='online' && c.startTime!==null && c.finish===null && !c.invalid) {
       c.invalid=true;
       c.invalidLaps.push(c.lap);
     }
-    Object.assign(c,p,{offset:o,vx:0,vz:0,yaw:0,steer:0,roll:0,impact:0,drift:0,recovery:0,boost:0,stuck:0});
+    Object.assign(c,p,{offset:o,vx:0,vz:0,yaw:0,steer:0,roll:0,impact:0,hitX:0,hitZ:0,
+      drift:0,recovery:0,boost:0,gold:0,phased:phaseDuration,stuck:0});
   }
 
   function turnRate(v) {
@@ -185,14 +189,20 @@
     const rack=neutral?23:counter?30:12;
     c.steer+=(steer-c.steer)*(1-exp(-h*rack));
     c.boost=c.brake||c.boost<h+1e-9?0:c.boost-h;
+    c.gold=!c.boost||!(c.gold>h+1e-9)?0:c.gold-h;
     const fx=sin(c.angle),fz=cos(c.angle);
     let v=c.vx*fx+c.vz*fz, side=c.vx*fz-c.vz*fx;
     const slide=input.drift && v>8 && steer*c.steer>0 && abs(c.steer)>.15 && !c.brake ? c.steer : 0;
-    c.drift+=(slide-c.drift)*(1-exp(-h*(slide?6.5:neutral||counter?16:10)));
+    // A loaded rear tyre regains grip progressively on lift. Preserve quick
+    // straightening on small taps, braking and deliberate opposite lock.
+    const carry=!slide && !c.brake && !counter && c.impact<.03 && abs(c.offset)<5.5 ?
+      clamp((v-11)/17,0,1)*clamp((abs(c.drift)-.13)/.44,0,1) : 0;
+    const release=neutral||counter||c.brake?16:10;
+    c.drift+=(slide-c.drift)*(1-exp(-h*(slide?6.5:release+(4.8-release)*carry)));
     const d=abs(c.drift);
     // Energy in reserve is independent of an active boost. A drift may fill
     // either tank and carries its fractional charge across the tank boundary.
-    if(d>.15 && abs(c.offset)<5.7) {
+    if(slide && d>.15 && abs(c.offset)<5.7) {
       c.charge=min(boostCapacity,c.charge+h*d*clamp((v+abs(side)*1.4)/38,.20,.94));
     }
     // Short post-drift self-alignment. Apply a bounded yaw torque only.
@@ -205,7 +215,7 @@
       const road=at(c.progress),error=wrap(road.angle-c.angle);
       const curve=max(abs(wrap(at(c.progress+10).angle-road.angle)),abs(wrap(at(c.progress-5).angle-road.angle)));
       const straight=clamp((.115-curve)/.095,0,1)*clamp((.84-abs(error))/.32,0,1);
-      const weight=min(1,c.recovery*5);
+      const weight=min(1,c.recovery*5)*(1-.45*carry);
       const slip=atan2(side,v);
       const align=clamp((1-straight)*slip*6+straight*error*6.8,-1.38,1.38);
       target+=(align-target)*weight;
@@ -215,27 +225,50 @@
       const catchRate=-turnRate(v)*steer*(1+.52*d)+clamp(atan2(side,v)*4,-.5,.5);
       target+=(catchRate-target)*min(1,abs(steer)*abs(side)/1.5);
     }
-    const response=c.impact>.01?9.5-3*d:counter?25:neutral?21:9.5-3*d;
+    const response=c.impact>.01?9.5-3*d:counter?25:neutral?21-10*carry:9.5-3*d;
     c.yaw+=(target-c.yaw)*(1-exp(-h*response*(1-.60*c.impact)));
     c.roll+=(c.yaw*clamp(v/500,-.08,.08)-c.roll)*(1-exp(-h*9));
     c.angle=wrap(c.angle+h*c.yaw);
 
     // Resolve tyre forces in the chassis frame, then integrate in world space.
     // Less lateral grip and more yaw at the rear let the tail swing wide.
-    let motor=c.boost>0 ? 26 : c.gas ? 13.7 : 0;
+    const limit=c.gold>0?55:clamp(v,49,55);
+    let motor=c.gold>0 ? 35.5 : c.boost>0 ? 26 : c.gas ? 13.7 : 0;
     if(c.brake) motor=v>0 ? -25 : c.gas ? 0 : -6.5;
     const drag=.0096*v*abs(v)+.035*v;
     v+=h*(motor-drag);
     if(!c.gas && !c.brake && !c.boost) v-=sign(v)*min(abs(v),1.5*h);
-    v=clamp(v,-8,49);
-    const grip=10.8-7.95*d+(c.recovery>0&&(neutral||counter)?2.1:0);
+    v=clamp(v,-8,limit);
+    const grip=10.8-7.95*d+(c.recovery>0&&(neutral||counter)?2.1:0)-3.5*carry;
     const lat=clamp(-side*grip,-60,60);
     // A small torque bias keeps a sustained powerslide playable.
-    v+=h*min(12,d*abs(side*c.yaw)*.80);
+    v=min(limit,v+h*min(12,d*abs(side*c.yaw)*.80));
     side+=h*lat;
     c.vx=fx*v+fz*side;
     c.vz=fz*v-fx*side;
+    if(v>6 && abs(c.offset)>4.8 && steer*c.offset<0) steerOffRail(c,steer,h);
     c.x+=c.vx*h; c.z+=c.vz*h;
+  }
+
+  // At an outside rail the tangent itself turns away from the kart. Allow
+  // the front tyres to follow it while steering out of a shallow scrape.
+  // Rotate existing momentum only, fading out once the rear is clear.
+  function steerOffRail(c,steer,h) {
+    const side=sign(c.offset), road=at(c.progress).angle;
+    const speed=hypot(c.vx,c.vz), heading=atan2(c.vx,c.vz);
+    const nose=side*wrap(c.angle-road), line=side*wrap(heading-road);
+    const weight=abs(steer)*clamp((abs(c.offset)-4.8)/.85,0,1)*
+      clamp((.46-abs(nose))/.25,0,1)*clamp((.28-abs(line))/.16,0,1);
+    if(!weight || c.impact>.25) return;
+    const bend=side*wrap(at(c.progress+1).angle-at(c.progress-1).angle)*.5;
+    const sweep=clamp(bend*speed/(1+max(0,bend*abs(c.offset))),0,2.4);
+    const aim=min(.24,5/speed);
+    const turn=min(max(0,aim-line),h*(sweep+min(1.7,48/speed))*weight);
+    if(turn>0) {
+      c.vx=sin(heading+side*turn)*speed;
+      c.vz=cos(heading+side*turn)*speed;
+    }
+    c.angle=wrap(c.angle+side*min(max(0,aim-nose),h*max(0,sweep+1.1-side*c.yaw)*weight));
   }
 
   // Rigid body impulses. The inertia term includes the outside bumper mass.
@@ -251,7 +284,7 @@
     const intensity=clamp((approach-1.25)/13,0,1);
     if(intensity>c.impact) {
       c.impact=intensity; c.hitX=r.x; c.hitZ=r.z;
-      if(intensity>.55) c.boost=0;
+      if(intensity>.55) c.boost=c.gold=0;
     }
   }
   function impulse(a,ra,b,rb,nx,nz,restitution,friction) {
@@ -274,7 +307,7 @@
   }
   const dot=(u,v)=>u.x*v.x+u.z*v.z;
   const radius=(ax,n)=>abs(dot(ax[0],n))*halfLength+abs(dot(ax[1],n))*halfWidth;
-  function barrier(c,h) {
+  function barrier(c,h,steer) {
     const p=project(c);
     if(abs(p.offset)<width/2-1.57) return;
     const side=sign(p.offset);
@@ -287,10 +320,14 @@
       r.x+=u.x*scale; r.z+=u.z*scale;
     }
     c.x+=n.x*(depth+.001); c.z+=n.z*(depth+.001);
-    impulse(c,r,null,null,n.x,n.z,.21,.22);
+    // Do not let a glancing rear contact pin the steering against the
+    // wall. Keep the normal impulse, friction and full hard-hit response.
+    const peeling=side*steer<-.1 && dot(ax[0],n)>=0 &&
+      c.vx*n.x+c.vz*n.z>-5 && c.vx*sin(p.angle)+c.vz*cos(p.angle)>6;
+    impulse(c,peeling?{x:0,z:0}:r,null,null,n.x,n.z,.21,.22);
     // The sloping rails guide a kart scraping the wall back onto the road.
     const velocity=hypot(c.vx,c.vz);
-    c.yaw+=clamp(wrap(p.angle-c.angle),-1,1)*(15+max(0,9-velocity)*3.5)*h;
+    if(!peeling)c.yaw+=clamp(wrap(p.angle-c.angle),-1,1)*(15+max(0,9-velocity)*3.5)*h;
     const rub=exp(-.63*h);
     c.vx*=rub; c.vz*=rub;
   }
@@ -391,26 +428,37 @@
     const controls=cars.map((c,i)=>c.finish!==null?basicBot(state,i):inputs?.[i]||{});
     for(let i=0;i<cars.length;i++) {
       const c=cars[i];
-      if(controls[i].reset && !c.resetHeld) resetCar(c,cars[1-i],i,state.mode);
-      c.resetHeld=!!controls[i].reset;
-      // Spend one whole tank per press. Count edges once per input tick, not
-      // once per physics substep. Drivers that send only a held state (e.g.
-      // the AI) get the same behaviour through the rising-edge fallback.
       const cmd=controls[i];
+      if(cmd.reset && !c.resetHeld && !(c.phased>0) && c.finish===null){
+        resetCar(c,cars[1-i],i,state.mode);
+        controls[i]={};
+      }
+      // Consume button edges even during protection. Held buttons must not
+      // trigger on their own when the lockout ends.
+      c.resetHeld=!!cmd.reset;
       const presses=Number.isInteger(cmd.boostPresses)?clamp(cmd.boostPresses,0,boostCapacity):Number(!!cmd.boost&&!c.boostHeld);
       c.boostHeld=!!cmd.boost;
-      if(presses && !cmd.brake && !cmd.reset){
-        const spent=min(floor(c.charge),presses);
-        c.charge-=spent;
-        c.boost+=spent*boostDuration;
+      if(presses && !cmd.brake && !(c.phased>0) && c.finish===null && c.charge>=1){
+        // Gold always burns first. A normal extension adds time to the
+        // tail of the burst without converting that time to gold power.
+        if(c.charge>=boostCapacity){
+          c.charge=0;
+          c.gold=(c.gold||0)+goldDuration;
+          c.boost+=goldDuration;
+        }else{
+          c.charge-=1;
+          c.boost+=boostDuration;
+        }
       }
       c.stuck=state.time>2 && controls[i].gas && hypot(c.vx,c.vz)<4 ? c.stuck+active : 0;
     }
     for(let k=0;k<substeps;k++) {
       for(let i=0;i<cars.length;i++) drive(cars[i],controls[i],h);
-      if(cars.length===2 && cars[0].finish===null && cars[1].finish===null) kartContact(cars[0],cars[1]);
-      for(const c of cars) {
-        barrier(c,h);
+      if(cars.length===2 && !cars[0].phased && !cars[1].phased && cars[0].finish===null && cars[1].finish===null) kartContact(cars[0],cars[1]);
+      for(let i=0;i<cars.length;i++) {
+        const c=cars[i];
+        c.phased=c.phased>h+1e-9?c.phased-h:0;
+        barrier(c,h,controls[i].steer);
         const p=project(c), old=c.progress;
         c.offset=p.offset;
         c.progress=p.s;
@@ -425,7 +473,7 @@
     const choose=globalThis.rivalInput||externalAI;
     return typeof choose==='function'?choose(sim,state,index,level):basicBot(state,index);
   }
-  const sim={id,track,width,length,laps,boostCapacity,boostDuration,spacing,bounds,cuts,forTrack,at,create,basicBot,bot,step};
+  const sim={id,track,width,length,laps,boostCapacity,boostDuration,goldDuration,resetDistance,phaseDuration,spacing,bounds,cuts,forTrack,at,create,basicBot,bot,step};
   return sim;
   }
   const Sim=forTrack();

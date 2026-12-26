@@ -27,6 +27,10 @@ async function setup(fallback) {
     c.open=true;c.dataChannel={bufferedAmount:0};
     c.send=s=>{let msg=JSON.parse(s);reliable.push(msg);
       if(fallback==='legacy' && !i) {delete msg.frames;delete msg.round;delete msg.ack;}
+      if(fallback==='v1' && !i && msg.type==='room') msg.frames=1;
+      if((fallback==='legacy'||fallback==='v1') && !i && msg.state) {
+        for(const car of msg.state.cars) {delete car.gold;delete car.phased}
+      }
       links[1-i].emit('data',JSON.stringify(msg))};
     if(fallback!=='none'&&!(fallback==='one'&&i))c.peerConnection={createDataChannel(name,opts){
       assert.deepEqual(opts,{id:23,ordered:false,negotiated:true,maxRetransmits:0});
@@ -70,7 +74,7 @@ async function basic() {
     d.setFloat64(8,s.time+10);
     d.setFloat64(16,v);deliver(bad);assert.equal(read.length,count)
   }
-  for(let i=0;i<700;i++) {deliver(new ArrayBuffer(i));assert.equal(read.length,count)}
+  for(let i=0;i<=712;i++) {deliver(new ArrayBuffer(i));assert.equal(read.length,count)}
   guest.send(JSON.stringify({type:'state',state:s}));
   assert.equal(match.packets.length,1);
   match.emit({type:'end',state:s});
@@ -96,8 +100,9 @@ async function basic() {
   host.close();guest.close();
 }
 async function others(){
-  for(const fallback of ['none','one','error','legacy']) {
-    const {read,host,guest,binary,match}=await setup(fallback);
+  for(const fallback of ['none','one','error','legacy','v1']) {
+    const {read,host,guest,binary,match,links}=await setup(fallback);
+    if(fallback==='v1') links[1].send(JSON.stringify({type:'frames',round:1}));
     const s=sim.create('online');s.time=1;
     send(match,s,3);
     assert.equal(binary.length,0);assert.equal(read.at(-1).state.time,1);
@@ -113,3 +118,32 @@ async function others(){
 }
 test('packet loss, round separation, timing fidelity and fallback under congestion', basic);
 test('legacy peers and browsers without a second channel', others);
+test('a lost activation frame cannot hide gold or protection, and malformed timers are ignored',async()=>{
+  const {read,host,guest,binary,dcs,match}=await setup();
+  const s=sim.create('online');
+  s.time=1;
+  s.cars[0].charge=2;
+  sim.step(s,[{boost:true},{reset:true}]);
+  send(match,s,1);
+  sim.step(s,[{},{}]);
+  send(match,s,2);
+  dcs[1].onmessage({data:binary[1]});
+  dcs[1].onmessage({data:binary[0]});
+  assert.deepEqual(read.at(-1).state,JSON.parse(JSON.stringify(s)));
+  assert.ok(read.at(-1).state.cars[0].gold>0 && read.at(-1).state.cars[1].phased>0);
+  assert.equal(read.at(-1).state.cars[1].resetHeld,false);
+  const count=read.length;
+  for(const bad of [{gold:NaN},{gold:-1},{gold:10},{phased:Infinity},{phased:2.1},{phased:-1}]) {
+    const invalid=structuredClone(s);
+    invalid.time+=1;
+    Object.assign(invalid.cars[0],bad);
+    send(match,invalid,3);
+    dcs[1].onmessage({data:binary.at(-1)});
+    assert.equal(read.length,count);
+  }
+  now+=700;
+  sim.step(s,[{},{}]);
+  send(match,s,4);
+  assert.deepEqual(read.at(-1).state,JSON.parse(JSON.stringify(s)));
+  host.close();guest.close();
+});

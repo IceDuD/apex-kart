@@ -36,26 +36,33 @@
     if (typeof data !== 'string' || data.length > 12000) return null;
     try { return JSON.parse(data) } catch { return null }
   }
+  // Only opt into the unordered channel if both ends use the same layout.
+  // Older releases keep exchanging ordered JSON, which carries named fields.
+  const frameVersion = 2;
   const physics = ['x','z','vx','vz','yaw','angle','roll','progress','offset','drift',
     'charge','boost','lap','impact','hitX','hitZ','steer','stuck','startTime','recovery'];
+  const frameFields = [...physics,'gold','phased'];
   const switches = ['invalid','gas','brake','boostHeld','resetHeld'];
   const records = [['lapTimes',3],['invalidLaps',3],['splits',9]];
   const validAck = a => Array.isArray(a) && a.length === 2 && a.every(n => Number.isSafeInteger(n) && n >= 0);
-  function validState(s) {
+  function validState(s, legacy) {
     const number = v => Number.isFinite(v) && Math.abs(v) < 1e7;
     return s?.mode === 'online' && number(s.time) && Array.isArray(s.cars) && s.cars.length === 2 &&
       s.cars.every(c => c && physics.every(k => number(c[k])) &&
+        (legacy ? c.gold === undefined && c.phased === undefined :
+          number(c.gold) && c.gold >= 0 && c.gold <= c.boost &&
+          number(c.phased) && c.phased >= 0 && c.phased <= 2) &&
         switches.every(k => typeof c[k] === 'boolean') &&
         (c.finish === null || (number(c.finish) && c.finish >= 0)) &&
         records.every(([k,max]) => Array.isArray(c[k]) && c[k].length <= max && c[k].every(number)));
   }
 
-  // Each snapshot is independent. 432–672 bytes, including both karts, their
+  // Each snapshot is independent. 464–704 bytes, including both karts, their
   // acknowledged inputs and all sector times. Preserve the exact JS doubles.
   function encodeFrame(round, {state,ack}) {
     const values = [round, state.time, ...ack];
     for (const car of state.cars) {
-      for (const key of physics) values.push(car[key]);
+      for (const key of frameFields) values.push(car[key]);
       values.push(car.finish ?? -1, switches.reduce((mask,k,i) => mask | (+car[k] << i),0));
       for (const [key] of records) values.push(car[key].length,...car[key]);
     }
@@ -64,14 +71,14 @@
     return data.buffer;
   }
   function decodeFrame(buffer) {
-    if (!(buffer instanceof ArrayBuffer) || buffer.byteLength < 432 || buffer.byteLength > 672 || buffer.byteLength % 8) return;
+    if (!(buffer instanceof ArrayBuffer) || buffer.byteLength < 464 || buffer.byteLength > 704 || buffer.byteLength % 8) return;
     const data = new DataView(buffer);
     let pos = 0;
     const read = () => pos < data.byteLength ? data.getFloat64((pos+=8)-8) : NaN;
     const round = read(), time = read(), ack = [read(),read()], cars = [];
     for (let i=0; i<2; i++) {
       const car = {};
-      for (const key of physics) car[key] = read();
+      for (const key of frameFields) car[key] = read();
       const finish = read(), mask = read();
       if (!Number.isInteger(mask) || mask < 0 || mask >= (1 << switches.length)) return;
       car.finish = finish === -1 ? null : finish;
@@ -154,7 +161,7 @@
     openFrames(channel) {
       let fast;
       try {
-        fast = channel.peerConnection?.createDataChannel('kart-frames-v1',
+        fast = channel.peerConnection?.createDataChannel('kart-frames-v' + frameVersion,
           {id:23,negotiated:true,ordered:false,maxRetransmits:0});
         if (!fast) return false;
         fast.binaryType = 'arraybuffer';
@@ -183,10 +190,10 @@
     confirmFrames() {
       if (!this.started || this.fast?.readyState !== 'open') return;
       this.lastConfirmation = performance.now();
-      this.transmit({type:'frames',round:this.round});
+      this.transmit({type:'frames',round:this.round,version:frameVersion});
     }
     snapshot({round=0,state,ack}) {
-      if (!this.started || round !== this.round || !validState(state) ||
+      if (!this.started || round !== this.round || !validState(state,this.legacy) ||
           state.time <= this.latest || (ack !== undefined && !validAck(ack))) return false;
       this.latest = state.time;
       this.dispatch({type:'state',track:this.track,state,ack});
@@ -213,7 +220,7 @@
         if (this.host) {
           // A short lease also handles a stream that stays open but stops
           // delivering. No confirmations means automatic reliable fallback.
-          if (msg.type === 'frames' && this.fast && msg.round === this.round)
+          if (msg.type === 'frames' && this.fast && msg.version === frameVersion && msg.round === this.round)
             this.fastUntil = performance.now() + 650;
           if (msg.type === 'input' || msg.type === 'rematch') this.match?.receive(1,msg);
           return;
@@ -222,18 +229,21 @@
         if (msg.type === 'room' && msg.code === this.room && [0,1,2,3].includes(msg.track) && !this.joined) {
           this.joined = true;
           this.track = msg.track;
-          if (msg.frames === 1) this.openFrames(channel);
+          if (msg.frames === frameVersion) this.openFrames(channel);
           return this.dispatch({type:'room',index:1,code:this.room,track:this.track});
         }
         if (!this.joined) return;
         if (msg.type === 'ready' && Array.isArray(msg.ready) && msg.ready.length === 2)
           this.dispatch({type:'ready',ready:msg.ready.map(Boolean)});
         if (msg.type === 'state') return this.snapshot(msg);
-        if ((msg.type === 'start' || msg.type === 'end') && validState(msg.state)) {
+        if (msg.type === 'start' || msg.type === 'end') {
+          const legacy = msg.type === 'start' ? msg.state?.cars?.[0]?.phased === undefined : this.legacy;
+          if (!validState(msg.state,legacy)) return;
           if (msg.type === 'start') {
             if (this.started || (msg.round !== undefined &&
                 (!Number.isSafeInteger(msg.round) || msg.round <= this.round))) return;
             this.round = msg.round ?? 0;
+            this.legacy = legacy;
             this.started = true;
             this.latest = msg.state.time;
             clearTimeout(this.pending);
@@ -250,7 +260,7 @@
         this.connected = true;
         if (!this.host) return;
         clearTimeout(this.pending);
-        const frames = this.openFrames(channel) ? 1 : 0;
+        const frames = this.openFrames(channel) ? frameVersion : 0;
         this.transmit({type:'room',index:1,code:this.room,track:this.track,frames});
         if (this.readyState !== 1) return;
         this.match = new KartMatch(this.track, msg => {

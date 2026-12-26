@@ -28,16 +28,64 @@ test('a driver can react before a 160 ms round trip without altering the room',(
   assert.equal(net.snapshot,next);
 });
 
-test('replaying one unconfirmed boost cannot spend a second tank',()=>{
-  const {s,net}=setup();
-  const cmd=net.input({boost:true},1);
-  net.input({boost:false},3);
-  for(const now of [17,33,50,75,100]) assert.equal(net.sample(now).cars[1].charge,1);
+test('unconfirmed taps predict one normal or gold burst without charging twice on ack',()=>{
+  for(const charge of [1.75,2]) {
+    const {s,net}=setup();
+    s.cars[1].charge=charge;
+    const cmd=net.input({boost:true},1);
+    net.input({boost:false},3);
+    let last=Infinity;
+    function check(now){
+      const c=net.sample(now).cars[1];
+      assert.equal(c.charge,charge===2?0:.75);
+      assert.ok(c.boost>0 && c.boost<last);
+      assert.equal(c.gold,charge===2?c.boost:0);
+      last=c.boost;
+    }
+    for(const now of [17,33,50,75,100]) check(now);
+    const next=structuredClone(s);
+    sim.step(next,[{},cmd.input]);
+    net.accept({state:next,ack:[0,1]},110);
+    check(126);
+    assert.equal(s.cars[1].charge,charge);
+  }
+});
+
+test('a quick reset snaps back once, and protection rejects predicted boost and reset',()=>{
+  const {s,net}=setup(), old=s.cars[1].progress;
+  net.sample(1);
+  const cmd=net.input({reset:true},2);
+  net.input({reset:false},3);
+  const shown=net.sample(18).cars[1];
+  assert.ok(Math.abs(shown.progress-(old-10))<.01);
+  assert.ok(shown.phased>1.95);
   const next=structuredClone(s);
   sim.step(next,[{},cmd.input]);
-  net.accept({state:next,ack:[0,1]},110);
-  assert.equal(net.sample(126).cars[1].charge,1);
-  assert.equal(s.cars[1].charge,2);
+  sim.step(next,[{},{}]);
+  net.accept({state:next,ack:[0,2]},40);
+  net.input({boost:true},43);
+  net.input({reset:true},66);
+  const later=net.sample(90).cars[1];
+  assert.ok(later.phased>1.7 && later.phased<shown.phased);
+  assert.equal(later.charge,2);
+  assert.equal(later.boost,0);
+  assert.ok(Math.abs(later.progress-shown.progress)<.01);
+  assert.equal(s.cars[1].progress,old);
+});
+
+test('older rooms wait for authoritative reset and nitro rules while predicting driving',()=>{
+  const s=sim.create('online');
+  s.time=2;
+  s.cars[1].charge=2;
+  for(const c of s.cars){ delete c.gold; delete c.phased }
+  const net=new KartSync(sim,1,s,0);
+  net.input({gas:true,boost:true},1);
+  net.input({gas:true,reset:true},20);
+  const c=net.sample(42).cars[1];
+  assert.ok(c.progress>s.cars[1].progress);
+  assert.equal(c.charge,2);
+  assert.equal(c.gold,0);
+  assert.equal(c.phased,0);
 });
 
 test('the visual prediction cannot award a lap, sector, or finish',()=>{

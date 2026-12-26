@@ -15,17 +15,21 @@ function trial() {
   return state;
 }
 
-test('one press spends one tank, holding does not repeat, re-press extends boost', () => {
+test('a single tank preserves partial charge, holding does not repeat, re-press extends boost', () => {
   const state = trial(), c = state.cars[0];
   assert.equal(Sim.boostCapacity, 2);
-  c.charge = 2;
+  c.charge = 1.5;
+  Sim.step(state, [{ boost: true }]);
+  close(c.charge, .5);
+  c.charge = 1; // The player charged another half tank while holding the button.
   for (let n = 0; n < 12; n++) Sim.step(state, [{ boost: true }]);
   assert.equal(c.charge, 1);
-  close(c.boost, Sim.boostDuration - 12 * dt);
+  close(c.boost, Sim.boostDuration - 13 * dt);
+  assert.equal(c.gold, 0);
   Sim.step(state, [{}]);
   Sim.step(state, [{ boost: true }]);
   assert.equal(c.charge, 0);
-  close(c.boost, 2 * Sim.boostDuration - 14 * dt);
+  close(c.boost, 2 * Sim.boostDuration - 15 * dt);
   Sim.step(state, [{ brake: true }]);
   assert.equal(c.boost, 0);
 });
@@ -36,8 +40,55 @@ test('two quick taps in a single input frame respect available whole tanks', () 
     c.charge = charge;
     Sim.step(state, [{ boostPresses: 2 }]);
     close(c.charge, charge % 1);
-    close(c.boost, Math.max(0, Math.floor(charge) * Sim.boostDuration - dt));
+    const duration = charge === 2 ? Sim.goldDuration : Math.floor(charge) * Sim.boostDuration;
+    close(c.boost, Math.max(0, duration - dt));
+    close(c.gold, charge === 2 ? duration - dt : 0);
   }
+});
+
+test('gold spends both tanks for higher acceleration and speed, without a sudden cut on expiry', () => {
+  const normal = trial(), gold = trial(), a = normal.cars[0], b = gold.cars[0];
+  assert.ok(Sim.goldDuration > Sim.boostDuration && Sim.goldDuration < 2 * Sim.boostDuration);
+  a.charge = 1;
+  b.charge = 2;
+  a.vz = b.vz = 47;
+  for (let n = 0; n < 60; n++) {
+    for (const s of [normal, gold]) Sim.step(s, [{boost:true, gas:true}]);
+    assert.ok(b.vz > a.vz);
+  }
+  assert.ok(b.vz > 53 && a.vz <= 49);
+  assert.equal(b.charge, 0);
+  close(b.gold, Sim.goldDuration - 1);
+  close(b.boost, b.gold);
+  b.gold = b.boost = dt;
+  const before = b.vz;
+  Sim.step(gold, [{gas:true}]);
+  assert.equal(b.gold, 0);
+  assert.equal(b.boost, 0);
+  assert.ok(b.vz > before - 1);
+});
+
+test('gold permits drift recharge and normal extensions without upgrading the tail', () => {
+  const state = trial(), c = state.cars[0];
+  Object.assign(c, {vz:29, charge:2});
+  Sim.step(state, [{boost:true}]);
+  for (let i = 0; i < 20; i++) Sim.step(state, [{gas:true, drift:true, steer:1}]);
+  assert.ok(c.charge > 0 && c.charge < 1 && c.gold > 0);
+  c.charge = 1;
+  Sim.step(state, [{boost:true}]);
+  close(c.boost - c.gold, Sim.boostDuration);
+  c.gold = dt;
+  c.boost = dt + Sim.boostDuration;
+  Sim.step(state, [{}]);
+  assert.equal(c.gold, 0);
+  close(c.boost, Sim.boostDuration);
+  c.charge = 2;
+  Sim.step(state, [{boost:true}]);
+  close(c.gold, Sim.goldDuration - dt);
+  close(c.boost - c.gold, Sim.boostDuration);
+  Sim.step(state, [{brake:true}]);
+  assert.equal(c.boost, 0);
+  assert.equal(c.gold, 0);
 });
 
 test('a drift keeps charging through the tank boundary while boosting', () => {
@@ -49,6 +100,24 @@ test('a drift keeps charging through the tank boundary while boosting', () => {
   c.charge = 1.999;
   Sim.step(state, [slide]);
   assert.equal(c.charge, 2);
+});
+
+test('a fast drift carries briefly on lift, yields to countersteering and fades without free charge', () => {
+  const state = trial(), c = state.cars[0];
+  c.vz = 30;
+  for (let i = 0; i < 18; i++) Sim.step(state, [{gas:true, drift:true, steer:1}]);
+  const charge = c.charge, catching = structuredClone(state), braking = structuredClone(state);
+  for (let i = 0; i < 6; i++) {
+    Sim.step(state, [{gas:true}]);
+    Sim.step(catching, [{gas:true, steer:-1}]);
+    Sim.step(braking, [{brake:true}]);
+  }
+  assert.ok(c.drift > .35 && c.drift < .6 && Math.abs(c.angle) > .18);
+  assert.ok(catching.cars[0].yaw > .5 && Math.abs(catching.cars[0].angle) < Math.abs(c.angle));
+  assert.ok(braking.cars[0].drift < .2);
+  for (let i = 0; i < 30; i++) Sim.step(state, [{gas:true}]);
+  assert.ok(Math.abs(c.angle) < .02 && Math.abs(c.yaw) < .05 && Math.abs(c.drift) < .01);
+  close(c.charge, charge);
 });
 
 test('rear impact transfers speed and separates the two karts', () => {
@@ -65,11 +134,59 @@ test('rear impact transfers speed and separates the two karts', () => {
 
 test('a side impact prevents escape through the rail and cancels boost', () => {
   const state = trial(), c = state.cars[0];
-  Object.assign(c, { x: 6.1, offset: -6.1, vx: 25, vz: 18, boost: 1 });
-  Sim.step(state, [{}]);
+  Object.assign(c, { x: 6.1, offset: -6.1, vx: 25, vz: 18, boost: 1, gold: 1 });
+  Sim.step(state, [{steer:1}]);
   assert.ok(c.impact > 0 && c.vx < 0);
   assert.ok(Math.abs(c.offset) < Sim.width / 2);
   assert.equal(c.boost, 0);
+  assert.equal(c.gold, 0);
+});
+
+test('reset costs ten metres and two seconds of lockout, including held and simultaneous buttons', () => {
+  const state = trial(), c = state.cars[0], old = c.progress;
+  Object.assign(c, {vz:40,charge:2,gold:1,boost:1});
+  Sim.step(state, [{gas:true,reset:true,boost:true}]);
+  close(c.progress, old - 10);
+  close(c.phased, 2 - dt);
+  assert.equal(c.charge, 2);
+  assert.equal(c.gold, 0);
+  for (let i = 1; i <= 120; i++) {
+    const pressed = i % 2 === 0 || i >= 119;
+    Sim.step(state, [{gas:true,reset:pressed,boost:pressed}]);
+    close(c.phased, Math.max(0, 2 - (i+1)*dt));
+    assert.equal(c.boost, 0);
+    assert.equal(c.charge, 2);
+  }
+  assert.ok(c.vz > 20 && c.progress > old);
+  Sim.step(state, [{}]);
+  Sim.step(state, [{boost:true}]);
+  assert.ok(c.gold > 0);
+  const next = c.progress;
+  Sim.step(state, [{reset:true}]);
+  close(c.progress, next - 10);
+  close(c.phased, 2 - dt);
+});
+
+test('a phased kart can cross a rival, remains contained by rails and becomes solid again', () => {
+  const state = Sim.create('online'), [a,b] = state.cars;
+  state.time = 1;
+  Sim.step(state, [{reset:true},{}]);
+  const overlap = () => Object.assign(b, Sim.at(a.progress - 2.32,a.offset),
+    {progress:a.progress-2.32, offset:a.offset, vz:24, vx:0});
+  overlap();
+  Sim.step(state, [{},{}]);
+  assert.equal(a.impact, 0);
+  assert.equal(b.impact, 0);
+  close(a.vz, 0);
+  const rail = structuredClone(state);
+  Object.assign(rail.cars[0], {x:6.1,offset:-6.1,vx:25,vz:18});
+  Sim.step(rail,[{},{}]);
+  assert.ok(rail.cars[0].impact > 0 && rail.cars[0].vx < 0);
+  for (let i = 2; i < 120; i++) Sim.step(state, [{},{}]);
+  assert.equal(a.phased, 0);
+  overlap();
+  Sim.step(state, [{},{}]);
+  assert.ok(a.impact > 0 && a.vz > 0);
 });
 
 test('trial timing starts at the stripe, ignores recrossings and flags resets', () => {
@@ -99,6 +216,31 @@ test('a PvE reset still excludes the lap from best times', () => {
 });
 
 for (const [id, name] of ['Coast', 'Canyon', 'Alpine', 'City'].entries()) {
+  test(`${name}: steering off the outside rail works at normal and gold boost speeds`, () => {
+    const sim = Sim.forTrack(id);
+    for (let s = 0; s < sim.length; s += 4) {
+      const turn = sim.at(s+16).angle - sim.at(s).angle;
+      const curve = Math.atan2(Math.sin(turn), Math.cos(turn));
+      if (Math.abs(curve) < .07) continue;
+      const side = Math.sign(curve);
+      for (const speed of [47,55]) {
+        const state = sim.create('trial'), c = state.cars[0];
+        state.time = 2;
+        const offset = side*(6.15-.035*1.26), p = sim.at(s,offset), angle = p.angle-side*.035;
+        Object.assign(c,p,{offset,angle,progress:s,vx:Math.sin(angle)*speed,vz:Math.cos(angle)*speed,
+          boost:1.5,gold:speed>49?1.5:0});
+        for (let i = 0; i < 3; i++) sim.step(state,[{gas:true,steer:side}]);
+        let clear = 0;
+        for (let i = 0; i < 30 && clear < 3; i++) {
+          sim.step(state,[{gas:true,steer:-side}]);
+          clear = side*c.offset < 5.2 ? clear+1 : 0;
+          assert.ok(Math.abs(c.offset) < sim.width/2 && c.boost > 0);
+        }
+        assert.equal(clear, 3, `stuck at ${s} m at ${speed} m/s`);
+      }
+    }
+  });
+
   test(`${name}: both PvP drivers keep timing, gates and valid results after recovery`, () => {
     const sim = Sim.forTrack(id), state = sim.create('online');
     // Recover after launch, before S1 on lap two, after S2 on lap three and just before finish.
@@ -115,7 +257,7 @@ for (const [id, name] of ['Coast', 'Canyon', 'Alpine', 'City'].entries()) {
         next[i]++;
         const c = state.cars[i];
         close(state.time, before + dt);
-        close(c.progress, prev.progress);
+        close(c.progress, prev.progress - Sim.resetDistance);
         close(Math.hypot(c.vx, c.vz), 0);
         assert.equal(c.startTime, 0);
         assert.equal(c.finish, null);

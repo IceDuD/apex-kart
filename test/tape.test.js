@@ -140,6 +140,8 @@ test('portable ghosts work on every circuit and never replace the receiving driv
     lap(sim,driver,game);
     const file = sender.exportGhost(sim);
     assert.ok(file.length < receiver.ghostFileLimit);
+    assert.equal(JSON.parse(file).version,1);
+    assert.ok(JSON.parse(file).frames.every(row => row.length === 18));
     assert.deepEqual(Object.keys(JSON.parse(file)).sort(),
       ['circuit','duration','format','frames','lengthMm','step','version']);
     const guest = receiver.readGhost(sim, file);
@@ -258,6 +260,48 @@ test('resets cut only the affected kart, missing stretches never draw a line thr
   tape.finish(state);
   assert.equal(tape.sample(2).cars[1].z,-2);
   assert.equal(tape.sample(3).cars[1].z,110);
+});
+
+test('gold never fades in before a tap and expires on time even through missing snapshots', () => {
+  const tape = new Replay(), state = Sim.create('online'), c = state.cars[0];
+  c.charge = 2;
+  tape.record(state);
+  state.time = .1;
+  c.charge = 0;
+  c.gold = c.boost = Sim.goldDuration;
+  tape.record(state);
+  state.time = 5;
+  c.gold = c.boost = 0;
+  tape.finish(state);
+  assert.equal(tape.sample(.09).cars[0].charge,2);
+  assert.equal(tape.sample(.09).cars[0].gold,0);
+  assert.equal(tape.sample(.1).cars[0].gold,Sim.goldDuration);
+  assert.ok(Math.abs(tape.sample(.6).cars[0].gold - (Sim.goldDuration - .5)) < 1e-7);
+  assert.equal(tape.sample(4).cars[0].gold,0);
+  assert.equal(tape.sample(4).cars[0].boost,0);
+});
+
+test('a missed reset press leaves a clean cut at the timer edge, with no second cut on a blocked tap', () => {
+  const tape = new Replay(), state = Sim.create('online');
+  const [a,b] = state.cars;
+  a.z = b.z = 10;
+  tape.record(state);
+  state.time = .2;
+  a.z = 0;
+  a.phased = 1.9;
+  b.z = 16;
+  tape.record(state);
+  state.time = .3;
+  a.z = 1;
+  a.resetHeld = true;
+  a.phased = 1.8;
+  tape.finish(state);
+  assert.equal(tape.sample(.09).cars[0].z,10);
+  assert.equal(tape.sample(.09).cars[0].phased,0);
+  assert.equal(tape.sample(.11).cars[0].z,0);
+  assert.ok(Math.abs(tape.sample(.11).cars[0].phased - 1.99) < 1e-7);
+  assert.equal(tape.sample(.1).cars[1].z,13);
+  assert.equal(tape.sample(.25).cars[0].z,.5);
 });
 
 test('extended replays keep the start and the finish in bounded storage', () => {

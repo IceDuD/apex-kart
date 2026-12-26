@@ -8,7 +8,7 @@
 <link rel="preload" href="assets/lang.js?v=2" as="script">
 <link rel="icon" href="assets/mark.svg">
 <link rel="preload" href="assets/coast.webp" as="image" fetchpriority="high">
-<link rel="stylesheet" href="assets/style.css?v=4"><link rel="stylesheet" href="assets/race.css?v=3"><link rel="stylesheet" href="assets/review.css?v=3">
+<link rel="stylesheet" href="assets/style.css?v=4"><link rel="stylesheet" href="assets/race.css?v=4"><link rel="stylesheet" href="assets/review.css?v=4">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -106,10 +106,10 @@
   </div>
   <div class="phoneHints wrap" aria-live="polite" aria-atomic="true">
    <p class="phoneTip" data-for="steer" data-en="Hold an arrow with your left thumb. Slide to the other arrow to switch direction.">左手按住箭头转向。连续弯道，拇指不抬起就能滑到另一侧。</p>
-   <p class="phoneTip" data-for="drift" data-en="Steer into a corner and hold Drift with your right thumb. Release the arrow to straighten up." hidden>入弯时左手转向，右手按住漂移。出弯松开方向键，车头就会回正。</p>
-   <p class="phoneTip" data-for="boost" data-en="Drift to fill up to two tanks. Tap Nitro on the way out of a turn and tap again to extend the boost." hidden>漂移最多攒两格氮气。出弯点一下加速，再点一次就能续喷。</p>
+   <p class="phoneTip" data-for="drift" data-en="Hold Drift while steering. The rear will slide briefly on release. Tap the opposite arrow to catch it." hidden>转向时按住漂移。高速松漂后车尾还会滑一小段，轻点反方向就能收住。</p>
+   <p class="phoneTip" data-for="boost" data-en="Tap Nitro with one full tank for 1.85 s of boost. Fill both for a more powerful 3.2 s Gold Nitro burst." hidden>满一管就能点氮气加速 1.85 秒。攒满两管，合成推力更强的金色氮气，一次喷射 3.2 秒。</p>
    <p class="phoneTip" data-for="brake" data-en="Hold Brake to slow down. Keep holding to reverse, or release to resume auto acceleration." hidden>按住刹车减速，停稳后继续按就能倒车。开启自动油门时，松手就会加速。</p>
-   <p class="phoneTip" data-for="reset" data-en="Stuck? Tap Reset to get back on track. In multiplayer the clock keeps running and your lap still counts." hidden>卡住时轻点回正，重新对准赛道。双人对战中计时继续，成绩依然有效。</p>
+   <p class="phoneTip" data-for="reset" data-en="Reset moves you back 10 m. Drive through rivals for 2 s while Nitro and Reset are locked. Multiplayer timing continues." hidden>回正会后退 10 米。虚化 2 秒内可穿过对手，氮气和回正暂时锁定。双人对战计时继续。</p>
   </div>
  </section>
  <section id="guide" class="wrap guide">
@@ -118,7 +118,7 @@
    <div class="features">
     <details open><summary data-en="Start and steer">起步与转向</summary><p id="steeringText"></p></details>
     <details><summary data-en="Drift and boost">漂移与氮气</summary><p id="driftText"></p></details>
-    <details><summary data-en="Recover after a hit">碰撞与回正</summary><p><span data-en="The angle and speed of a hit determine how far you bounce or spin. Slow down and steer back into line. If you get stuck, press ">碰撞角度和相对速度会影响反弹与车身旋转。擦碰后减速，顺着赛道修正方向。卡住时按 </span><span id="resetKey"></span><span data-en=" to reset. In multiplayer the clock keeps running and your splits and lap time still count. In time trials and AI races, a reset lap can’t set a best time."> 回正。双人联机时计时继续，本圈和分段成绩依然有效。单人计时和人机对战中，回正后本圈不计入最佳成绩。</span></p></details>
+    <details><summary data-en="Recover after a hit">碰撞与回正</summary><p><span data-en="If you scrape a rail, steer away from it, even under boost. A hard hit cuts the boost. Press ">擦墙时，向赛道内侧转向，即使在加速时也能驶离。猛烈碰撞会中断喷射。按 </span><span id="resetKey"></span><span data-en=" to reset 10 m back. For 2 s you can drive through rivals, but Nitro and Reset are locked. Multiplayer timing continues. In time trials and AI races, that lap cannot set a best time."> 回正会后退 10 米。虚化 2 秒内可正常驾驶、穿过对手，不能使用氮气或再次回正。双人联机时计时继续，分段和圈速依然有效。单人计时和人机对战中，本圈不计入最佳成绩。</span></p></details>
    <details><summary data-en="Read your splits">计时与刷紫</summary><p data-en="Purple means the fastest sector of the session. Green marks a new personal best for this session. Yellow means you didn’t improve. In a time trial, purple also takes your best sectors saved in this browser into account.">紫色代表本场最快分段，绿色代表刷新本场个人最佳，黄色代表未提升。单人计时赛会把这条赛道在当前浏览器保存的历史最快分段也算入紫色目标。</p></details></div>
    <div class="keyPanel"><div class="keyset"><div><kbd data-group="0">W</kbd></div><div><kbd data-group="0">A</kbd><kbd data-group="0">S</kbd><kbd data-group="0">D</kbd></div><div><kbd data-group="1">Shift</kbd><kbd data-group="1" data-en="Space">空格</kbd><kbd data-group="2">R</kbd></div></div><button class="keyLink" data-bind><span data-en="Customize Controls">自定义键位 </span><svg class="ico"><use href="#next"/></svg></button></div>
   </div>
@@ -165,7 +165,7 @@
     <details id="lanGuide" hidden>
      <summary><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 16a4.6 4.6 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor" stroke="none"/></svg><span data-en="Same Wi-Fi? Play over LAN">局域网联机 · 同一 Wi-Fi</span></summary>
      <ol>
-      <li><span data-en="Connect both devices to the same Wi-Fi. Only the host needs ">双方连同一 Wi-Fi。房主安装 </span><a href="https://nodejs.org/" target="_blank" rel="noopener noreferrer">Node.js 22.6+</a><span data-en=" and the ">，下载并解压</span><a href="https://github.com/IceDuD/apex-kart/archive/refs/heads/main.zip" data-en="game ZIP">游戏压缩包</a><span data-en=".">。</span></li>
+      <li><span data-en="Connect both devices to the same Wi-Fi. Only the host needs ">双方连同一 Wi-Fi。房主安装 </span><a href="https://nodejs.org/" target="_blank" rel="noopener noreferrer">Node.js 22.6+</a><span data-en=" and the ">，下载并解压</span><a href="https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/handling-gold-nitro.zip" data-en="game ZIP">游戏压缩包</a><span data-en=".">。</span></li>
       <li><span data-en="Unzip the game. On Windows, run ">在 Windows 双击「</span><code>启动游戏.cmd</code><span data-en=". Alternatively, run ">」，或在游戏目录运行 </span><code>npm start</code><span data-en=" in the game folder. Keep the terminal open.">。保留启动窗口。</span></li>
       <li data-en="Create a room at the local address shown in the terminal. Your friend just opens the invite link. No download needed.">房主打开启动窗口显示的本机网址，建房并分享邀请链接。好友点开链接即可，无需下载。</li>
      </ol>
@@ -292,5 +292,5 @@
  </div>
 </div>
 <script src="assets/lang.js?v=2"></script>
-<script src="assets/rivals.js"></script><script src="assets/sim.js?v=2"></script><script src="assets/karts.js"></script><script src="assets/island.js"></script><script src="assets/road.js"></script><script src="assets/render.js?v=6"></script><script src="assets/sound.js?v=2"></script><script src="assets/worlds.js"></script><script src="assets/bindings.js?v=3"></script><script src="assets/timing.js"></script><script src="assets/tape.js?v=3"></script><script src="assets/review.js?v=4"></script><script src="assets/match.js?v=2"></script><script src="assets/netplay.js?v=2"></script><script src="assets/peer.js?v=2"></script><script src="assets/app.js?v=7"></script>
+<script src="assets/rivals.js?v=2"></script><script src="assets/sim.js?v=3"></script><script src="assets/karts.js"></script><script src="assets/island.js"></script><script src="assets/road.js"></script><script src="assets/render.js?v=7"></script><script src="assets/sound.js?v=2"></script><script src="assets/worlds.js"></script><script src="assets/bindings.js?v=3"></script><script src="assets/timing.js"></script><script src="assets/tape.js?v=4"></script><script src="assets/review.js?v=5"></script><script src="assets/match.js?v=3"></script><script src="assets/netplay.js?v=3"></script><script src="assets/peer.js?v=3"></script><script src="assets/app.js?v=8"></script>
 </body></html>

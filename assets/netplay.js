@@ -5,7 +5,7 @@
   const frame = 1 / 60, clamp = (x, a, b) => Math.max(a, Math.min(x, b));
   const angle = x => Math.atan2(Math.sin(x), Math.cos(x));
   const visual = ['x','z','angle','vx','vz','yaw','steer','roll','impact','hitX','hitZ',
-                  'drift','progress','offset','gas','brake','stuck','boost','charge'];
+                  'drift','progress','offset','gas','brake','stuck','boost','charge','gold','phased'];
   function held(car) {
     return {gas:car.gas, brake:car.brake, steer:Math.abs(car.steer) < .1 ? 0 : car.steer,
             drift:Math.abs(car.drift) > .15, boost:car.boostHeld, reset:car.resetHeld};
@@ -16,6 +16,7 @@
       this.sim=sim;
       this.seat=seat;
       this.snapshot=state;
+      this.legacy=state.cars[seat].phased===undefined;
       this.arrived=this.lastFrame=now;
       this.clock=state.time;
       this.queue=[];
@@ -70,7 +71,7 @@
       if(now-this.arrived>250 && this.previous) return this.previous;
       const horizon=clamp(this.clock-s.time+this.lead,0,.24);
       const predicted={mode:'online',time:s.time,cars:s.cars.map(c=>({
-        ...c,lapTimes:c.lapTimes.slice(),splits:c.splits.slice(),invalidLaps:c.invalidLaps.slice()
+        gold:0,phased:0,...c,lapTimes:c.lapTimes.slice(),splits:c.splits.slice(),invalidLaps:c.invalidLaps.slice()
       }))};
       const inputs=s.cars.map(held);
       let local=this.confirmed && now-this.confirmed.at<650?this.confirmed.input:inputs[this.seat];
@@ -86,13 +87,20 @@
           local=next;
         }
         inputs[this.seat]={...local,boostPresses:presses,reset:reset||local.reset};
+        // A pre-v2 host spends one tank and resets in place. Wait for its
+        // result instead of predicting our different action and snapping back.
+        if(this.legacy) {
+          inputs[this.seat].boostPresses=0;
+          inputs[this.seat].reset=false;
+        }
         this.sim.step(predicted,inputs,h);
         elapsed+=h;
       }
       const cars=s.cars.map((official,i)=>{
         const c={...official}, p=predicted.cars[i], prev=this.previous?.cars[i];
         for(const key of visual) c[key]=p[key];
-        if(prev && dt>0 && dt<.09 && !p.resetHeld && !official.resetHeld && !official.finish) {
+        const reset=this.legacy ? official.resetHeld : p.phased>0 && !prev?.phased;
+        if(prev && dt>0 && dt<.09 && !reset && !official.finish) {
           // Decay small corrections in motion. A reset or a large correction
           // must take effect at once, without dragging the kart across the road.
           const dx=prev.x+prev.vx*dt-c.x, dz=prev.z+prev.vz*dt-c.z;

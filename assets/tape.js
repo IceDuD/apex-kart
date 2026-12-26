@@ -19,17 +19,38 @@
     return p;
   }
 
+  // Race effects are in-memory replay data. Keep the portable v1 ghost row
+  // unchanged so old imports and saved personal bests remain interchangeable.
+  function replayPose(c) {
+    return {...pose(c), gold:c.gold ?? 0, phased:c.phased ?? 0};
+  }
+
   function interpolate(a, b, fraction, dt, step, time) {
     if (fraction >= 1) return {...b};
     const out = {...a};
+    if (fraction <= 0) return out;
+    const elapsed = dt * fraction;
+    if (a.phased !== undefined) {
+      // A quick reset can begin and end between snapshots. Its two-second
+      // countdown still identifies the cut even when no key-down was recorded.
+      if (b.phased > a.phased && 2 - b.phased >= dt - elapsed)
+        return {...b, phased:Math.min(2, b.phased + dt - elapsed)};
+      out.phased = Math.max(0, a.phased - elapsed);
+      out.gold = Math.max(0, a.gold - elapsed);
+      out.boost = Math.max(0, a.boost - elapsed);
+    }
     // Hold just this kart through a reset, or an implausible jump. With a missing
     // stretch of snapshots, cut to the next shot rather than driving through walls.
-    if (fraction <= 0 || (b.resetHeld && !a.resetHeld) || dt > Math.max(.35, step * 2.5) ||
+    if (b.phased > a.phased || (!a.phased && b.resetHeld && !a.resetHeld) || dt > Math.max(.35, step * 2.5) ||
         Math.hypot(b.x - a.x, b.z - a.z) > 60 * dt + .6) return out;
-    for (const k of fields) out[k] = a[k] + (b[k] - a[k]) * fraction;
+    for (const k of fields) {
+      if (k === 'boost' && a.phased !== undefined) continue;
+      if (k === 'charge' && b.charge < a.charge - .5) continue;
+      out[k] = a[k] + (b[k] - a[k]) * fraction;
+    }
     const d = b.angle - a.angle;
     out.angle = a.angle + Math.atan2(Math.sin(d), Math.cos(d)) * fraction;
-    if (b.boost > a.boost) out.boost = a.boost;
+    if (b.boost > a.boost && a.phased === undefined) out.boost = a.boost;
     if (b.impact > a.impact) out.impact = a.impact;
     if (b.finish != null && b.finish <= time) out.finish = b.finish;
     return out;
@@ -247,15 +268,15 @@
       if (this.done || !state || state.cars?.length !== 2 || !Number.isFinite(state.time)) return;
       // The static grid is our t=0 fallback if the launch packet is delayed.
       const time = Math.max(0, state.time);
-      if (!this.track.frames.length && time > 0) this.track.append(0, state.cars.map(pose));
-      this.track.append(time, state.cars.map(pose));
+      if (!this.track.frames.length && time > 0) this.track.append(0, state.cars.map(replayPose));
+      this.track.append(time, state.cars.map(replayPose));
       this.duration = this.track.frames.at(-1).time;
     }
     finish(state) {
       if (this.done || !state || state.cars?.length !== 2 || !Number.isFinite(state.time) ||
           state.time < this.duration) return;
       if (!this.track.frames.length) this.record(state);
-      this.track.append(state.time, state.cars.map(pose), true);
+      this.track.append(state.time, state.cars.map(replayPose), true);
       this.duration = state.time;
       this.done = true;
     }

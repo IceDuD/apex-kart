@@ -11,7 +11,13 @@
 
 <a href="https://icedud.github.io/apex-kart/?lang=en#start"><img src="./docs/race.webp" width="100%" alt="APEX KART gameplay. Click to open the game page."></a>
 
-> **Preview branch** — [Download the ghost and replay preview](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/ghost-replay.zip). Extract the ZIP and open `index.html` for solo play. For multiplayer, use the LAN instructions below. The website links open the stable version.
+> **Preview branch** — [Download the Gold Nitro and handling preview](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/handling-gold-nitro.zip). Extract the ZIP and open `index.html` for solo play. To test with a friend, use the LAN instructions below. The website links open the stable version.
+
+## Boost now or save for Gold Nitro?
+
+On your first lap of Azure Coast, use nitro as soon as one tank fills for a **1.85-second** boost. On the next lap, save it for the long straight. Two full tanks automatically merge into one **Gold Nitro** charge. One press spends both tanks for a stronger boost lasting **3.2 seconds**. Drifting still charges nitro during a boost. Once another tank fills, press the button again to extend the boost.
+
+At speed, the rear slides a little farther when you release drift. Countersteer briefly or tap the brake to settle the kart. If you brush the right barrier while boosting, steer left to pull away, and vice versa. Braking cuts the boost.
 
 ## Pick a circuit
 
@@ -38,7 +44,7 @@ The switch starts off and controls visibility only. This browser saves the faste
 
 **Swap ghosts** — The ghost stays translucent at close range. Twin cyan tire marks trace each drift. Select **Export my ghost** in Time Trial or **Export ghost** while paused to save your fastest recorded lap as a `.ghost.json` file. Friends can select the same circuit and choose **Import ghost**. Imported runs last only for the current page and never replace personal records. Beat an imported time on a valid lap and your fastest recorded ghost takes over at the line. Ties and invalid laps keep the imported target.
 
-**Multiplayer · Watch replay** — After a race with a friend or the AI, select **Watch replay** on the results screen. Replays start with **Both** selected and a clean view. Tap **Details** on the playback bar to see speed and both nitro tanks for the red kart (01) on the left and blue kart (02) on the right. Tap **Simple** to hide them. Tap the red or blue kart number to change focus. Use the slider, mouse wheel or pinch gesture to zoom in any of the five views. Tap the percentage to reset the zoom.
+**Multiplayer · Watch replay** — After a race with a friend or the AI, select **Watch replay** on the results screen. Replays start with **Both** selected and a clean view. Tap **Details** on the playback bar to see speed and nitro reserves for the red kart (01) on the left and blue kart (02) on the right. Tap **Simple** to hide them. Tap the red or blue kart number to change focus. Use the slider, mouse wheel or pinch gesture to zoom in any of the five views. Tap the percentage to reset the zoom.
 
 Choose **Both** to frame both karts from the air when their distance and race progress differ by at most 32 m. If either gap exceeds 36 m, the camera follows your selected kart until they close up again. Scrub to an overtake and tap the speed button to choose from 0.25× to 2×. Choosing a speed pauses the replay, then restores your previous play or pause state.
 
@@ -52,9 +58,11 @@ Each driver controls their own replay and can keep watching if the other leaves.
 | --- | --- |
 | <kbd>W</kbd> / <kbd>↑</kbd>　<kbd>S</kbd> / <kbd>↓</kbd> | Accelerate and brake. Keep braking after you stop to reverse. |
 | <kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd> | Steer. Hold <kbd>Shift</kbd> while turning to drift and charge nitro. |
-| <kbd>Space</kbd> | Spend one charge for a 1.85-second boost. Store up to two and press again to extend the boost. |
-| <kbd>R</kbd> | Reset the kart. In multiplayer, the clock keeps running and lap and sector times remain valid. In Race AI and Time Trial, a reset lap cannot set a best time. |
+| <kbd>Space</kbd> | Spend one full tank for a 1.85-second boost. When both are full, one press uses both for 3.2 seconds of Gold Nitro. |
+| <kbd>R</kbd> | Reset the kart 10 m back along the track. The active boost ends and you keep any unused nitro. |
 | <kbd>Esc</kbd> | Pause a solo run or open the exit prompt in multiplayer. |
+
+**After a reset** — Your kart turns translucent and pulses for 2 seconds. You can keep driving and pass through other karts, but nitro and reset are locked until the effect ends. In multiplayer, the clock keeps running and lap and sector times remain valid. In Race AI and Time Trial, a reset lap cannot set a best time.
 
 **Mobile controls** — Races open in landscape. Steer with your left thumb and use your right for drift, nitro and braking. Auto throttle is on by default. Pressing the brake cuts the throttle. Keep holding after you stop to reverse, then release to accelerate again. Turn off **Auto throttle** in **Key bindings** to show the gas pedal. Your browser remembers your choice, and keyboard controls stay the same.
 
@@ -66,7 +74,7 @@ You can remap the keys. Your browser saves your language, controls and personal 
 
 **Local network** — If both devices can reach each other on the same Wi-Fi, a LAN race keeps traffic local and can reduce the impact of an unstable internet connection. Only the host needs to download the game.
 
-1. The host installs [Node.js](https://nodejs.org/) 22.6 or later, [downloads the ZIP](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/ghost-replay.zip) and extracts it. On Windows, double-click `启动游戏.cmd`. Alternatively, run `npm start` in the project root. Leave the terminal open.
+1. The host installs [Node.js](https://nodejs.org/) 22.6 or later, [downloads the preview ZIP](https://github.com/IceDuD/apex-kart/archive/refs/heads/feature/handling-gold-nitro.zip) and extracts it. On Windows, double-click `启动游戏.cmd`. Alternatively, run `npm start` in the project root. Leave the terminal open.
 2. On the local page opened by the launcher or listed in the terminal, select **Multiplayer → Create Room** and send your friend the invite link.
 3. Your friend opens the link in a browser and selects **Join Race**. They can also open the LAN address marked **同网联机** in the host’s terminal and enter the six-digit code. LAN and public rooms use separate codes.
 

@@ -86,10 +86,11 @@
       this.#elapsed += Math.min(.25, (now - this.#stamp) / 1000);
       this.#stamp = now;
       if (this.#elapsed + 1e-10 < DT) return;
-      const inputs = this.#players.map(p => {
+      const inputs = this.#players.map((p,i) => {
         // Neutralise stale controls without treating a held key as a new tap
         // when the peer resumes transmission.
-        const input = now - p.last > INPUT_TIMEOUT ? neutral() :
+        const input = now - p.last > INPUT_TIMEOUT ?
+          {...neutral(), reset:p.input.reset && this.#state.cars[i].resetHeld} :
           {...p.input, reset:p.input.reset || p.resetTap, boostPresses:p.presses};
         p.presses = 0;
         p.resetTap = false;

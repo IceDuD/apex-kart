@@ -273,6 +273,18 @@ html:lang(en) #race .modeName{white-space:nowrap}
  #race .chrono td,#race .chrono th{padding-block:6px}
 }
 
+#race{--nitro-gold:linear-gradient(105deg,#ffb530,#ffeb94 55%,#ffbc3e)}
+#hud.gold-ready .meter{grid-template-columns:1fr}
+#hud.gold-ready .tank+.tank{display:none}
+#hud.gold-ready .tank{box-shadow:0 0 14px #ffb93880}
+#hud.gold-ready .tank div{background:var(--nitro-gold)}
+#hud.gold-ready .tank span{color:#492600;letter-spacing:.025em}
+#hud .fuelLine{text-shadow:0 1px 2px #001129,0 0 5px #001129,0 1px 12px #001129}
+#hud.gold-firing :is(#speed,#fuel){color:#ffdf75}
+#hud.gold-firing #speed{text-shadow:0 2px 7px #482500ba,0 1px 14px #753b0073}
+#hud.phased .meter{filter:saturate(.3)}
+#hud.phased :is(#alert,#boostInfo){color:#c3f6ff}
+
 /* Thumb controls are confined to the race. Keep the menus and invite field selectable. */
 #race :is(#track,#hud,#toolbar),#hud *,#toolbar *{
  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
@@ -318,6 +330,8 @@ html:lang(en) #race .modeName{white-space:nowrap}
  #race .touch button[data-key].down{transform:scale(.94);background:#1979e8e6;color:white;box-shadow:0 0 12px #53d1ff77,inset 0 0 0 3px #fffa}
  #race .touch button[data-key=brake].down{background:#df403fe8}
  #race .touch button[data-key=boost].down{background:#00a5ceea}
+ #hud.gold-ready .pedalPad [data-key=boost].ready{background:var(--nitro-gold);color:#492600;box-shadow:0 0 18px #ffaf2980,inset 0 0 0 3px #fff5}
+ #hud.phased .touch button[aria-disabled=true]{background:#16233aba;border-color:#ffffff47;color:#cad3df;box-shadow:none;transform:none}
 }
 @media(pointer:coarse) and (max-height:335px), (pointer:coarse) and (max-width:335px){
  #race{--steer:clamp(50px,calc(20 * var(--race-vh)),65px);--pedal:clamp(42px,calc(16 * var(--race-vh)),52px);--drift:clamp(58px,calc(22.5 * var(--race-vh)),72px);--gap:6px;--padBottom:max(9px,var(--inset-bottom))}

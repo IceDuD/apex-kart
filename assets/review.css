@@ -209,6 +209,11 @@
 .carTank{flex:1;background:#ffffff36;height:7px;border-radius:9px;overflow:hidden}
 .carTank i{display:block;background:var(--accent);width:0;height:100%;border-radius:inherit}
 .carTank i.full{background:var(--light)}
+.carCharge.gold-ready .carTank+.carTank{display:none}
+.carCharge.gold-ready .carTank i{background:var(--nitro-gold)}
+.carCharge:is(.gold-ready,.gold-firing) svg{fill:#ffdb71}
+.replayCar:has(.gold-firing) .carSpeed{color:#ffdf75}
+.carCharge.phased{filter:saturate(.3);opacity:.65}
 #replayPanel[data-recording] .replayDock>:not(#filmProgress,#replayFocus),
 #replayPanel[data-recording] #replayBack{display:none}
 #filmProgress{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
