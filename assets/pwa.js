@@ -1,5 +1,4 @@
-// Keep the public landing page and app launch separate. Room, language and
-// leaderboard links have already registered their handlers before this script.
+// Room, language and leaderboard links have already registered their handlers.
 (() => {
 'use strict';
 const $=s=>document.querySelector(s), T=window.kartT;
@@ -10,7 +9,7 @@ const androidApp=root.dataset.androidApp==='true';
 const standalone=androidApp||installed();
 const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||
  (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const launch=new URL(location.href).searchParams.get('launch')==='app';
+const url=new URL(location.href),launch=url.searchParams.get('launch')==='app';
 const dialog=$('#appPanel'),action=$('#appAction');
 const secure=window.isSecureContext&&/^https?:$/.test(location.protocol);
 const supported=secure&&'serviceWorker' in navigator;
@@ -36,13 +35,22 @@ window.addEventListener('storage',e=>{if(e.key===hideKey&&e.newValue==='1'){mute
 if(standalone||launch){
  root.classList.add('appLaunch');
  document.querySelector('meta[name="theme-color"]').content='#0c1328';
+}
+// Only a fresh installed launch lands on the hero. Never reopen setup or
+// move the page if the user has already navigated while the intro was up.
+const nav=window.performance?.getEntriesByType?.('navigation')[0];
+if(standalone&&!url.hash&&!['room','board','track','setup','lang'].some(key=>url.searchParams.has(key))&&
+   nav?.type!=='reload'&&nav?.type!=='back_forward'){
  document.addEventListener('DOMContentLoaded',()=>{
-  const openIfIdle=()=>{
-   if(!$('#lobby').open&&!document.querySelector('dialog[open]')&&$('#race').hidden)$('#enter').click()
+  const startY=window.scrollY;
+  const showHome=()=>{
+   if(document.hidden||location.href!==url.href||window.scrollY!==startY||
+      document.querySelector('dialog[open]')||!$('#race').hidden)return;
+   window.scrollTo({left:0,top:0,behavior:'instant'})
   };
   const intro=window.kartIntro;
-  if(intro?.then)intro.then(openIfIdle,openIfIdle);
-  else openIfIdle()
+  if(intro?.then)intro.then(showHome,showHome);
+  else showHome()
  },{once:true})
 }
 
@@ -70,7 +78,7 @@ function updateHint(){
  steps.replaceChildren();
  if(showSteps){
   $('#appTitle').textContent=T('添加到主屏幕','Add to Home Screen');
-  $('#appIntro').textContent=T('轻点主屏幕图标，直达发车大厅。','Launch straight into Race Setup from your Home Screen.');
+  $('#appIntro').textContent=T('轻点主屏幕图标，全屏开启 APEX KART。','Tap the Home Screen icon to open APEX KART in full screen.');
   action.textContent=T('知道了','Got it');
   steps.append(
    installStep(T('在 Safari 中轻点','In Safari, tap '),

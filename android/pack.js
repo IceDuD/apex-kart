@@ -9,7 +9,9 @@ fs.copyFileSync(path.join(root,'assets/icon-512.png'),path.join(res,'drawable-no
 const server=fs.readFileSync(path.join(root,'assets/server.js'),'utf8');
 const list=server.split('const staticFiles = new Set(')[1].split('...[')[1].split('].map(name')[0];
 const names=Array.from(list.matchAll(/'([a-z0-9.-]+)'/g),m=>m[1]);
-assert(names.includes('app.js')&&names.includes('app-nav.js')&&names.includes('sim.js'));
+for(const file of ['app.js','app-nav.js','sim.js','launch.js','launch-art.js','launch-sound.js','launch-flyby.wav','exhibition.js']){
+ assert(names.includes(file),'Missing launch or race resource: '+file);
+}
 assert(!names.some(s=>s.includes('..')||s.includes('server')||s.includes('board-store')));
 const changes={
  'index.html':[['class="language-pending"','class="language-pending" data-android-app="true"'],
@@ -21,8 +23,8 @@ const changes={
   ["if(!coarseInput.matches)return;\n // Fullscreen and orientation", "if(!coarseInput.matches||document.documentElement.dataset.androidApp)return;\n // Fullscreen and orientation"],
   ['好友通过链接加入','好友输入房间号加入'],['share your link','share your room code'],
   ['把邀请链接发给好友','把六位房间号发给好友'],['Send the invite link','Send the room code']],
- 'assets/board.js':[["location.hostname.endsWith('.github.io')","location.hostname==='appassets.androidplatform.net'"]],
- 'assets/peer.js':[["'apex-kart-icedud-'","'apex-kart-icedud-mobile-preview-'"]]
+ // Keep the same versioned room namespace as the web build.
+ 'assets/board.js':[["location.hostname.endsWith('.github.io')","location.hostname==='appassets.androidplatform.net'"]]
 };
 for(const file of ['index.html',...names.map(s=>'assets/'+s)]){
  const from=path.join(root,file),to=path.join(out,file);

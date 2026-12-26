@@ -1,6 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
+const {execFileSync}=require('node:child_process'),{tmpdir}=require('node:os');
 const read=file=>fs.readFileSync(path.join(__dirname,'../android',file),'utf8');
 
 test('native file export uses the APK origin, one chunk per acknowledgement and cancellation',async()=>{
@@ -47,4 +48,41 @@ test('APK manifest limits permissions, uses hardware rendering and landscape',()
  assert.match(manifest,/hardwareAccelerated="true"/);
  assert.match(manifest,/screenOrientation="sensorLandscape"/);
  assert.match(manifest,/usesCleartextTraffic="false"/)
+});
+
+test('APK upgrades the previous mobile build and allows the intro to start with sound',()=>{
+ const gradle=read('build.gradle'),activity=read('src/KartActivity.java');
+ assert.match(gradle,/applicationId\s+'io\.github\.icedud\.apexkart\.mobile'/);
+ assert.ok(Number(gradle.match(/versionCode\s+(\d+)/)?.[1])>2,'upgrade from 0.1.1');
+ assert.match(activity,/loadUrl\(ORIGIN\s*\+\s*"\/index\.html\?launch=app"\)/);
+ assert.match(activity,/setMediaPlaybackRequiresUserGesture\(false\)/);
+ assert.match(activity,/endsWith\("\.wav"\)\)\s*mime\s*=\s*"audio\/wav"/);
+ assert.match(activity,/mime\.startsWith\("audio\/"\)\s*\?\s*null\s*:/);
+});
+
+test('APK packs the web intro, homepage, race and room protocol alongside the native bridge',t=>{
+ const root=path.resolve(__dirname,'..'),temp=fs.mkdtempSync(path.join(tmpdir(),'apex-kart-pack-'));
+ t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+ const out=path.join(temp,'assets'),res=path.join(temp,'res');
+ execFileSync(process.execPath,[path.join(root,'android/pack.js'),out,res],{windowsHide:true});
+ const packed=file=>fs.readFileSync(path.join(out,file));
+ const html=packed('index.html').toString();
+ assert.match(html,/<html\b[^>]*data-android-app="true"/);
+ assert.doesNotMatch(html,/rel="manifest"/);
+ assert.match(html,/assets\/launch-art\.js[^]*assets\/launch-sound\.js[^]*assets\/launch\.js/);
+ assert.match(html,/<script src="native\.js"/);
+ assert.equal(packed('native.js').toString(),read('native.js'));
+ for(const file of ['launch.css','launch-art.js','launch-sound.js','launch.js','launch-flyby.wav',
+  'pwa.js','story.css','story.js','exhibition.js','app-nav.js','sim.js','peer.js']){
+  // An APK-only prefix in peer.js would make web and Android rooms invisible to each other.
+  assert.ok(packed('assets/'+file).equals(fs.readFileSync(path.join(root,'assets',file))),file);
+ }
+ const wav=packed('assets/launch-flyby.wav');
+ assert.equal(wav.toString('ascii',0,4),'RIFF');
+ assert.equal(wav.toString('ascii',8,12),'WAVE');
+ assert.ok(wav.length>44);
+ const app=packed('assets/app.js').toString();
+ assert.ok(app.includes("$('#invite').value=liveRoom"));
+ for(const file of ['app.js','board.js'])assert.match(packed('assets/'+file).toString(),/appassets\.androidplatform\.net/);
+ for(const file of ['server.js','board-store.js'])assert.equal(fs.existsSync(path.join(out,'assets',file)),false);
 });

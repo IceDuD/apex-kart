@@ -5,33 +5,26 @@ const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll
 const on=(s,fn)=>$(s).addEventListener('click',fn);
 const hero=$('.hero'),lobby=$('#lobby'),race=$('#race'),cover=$('#cover'),sound=window.KartSound;
 const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
-let scene=0,touchX;
+if(/Android/i.test(navigator.userAgent)&&!document.documentElement.dataset.androidApp){
+ $('#androidDownload').hidden=false;
+}
+let scene=0,touchX,touchY;
 function show(n){
  scene=(n+3)%3;
- hero.dataset.scene=scene;
+ hero.dataset.scene=scene;$('.pager b').textContent='0'+(scene+1);
  $$('.art img').forEach((e,i)=>e.classList.toggle('live',scene===i));
  $$('.dots button').forEach((e,i)=>e.setAttribute('aria-pressed',scene===i));
 }
-if(!reduced){
- document.querySelector('.heroTitle').animate([{opacity:0,transform:'translate(-50%,-34%)'},{opacity:1,transform:'translate(-50%,-50%)'}],{duration:780,easing:'cubic-bezier(.16,1,.3,1)'});
- const reveal=new IntersectionObserver(items=>items.forEach(e=>{
-  if(!e.isIntersecting)return;
-  e.target.animate([{opacity:0,translate:'0 30px'},{opacity:1,translate:'0 0'}],{duration:720,easing:'cubic-bezier(.2,.78,.23,1)'});
-  reveal.unobserve(e.target)
- }),{threshold:.09});
- $$('.copy,.sectionTitle,.vista,.duelIntro,.duelFilm,.duelBoard,.phoneRim,.guide h2,.guideBody,.finish>div').forEach(e=>reveal.observe(e));
-}
 on('.prev',()=>show(scene-1));on('.next',()=>show(scene+1));
 $$('.dots button').forEach((e,i)=>e.onclick=()=>show(i));
-hero.addEventListener('touchstart',e=>touchX=e.touches[0].clientX,{passive:true});
-hero.addEventListener('touchend',e=>{const d=touchX-e.changedTouches[0].clientX;if(Math.abs(d)>60)show(scene+Math.sign(d))},{passive:true});
-const anchors=$$('nav a');
-function navigation(){
- const pos=window.scrollY+innerHeight*.35;
- let cur=anchors.filter(a=>$(a.hash).offsetTop<pos).pop()||anchors[0];
- anchors.forEach(a=>a.classList.toggle('active',a===cur&&pos<$('#start').offsetTop))
-}
-addEventListener('scroll',navigation,{passive:true});navigation();
+hero.addEventListener('touchstart',e=>{
+ touchX=e.touches.length===1?e.touches[0].clientX:null;touchY=e.touches[0].clientY
+},{passive:true});
+hero.addEventListener('touchend',e=>{
+ const d=touchX-e.changedTouches[0].clientX;
+ if(touchX!=null&&Math.abs(d)>Math.max(52,Math.abs(touchY-e.changedTouches[0].clientY)*1.4))show(scene+Math.sign(d));
+ touchX=null
+},{passive:true});
 // The illustration shares default race controls but never sends inputs.
 const phoneKeys=$$('.phoneKeys button');
 function explainPad(key){
@@ -50,37 +43,95 @@ groups.forEach(g=>g.addEventListener('toggle',()=>{
 }));updateKeys(0);
 
 const carCanvas=$('#model3d');
-let studio,paint=0,rotation=.58,drag=null,velocity=0,lastScroll=0,inView=false;
+const carPin=carCanvas.closest('.pin');
+const touchStudio=matchMedia('(pointer:coarse)');
+let lastTurnPaint=-Infinity,turnTimer=0;
+let studio,studioBox,studioFrame=0,paint=0,rotation=.58,drag=null,velocity=0,inView=false,turn=0;
+// An observer can still report the reel's unpinned position after a fast
+// jump. The scroll animation knows which layers are actually on screen.
+const studioVisible=()=>carPin.style.opacity===''?inView:carPin.style.opacity!=='0';
+function prepareStudio(){
+ if(studio || (!inView && !studioVisible()) || !race.hidden || !carCanvas.isConnected)return;
+ try{studio=new RaceView(carCanvas,true)}
+ catch(e){$('.studio').classList.add('flat');$('.studio').innerHTML='<img src="assets/coast.webp" alt="APEX KART" style="width:100%;border-radius:22px">';$('.colors').hidden=true}
+}
 function paintStudio(){
- if(!inView || !race.hidden||!studio)return;
- studio.showcase(paint,rotation);
+ if(!race.hidden || !studioVisible())return;
+ prepareStudio();
+ studio?.showcase(paint,rotation+turn,.27,studioBox)
+}
+function queueStudio(){
+ if(studioFrame)return;
+ studioFrame=requestAnimationFrame(()=>{
+  studioFrame=0;
+  if(!race.hidden || !studioVisible()){velocity=0;return}
+  if(!drag && !reduced && Math.abs(velocity)>=.001){
+   rotation+=velocity*=.92;queueStudio()
+  }
+  paintStudio()
+ })
 }
 const appear=new IntersectionObserver(([entry])=>{
  inView=entry.isIntersecting;
- if(inView&&!studio)try{studio=new RaceView(carCanvas,true)}
- catch(e){$('.studio').innerHTML='<img src="assets/coast.webp" alt="APEX KART" style="width:100%;border-radius:22px">';$('.colors').hidden=true;return}
- paintStudio()
+ if(!inView)return;
+ if(!studio){
+  // Warm the mesh while the hero is stationary, never during the intro.
+  Promise.resolve(window.kartIntro).then(()=>{
+   if(window.requestIdleCallback)requestIdleCallback(prepareStudio,{timeout:900});
+   else setTimeout(prepareStudio,150)
+  })
+ }
+ queueStudio()
 },{rootMargin:'160px'});
 appear.observe(carCanvas);
-addEventListener('resize',paintStudio);
-addEventListener('scroll',()=>{
- const y=scrollY;
- if(inView&&!drag&&!reduced&&race.hidden){rotation+=(y-lastScroll)*.00035;paintStudio()}
- lastScroll=y
-},{passive:true});
+if(window.ResizeObserver){
+ new ResizeObserver(([entry])=>{
+  studioBox=entry.contentRect;
+  queueStudio()
+ }).observe(carCanvas)
+}else addEventListener('resize',queueStudio);
+carCanvas.addEventListener('showcaseTurn',e=>{
+ turn=e.detail;
+ // Only limit the auto-turn. Layer motion still follows every scroll frame,
+ // and grabbing the kart or choosing a paint colour always responds at once.
+ clearTimeout(turnTimer);
+ if(touchStudio.matches && !drag && turn!==0){
+  const now=performance.now(),remaining=32-(now-lastTurnPaint);
+  if(remaining>0){
+   turnTimer=setTimeout(queueStudio,remaining+12);
+   return
+  }
+  lastTurnPaint=now
+ }
+ if(!studioFrame)paintStudio()
+});
 $$('.colors button').forEach((b,i)=>b.onclick=()=>{
- paint=i;$('#paint').textContent=i?T('02　深海蓝','02　Ocean Blue'):T('01　赤焰红','01　Flame Red');$('.number').textContent=i?'02':'01';
+ paint=i;$('#karts').classList.toggle('ocean',!!i);$('#paint').textContent=i?T('02　深海蓝','02　Ocean Blue'):T('01　赤焰红','01　Flame Red');$('.number').textContent=i?'02':'01';
  $$('.colors button').forEach((v,k)=>v.setAttribute('aria-pressed',i===k));
  paintStudio();
 });
-carCanvas.onpointerdown=e=>{drag=e.clientX;velocity=0;carCanvas.setPointerCapture(e.pointerId)};
-carCanvas.onpointermove=e=>{if(drag===null)return;velocity=(drag-e.clientX)*.012;rotation+=velocity;drag=e.clientX;paintStudio()};
-carCanvas.onlostpointercapture=()=>{
+carCanvas.onpointerdown=e=>{
+ if(!e.isPrimary)return;
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
+ velocity=0;carCanvas.setPointerCapture(e.pointerId)
+};
+carCanvas.onpointermove=e=>{
+ if(!drag || drag.id!==e.pointerId)return;
+ const dx=drag.x-e.clientX;
+ if(!drag.moved){
+  if(Math.abs(dx)<5 || Math.abs(dx)<=Math.abs(e.clientY-drag.y))return;
+  drag.moved=true
+ }
+ velocity=dx*.012;rotation+=velocity;drag.x=e.clientX;queueStudio()
+};
+carCanvas.onpointerup=e=>{
+ if(drag?.id!==e.pointerId)return;
  drag=null;
- if(!reduced)requestAnimationFrame(function coast(){
-  if(drag!==null||Math.abs(velocity)<.001)return;
-  rotation+=velocity*=.92;paintStudio();requestAnimationFrame(coast)
- })
+ if(velocity)queueStudio()
+};
+carCanvas.onpointercancel=carCanvas.onlostpointercapture=e=>{
+ // Vertical scrolling cancels a pointer. It must not start a coast.
+ if(drag?.id===e.pointerId){drag=null;velocity=0}
 };
 carCanvas.onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();rotation+=e.key==='ArrowRight'?-.2:.2;paintStudio()}};
 const {time:duration,short,gap,best,Clock}=RaceTiming;
@@ -204,7 +255,7 @@ function chooseMap(n,save=false){
  const src=new URL(image+'.webp',document.querySelector('link[rel=stylesheet]').href).href;
  if(photo.src!==src&&!reduced)photo.animate([{opacity:.45,scale:1.035},{opacity:1,scale:1}],{duration:500,easing:'ease-out'});
  photo.src=src;photo.alt=name+T('赛道实景',' circuit');$('#lobbyImage').src=src;
- $('#trackTitle').textContent=name+T('。','.');$('#trackStory').innerHTML=story+'<br>'+tip;
+ $('#trackTitle').textContent=name;$('#trackStory').innerHTML=story+'<br>'+tip;
  $('#grade').textContent=grade;$('#distance').textContent=Math.round(Sim.length);
  $('#lobbyName').textContent=name;$('#lobbyMeta').textContent=grade+'　·　'+(Sim.length/1000).toFixed(3)+' km';
  cutCue.hidden=true;
@@ -264,10 +315,17 @@ const coarseInput=matchMedia('(pointer:coarse)');
 let suspended=false;
 // Buffer distinct presses between animation frames without repeating a held key.
 let boostPresses=0;
-function queueTap(wasBoosting){
+function queueTap(wasBoosting,pointerId){
  if(!practice())return;
- if(active('reset'))taps.add('reset');
- if(!wasBoosting&&active('boost'))boostPresses=Math.min(Sim.boostCapacity,boostPresses+1)
+ // Numeric IDs expire with the next physics tick. Until then a system
+ // cancellation may withdraw that finger's press, but not a completed tap.
+ if(pointerId===undefined){
+  if(Bindings.active('reset',keys))taps.add('reset')
+ }else if(pointers.get(pointerId)?.dataset.key==='reset')taps.add(pointerId);
+ if(!wasBoosting&&active('boost')&&boostPresses<Sim.boostCapacity){
+  boostPresses++;
+  if(pointerId!==undefined)taps.add(pointerId)
+ }
 }
 const active=k=>taps.has(k)||touchKeys.has(k)||Bindings.active(k,keys);
 function controls(){
@@ -277,6 +335,11 @@ function controls(){
  return {gas,brake,steer:+active('right')-active('left'),drift:active('drift'),boost:active('boost'),reset}
 }
 const keyLabel=k=>Bindings.label(k);
+function resetPrompt(wrong){
+ if(coarseInput.matches)return wrong?T('方向错误 · 轻触回正','Wrong way · Tap Reset'):T('轻触回正，回到赛道','Tap Reset to return to the track');
+ const key=keyLabel('reset');
+ return wrong?T('方向错误 · 按 ','Wrong way · Press ')+key+T(' 回正',' to reset'):T('按 ','Press ')+key+T(' 回到赛道',' to return to the track')
+}
 function updateKeysUI(){
  for(const button of $$('[data-bind]')){
   const caption=button.querySelector('span')||button;
@@ -361,7 +424,7 @@ for(const name of ['contextmenu','selectstart','dragstart'])
 pad.addEventListener('touchstart',e=>{
  if(e.target.closest('[data-key]')&&e.cancelable)e.preventDefault()
 },{passive:false});
-function readPad(){
+function readPad(pointerId){
  const wasBoosting=active('boost');
  touchKeys.clear();
  for(const button of pointers.values()){
@@ -370,10 +433,18 @@ function readPad(){
   touchKeys.add(key)
  }
  for(const b of padButtons)b.classList.toggle('down',touchKeys.has(b.dataset.key));
- queueTap(wasBoosting);sendInput()
+ if(pointerId!==undefined)queueTap(wasBoosting,pointerId);
+ sendInput()
 }
 function releasePad(e){
- if(pointers.delete(e.pointerId))readPad()
+ const button=pointers.get(e.pointerId);
+ if(!button)return;
+ if(taps.delete(e.pointerId)){
+  if(e.type==='pointercancel'){
+   if(button.dataset.key==='boost')boostPresses--
+  }else if(button.dataset.key==='reset')taps.add('reset')
+ }
+ pointers.delete(e.pointerId);readPad()
 }
 for(const b of padButtons){
  b.onpointerdown=e=>{
@@ -382,7 +453,7 @@ for(const b of padButtons){
   if(b.hasPointerCapture?.(e.pointerId)===false){
    try{b.setPointerCapture(e.pointerId)}catch{}
   }
-  pointers.set(e.pointerId,b);readPad()
+  pointers.set(e.pointerId,b);readPad(e.pointerId)
  };
  b.onpointermove=e=>{
   const key=pointers.get(e.pointerId)?.dataset.key;
@@ -599,7 +670,7 @@ function start(mode,s){
  if(mode==='tour')for(let i=0;i<160;i++)autoDrive();
  lastPacket=performance.now();lastSent=0;acc=0;
  sync=mode==='online'?new KartSync(Sim,player,state,lastPacket):null;
- view.reset();sound.start();sound.mute(muted);last=performance.now();
+ view.reset();lastHud=-Infinity;sound.start();sound.mute(muted);last=performance.now();
  loop(last)
 }
 function stop(toLobby=false){
@@ -851,9 +922,15 @@ function updateNitro(c){
  setText(fuelLabel,fuel);
  setText(boostInfo,info)
 }
-function updateHud(){
+let lastHud=-Infinity;
+function updateHud(now){
  const c=state.cars[player],o=state.cars[1-player],t=state.time,trial=phase==='trial';
  chronos.update(state);
+ // Keep split detection and input at full cadence. Only pace DOM/SVG writes.
+ if(view.touchRace&&now!==undefined&&c.finish==null){
+  if(now-lastHud<32)return false;
+  lastHud=now;
+ }
  if(o){
   const ranked=sync?.snapshot.cars||state.cars;
   setText($('#rank'),ahead(ranked[player],ranked[1-player])?1:2)
@@ -889,8 +966,7 @@ function updateHud(){
  const wrong=Math.cos(c.angle-Sim.at(c.progress).angle)<-.15;
  const onStrip=c.finish==null&&Sim.boostingInLane(c);
  if(cutCue.hidden===onStrip)cutCue.hidden=!onStrip;
- const reset=keyLabel('reset');
- setText($('#alert'),c.finish!==null?T('已冲线 · 等待对手','Finished · Waiting for rival'):o?.finish&&phase==='online'?T('剩余 ','Time left · ')+Math.max(0,Math.ceil(20+o.finish-t))+T(' 秒',' s'):c.phased>0?T('虚化中 · 氮气和回正已锁定','Phased · Nitro and Reset locked'):wrong?T('方向错误 · 按 ','Wrong way · Press ')+reset+T(' 回正',' to reset'):c.stuck>1.4?T('按 ','Press ')+reset+T(' 回到赛道',' to return to the track'):c.invalid?T('本圈无效 · 下一圈恢复计时','Invalid lap · Timing resumes next lap'):trial&&c.startTime===null?T('驶过起点开始计时','Cross the line to start the clock'):t<-.15?(player?T('你驾驶 02 蓝车','You drive 02 · Blue'):T('你驾驶 01 红车','You drive 01 · Red')):'');
+ setText($('#alert'),c.finish!==null?T('已冲线 · 等待对手','Finished · Waiting for rival'):o?.finish&&phase==='online'?T('剩余 ','Time left · ')+Math.max(0,Math.ceil(20+o.finish-t))+T(' 秒',' s'):c.phased>0?T('虚化中 · 氮气和回正已锁定','Phased · Nitro and Reset locked'):wrong||c.stuck>1.4?resetPrompt(wrong):c.invalid?T('本圈无效 · 下一圈恢复计时','Invalid lap · Timing resumes next lap'):trial&&c.startTime===null?T('驶过起点开始计时','Cross the line to start the clock'):t<-.15?(player?T('你驾驶 02 蓝车','You drive 02 · Blue'):T('你驾驶 01 红车','You drive 01 · Red')):'');
  // Separate the two dots slightly when the cars run side by side.
  let dx=0,dz=0;
  if(o){
@@ -927,20 +1003,21 @@ function loop(now){
    if(phase==='solo'&&state.cars[0].finish!==null&&opponentDone())break;
   }
  }
- let shot=0;
+ let shot=0,paintHud=true;
  if(phase==='demo'||phase==='tour'){
   if(state.cars[0].progress>=Sim.length){state=Sim.create();state.time=0;view.reset()}
   shot=phase==='tour'?4:[1,0,2,0,3,4,0,1][Math.floor(state.time/4.1)%8];
  }else if(phase==='solo'&&state.cars[0].finish!==null&&!opponentDone()){
   followAI();shot=5
- }else updateHud();
+ }else paintHud=updateHud(now)!==false;
  const ghost=showGhost&&trialTape?trialTape.sample(state):null;
- if(trialTape){
+ if(trialTape&&paintHud){
   dots[1].style.display=ghost?'':'none';
   if(ghost){dots[1].setAttribute('cx',104-ghost.x);dots[1].setAttribute('cy',-ghost.z)}
  }
  const focus=watchingAI?1:player;
- view.race(state,focus,dt,shot,ghost);sound.update(state,focus,dt);
+ if(phase==='online'||practice())view.liveFrame(dt);
+ view.race(state,focus,dt,shot,ghost);sound.update(state,focus,dt,player);
  if(phase==='solo'&&state.cars[0].finish!==null&&opponentDone())return finish();
  anim=requestAnimationFrame(loop)
 }

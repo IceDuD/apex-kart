@@ -2,7 +2,7 @@
 
 // Bump for every release, including changes to unversioned art or scripts.
 // Waiting workers activate after all tabs finish, never during a race.
-const BUILD='20261226-mobile-pwa-3';
+const BUILD='20261227-endurance-1';
 const root=new URL(self.registration.scope);
 const prefix='apex-kart:shell:'+root.pathname+':';
 const release=prefix+BUILD;
@@ -10,10 +10,10 @@ const files=new Set([
   'manifest.webmanifest',
   ...[
     'mark.svg','apple-touch-icon.png','icon-192.png','icon-512.png',
-    'style.css','race.css','review.css','board.css','touch.css','pwa.css',
+    'style.css','story.css','story.js','sprint.webp','sprint-tall.webp','race.css','review.css','board.css','touch.css','pwa.css',
     'lang.js','rivals.js','sim.js','karts.js','island.js','road.js','render.js','sound.js',
     'worlds.js','bindings.js','touch-layout.js','touch.js','timing.js','tape.js','review.js',
-    'match.js','netplay.js','peer.js','portable.js','friends.js','board.js','duel.js','app.js','pwa.js','app-nav.js','launch.css','launch.js',
+    'match.js','netplay.js','peer.js','portable.js','friends.js','board.js','exhibition.js','duel.js','app.js','pwa.js','app-nav.js','launch.css','launch.js','launch-art.js','launch-sound.js','launch-flyby.wav',
     // The track picker loads additional scenery on demand.
     'alpine.webp','canyon.webp','circuit.webp','coast.webp','dusk.webp','neon.webp','sunset.webp',
     'duel.webp','grid.webp'
@@ -41,7 +41,7 @@ async function readStatic(url){
   const mime=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
   const ext=new URL(url).pathname.split('.').pop();
   const types={js:['text/javascript','application/javascript','application/x-javascript'],
-    css:['text/css'],webp:['image/webp'],png:['image/png'],svg:['image/svg+xml']};
+    css:['text/css'],wav:['audio/wav','audio/x-wav','audio/wave','audio/vnd.wave'],webp:['image/webp'],png:['image/png'],svg:['image/svg+xml']};
   if(response.status!==200||response.redirected||response.type==='opaque')throw Error('Failed to fetch '+url);
   if(ext==='webmanifest'){
     if(!(await response.clone().json()).start_url)throw Error('Invalid game manifest');

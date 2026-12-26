@@ -24,7 +24,7 @@ test('install metadata resolves under both the preview origin and a project subp
  assert.ok(html.indexOf('assets/pwa.js')>html.indexOf('assets/app.js'))
 });
 
-function simulate({standalone=false,app=false,query='',dialogOpen=false,complete=true,offline=false,enabled=true,intro,english=false,
+function simulate({standalone=false,app=false,query='',dialogOpen=false,complete=true,offline=false,enabled=true,intro,english=false,navType='navigate',
  userAgent='Safari',platform='MacIntel',maxTouchPoints=5,secure=true,apk=false,storage=new Map()}={}){
  const scope='https://example.test/track/',events={},els={};
  const element=(tag='')=>({
@@ -51,7 +51,11 @@ function simulate({standalone=false,app=false,query='',dialogOpen=false,complete
  if(enabled)navigator.serviceWorker={getRegistration:async()=>{workerChecks++;return reg},ready:Promise.resolve(reg)};
  const localStorage={getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)};
  const addEventListener=(k,fn)=>events[k]=fn;
- const ctx={localStorage,window:{kartIntro:intro,kartT:(z,e)=>english?e:z,isSecureContext:secure,addEventListener},document:{
+ const scrolls=[];
+ const ctx={localStorage,window:{kartIntro:intro,kartT:(z,e)=>english?e:z,isSecureContext:secure,addEventListener,
+  performance:{getEntriesByType:()=>[{type:navType}]},scrollY:375,
+  scrollTo({top,left,behavior}){scrolls.push({top,left,behavior});this.scrollY=top}
+ },document:{
   querySelector:s=>s==='dialog[open]'?Object.values(els).find(el=>el.open)||null:$(s),
   addEventListener,documentElement:$('html'),createElement:element,
   createElementNS:(namespaceURI,tag)=>Object.assign(element(tag),{namespaceURI})
@@ -59,38 +63,63 @@ function simulate({standalone=false,app=false,query='',dialogOpen=false,complete
  matchMedia:q=>({matches:app&&q==='(display-mode: standalone)'})};
  vm.runInNewContext(code,ctx);
  events.DOMContentLoaded?.();
- return {events,$,messages,navigator,get launches(){return launches},get workerChecks(){return workerChecks}}
+ return {events,$,messages,navigator,scrolls,window:ctx.window,get launches(){return launches},get workerChecks(){return workerChecks}}
 }
-const settle=()=>new Promise(resolve=>setTimeout(resolve,20));
-test('standalone opens setup once, respecting invitations, leaderboards and ordinary tab visits',async()=>{
- for(const [options,opens] of [[{},0],[{app:true},1],[{standalone:true},1],[{query:'?launch=app'},1],
-   [{standalone:true,query:'?room=123456',dialogOpen:true},0],[{app:true,dialogOpen:true,query:'?board=race&track=0'},0]]){
-  assert.equal(simulate(options).launches,opens)
+// The two MessageChannel replies may straddle a timer tick under load.
+async function settle($){
+ const deadline=Date.now()+2000;
+ while($('html').dataset.appState==='loading'){
+  if(Date.now()>deadline)assert.fail('Worker did not finish preparing the offline cache');
+  await new Promise(resolve=>setTimeout(resolve,5))
  }
- await settle()
+}
+const atTop=[{left:0,top:0,behavior:'instant'}];
+test('fresh installed launches show the home hero and never open setup',()=>{
+ for(const options of [{standalone:true},{app:true,query:'?launch=app'},{apk:true}]){
+  const page=simulate({...options,enabled:false});
+  assert.equal(page.launches,0);
+  assert.equal(page.$('#lobby').open,false);
+  assert.deepEqual(page.scrolls,atTop)
+ }
 });
 
-test('setup waits for the intro and rechecks dialogs and active races before launching',async()=>{
+test('tabs, deep links and restored sessions keep their own destination',()=>{
+ for(const options of [{},{query:'?launch=app'},{app:true,dialogOpen:true},
+   ...['?room=123456','?board=race&track=0','?setup=online','?lang=en','#tracks'].map(query=>({standalone:true,query})),
+   ...['reload','back_forward'].map(navType=>({standalone:true,navType}))]){
+  const page=simulate({...options,enabled:false});
+  assert.equal(page.launches,0);
+  assert.deepEqual(page.scrolls,[])
+ }
+});
+
+test('intro completion respects dialogs, active races and manual scrolling',async()=>{
  let finish;
  const intro=new Promise(resolve=>{finish=resolve});
  const launch=()=>simulate({intro,app:true,enabled:false});
- const idle=launch(),dialog=launch(),race=launch(),lobby=launch();
- for(const page of [idle,dialog,race,lobby])assert.equal(page.launches,0);
+ const idle=launch(),dialog=launch(),race=launch(),lobby=launch(),scrolled=launch();
+ assert.deepEqual(idle.scrolls,[]);
  dialog.$('#appPanel').showModal();
  race.$('#race').hidden=false;
  lobby.$('#lobby').showModal();
+ scrolled.window.scrollY=640;
  finish();await intro;
- assert.equal(idle.launches,1);
- for(const page of [dialog,race,lobby])assert.equal(page.launches,0);
+ assert.deepEqual(idle.scrolls,atTop);
+ assert.equal(idle.launches,0);
+ for(const page of [dialog,race,lobby,scrolled]){
+  assert.equal(page.launches,0);
+  assert.deepEqual(page.scrolls,[])
+ }
  const failed=simulate({intro:Promise.reject(Error('intro unavailable')),apk:true});
  await Promise.resolve();
- assert.equal(failed.launches,1)
+ assert.equal(failed.launches,0);
+ assert.deepEqual(failed.scrolls,atTop)
 });
 
 test('missing assets are repaired silently on launch, without opening a dialog',async()=>{
  const {$,messages}=simulate({standalone:true,complete:false});
  assert.equal($('html').dataset.appState,'loading');
- await settle();
+ await settle($);
  assert.deepEqual(messages,['CHECK_OFFLINE','REPAIR_OFFLINE']);
  assert.equal($('html').dataset.appState,'ready');
  assert.ok(!$('#appPanel').open);
@@ -99,27 +128,28 @@ test('missing assets are repaired silently on launch, without opening a dialog',
 
 test('a cache gap detected offline is repaired automatically after reconnecting',async()=>{
  const {$,messages,navigator,events}=simulate({standalone:true,offline:true,complete:false});
- await settle();
+ await settle($);
  assert.deepEqual(messages,['CHECK_OFFLINE']);
  assert.equal($('html').dataset.appState,'missing');
  assert.equal($('#offlineNotice').hidden,false);
  navigator.onLine=true;
  events.online();
- await settle();
+ await settle($);
  assert.deepEqual(messages,['CHECK_OFFLINE','CHECK_OFFLINE','REPAIR_OFFLINE']);
  assert.equal($('html').dataset.appState,'ready');
  assert.equal($('#offlineNotice').hidden,true);
  assert.ok(!$('#appPanel').open)
 });
 
-test('the installed lobby opens offline even without worker support and keeps multiplayer labelled',async()=>{
+test('the installed homepage opens offline even without worker support and keeps multiplayer labelled',async()=>{
  const normal=simulate({standalone:true,offline:true});
  const denied=simulate({standalone:true,offline:true,enabled:false});
- await settle();
+ await settle(normal.$);
  assert.equal(normal.$('#offlineNotice').hidden,false);
  assert.equal(normal.$('html').dataset.appState,'ready');
  assert.equal(denied.$('html').dataset.appState,'unsupported');
- assert.equal(denied.launches,1)
+ assert.equal(denied.launches,0);
+ assert.deepEqual(denied.scrolls,atTop)
 });
 
 const iphone={platform:'iPhone',userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) Mobile Safari'};
@@ -149,6 +179,7 @@ test('Home Screen instructions pair two distinct SVG icons with localized action
   const {$}=simulate({...ipad,english,enabled:false});
   $('#iosHow').onclick();
   const [share,add,confirm]=$('#appSteps').children;
+  assert.match($('#appIntro').textContent,english?/full screen/:/全屏/);
   assert.match(share.textContent,english?/Share/:/分享/);
   assert.match(add.textContent,english?/Add to Home Screen/:/添加到主屏幕/);
   assert.match(confirm.textContent,english?/Open as Web App/:/作为网页 App 打开/);
@@ -219,9 +250,10 @@ test('app launches hide installation steps and remember shared installation evid
  assert.equal(tab.$('#iosHint').hidden,true)
 });
 
-test('the Android APK goes to setup without install prompts or service worker downloads',()=>{
+test('the Android APK shows the homepage without install prompts or service worker downloads',()=>{
  const apk=simulate({...android,apk:true,offline:true});
- assert.equal(apk.launches,1);
+ assert.equal(apk.launches,0);
+ assert.deepEqual(apk.scrolls,atTop);
  assert.equal(apk.$('#iosHint').hidden,true);
  assert.ok(!apk.$('#appPanel').open);
  assert.equal(apk.$('html').dataset.appState,'ready');

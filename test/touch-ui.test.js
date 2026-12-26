@@ -120,7 +120,7 @@ test('sliding a steering finger cannot reset or cancel a second finger drifting'
  const button=key=>buttons.find(b=>b.dataset.key===key);
  const touchKeys=new Set(),listeners={};
  let hit;
- const ctx={touchKeys,pointers:new Map(),active:key=>touchKeys.has(key),$:()=>({addEventListener(){}}),
+ const ctx={touchKeys,taps:new Set(),pointers:new Map(),active:key=>touchKeys.has(key),$:()=>({addEventListener(){}}),
   $$:()=>buttons,coarseInput:{},race:{addEventListener(){}},cover:{hidden:true},paused:false,suspended:false,
   addEventListener:(key,fn)=>listeners[key]=fn,document:{elementFromPoint:()=>({closest:()=>button(hit)})},
   queueTap(){},sendInput(){}};
@@ -135,4 +135,57 @@ test('sliding a steering finger cannot reset or cancel a second finger drifting'
  assert.deepEqual([...touchKeys],['drift']);
  listeners.pointerup(event(2));
  assert.equal(touchKeys.size,0)
+});
+
+test('touch recovery prompts use the on-screen control, keyboard prompts follow remapping',()=>{
+ for(const english of [false,true]){
+  const ctx={T:(zh,en)=>english?en:zh,coarseInput:{matches:true},Bindings:{label:()=> 'F'}};
+  vm.runInNewContext(section('const keyLabel=', 'function updateKeysUI()'),ctx);
+  for(const wrong of [false,true]){
+   ctx.coarseInput.matches=true;
+   assert.match(ctx.resetPrompt(wrong),english?/Tap Reset/:/轻触回正/);
+   ctx.coarseInput.matches=false;
+   assert.match(ctx.resetPrompt(wrong),english?/Press F/:/按 F/)
+  }
+ }
+});
+
+test('pointer cancellation withdraws only an unconsumed local tap',()=>{
+ const buttons=L.keys.map(key=>({...element({key}),getAttribute:()=>null})),listeners={};
+ const ctx={Sim:require('../assets/sim.js'),matchMedia:()=>({matches:true}),
+  practice:()=>true,Bindings:{active:(key,keys)=>keys.has(key)},TouchControls:{autoGas:()=>true},
+  $:()=>({addEventListener(){}}),$$:()=>buttons,race:{addEventListener(){}},cover:{hidden:true},
+  paused:false,addEventListener:(key,fn)=>listeners[key]=fn,document:{hidden:false},sendInput(){}};
+ vm.runInNewContext(section('const keys=new Set()', 'const keyLabel=')+
+  section("const pad=$('#hud .touch');",'function panel(')+`
+  this.poll=()=>{const input={...controls(),boostPresses};boostPresses=0;taps.clear();return input};
+  this.pressReset=()=>{keys.add('reset');queueTap(false);keys.clear()};`,ctx);
+ const down=(key,pointerId)=>buttons.find(b=>b.dataset.key===key).onpointerdown({button:0,pointerId,preventDefault(){}});
+ const cancel=pointerId=>listeners.pointercancel({type:'pointercancel',pointerId});
+ const up=pointerId=>listeners.pointerup({type:'pointerup',pointerId});
+ down('left',1);down('boost',2);down('reset',3);
+ cancel(2);cancel(3);
+ const cancelled=ctx.poll();
+ assert.equal(cancelled.steer,-1);
+ assert.equal(cancelled.reset,false);
+ assert.equal(cancelled.boostPresses,0);
+ down('boost',2);up(2);down('boost',2);cancel(2);
+ down('reset',3);up(3);down('reset',3);cancel(3);
+ const quick=ctx.poll();
+ assert.equal(quick.boostPresses,1);
+ assert.equal(quick.reset,true);
+ down('boost',2);down('reset',3);
+ const held=ctx.poll();
+ assert.equal(held.boostPresses,1);
+ assert.equal(held.reset,true);
+ cancel(2);cancel(3);up(1);
+ assert.equal(ctx.poll().boostPresses,0);
+ ctx.pressReset();down('reset',3);cancel(3);
+ assert.equal(ctx.poll().reset,true);
+ assert.equal(ctx.poll().reset,false);
+ ctx.practice=()=>false;
+ down('boost',2);down('reset',3);cancel(2);cancel(3);
+ const online=ctx.poll();
+ assert.equal(online.boostPresses,0);
+ assert.equal(online.reset,false)
 });

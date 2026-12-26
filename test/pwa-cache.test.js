@@ -6,7 +6,7 @@ const root=path.join(__dirname,'..');
 const source=fs.readFileSync(path.join(root,'sw.js'),'utf8');
 const page=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const mime={html:'text/html; charset=utf-8',css:'text/css',js:'text/javascript',
-  webmanifest:'application/manifest+json',png:'image/png',webp:'image/webp',svg:'image/svg+xml'};
+  webmanifest:'application/manifest+json',png:'image/png',wav:'audio/wav',webp:'image/webp',svg:'image/svg+xml'};
 
 // Simulate the service worker lifecycle without a running server or browser.
 function worker(scope,stores=new Map(),failure=''){

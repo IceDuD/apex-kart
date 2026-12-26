@@ -218,7 +218,7 @@ function illustrate(container,pick){
  container.append(group);
  const rescale=()=>group.style.transform='scale('+container.clientWidth/844+')';
  if(window.ResizeObserver)new ResizeObserver(rescale).observe(container);
- window.addEventListener('resize',rescale);
+ else window.addEventListener('resize',rescale);
  rescale()
 }
 window.TouchControls={illustrate,open,isOpen:()=>panel.open,close:()=>{if(panel.open)panel.close()},

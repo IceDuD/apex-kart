@@ -1,12 +1,14 @@
 # APEX KART · Android 体验版
 
-[下载 ApexKart-Mobile.apk](https://github.com/IceDuD/apex-kart/raw/refs/heads/feature/mobile-controls/downloads/ApexKart-Mobile.apk) · 0.1.1 · Android 8.0 及以上
+[下载 ApexKart-Mobile.apk](https://github.com/IceDuD/apex-kart/raw/refs/heads/feature/mobile-controls/downloads/ApexKart-Mobile.apk) · 0.1.2 · Android 8.0 及以上
 
-本版让赛道画面铺到挖孔两侧，触控键随横屏方向避让摄像头。冷启动时可轻点跳过起跑灯动画。大厅的触控布局入口位于关闭按钮左侧。
+冷启动时，五盏起跑灯依次亮起，引擎声和赛车掠过的音效随动画播放。轻点画面可跳过动画，点扬声器图标可切换静音。开屏结束后停在横屏首页顶部，点「进入游戏」打开发车大厅。
 
-支持 WebGL 2 的手机和新版 Android System WebView。打开后横屏进入大厅，四条赛道、人机和计时赛可离线玩。双人联机需要网络，两台设备都用体验版，通过六位房间号加入。浏览器里的纪录和键位保存在浏览器中，排行榜和影子可手动导入。
+请使用支持 WebGL 2 的手机，并将 Android System WebView 更新到最新版本。四条赛道的人机对战和单人计时赛均可离线玩。联网后，可通过六位房间号与同版本的网页版或安卓玩家联机。
 
-应用使用沉浸式横屏，按住游戏画面不会弹出 WebView 长按菜单。系统导航、双指识屏等由系统接管的手势仍可能响应。遇到误触，可以先在键位设置中把按钮往内移，或在手机的游戏工具箱里调整防误触选项。
+**从 0.1.1 更新**时，直接打开新版 APK，按系统提示覆盖安装即可保留本地记录和触控布局。请勿先卸载旧版。应用和浏览器各自保存记录和键位，排行榜和影子可通过文件导入。
+
+应用使用沉浸式横屏，触控键随横屏方向避让摄像头。按住游戏画面不会弹出 WebView 长按菜单，系统导航、双指识屏等手势仍可能响应。遇到误触，可以在大厅点「触控布局」把按钮往内移，或在手机的游戏工具箱里调整防误触选项。
 
 APK 只声明网络权限。导入与导出使用系统选取器，保存时自行选择目的地。体验版的包名为 `io.github.icedud.apexkart.mobile`。
 
@@ -14,9 +16,11 @@ APK 只声明网络权限。导入与导出使用系统选取器，保存时自�
 
 Use JDK 17, Gradle 9.4.1, Android SDK 36 with Build Tools 36.0.0 and Node.js 22.6+. From the repository root run `gradle -p android assembleRelease`. The Gradle task bundles the web assets before packaging and writes the unsigned build to `android/build/outputs/apk/release/`.
 
-Use the SDK's `apksigner sign` with your own external keystore, then run `apksigner verify --verbose --print-certs` on the signed APK. Keep all keys and credentials outside this repository. For updates, increment versionCode and sign with the same test identity. Run `node --test` and `node tools/verify.js` for the project checks.
+For in-place updates, keep the application ID and signing certificate unchanged and increment `versionCode` (3 for 0.1.2). Sign with the original external keystore using the SDK's `apksigner sign`. Run `apksigner verify --verbose --print-certs` on the signed APK and compare the certificate fingerprint below before distribution. Keep all keys and credentials outside this repository.
 
-## 0.1.1 verification
+Run `node --test test/android.test.js` to check the web bundle and Android integration without the Android SDK. Run `node --test` and `node tools/verify.js` for the project checks.
 
-- APK SHA-256 `cc1df05032a3a85678921849006aeea4a1a950b26c0e7982d0e1209f3722adda`
+## 0.1.2 verification
+
+- APK SHA-256 `6abd6096b55e5f1c202a190f8325d98627cc1466dad6dd026cd703e4ad1bd0ab`
 - Signing certificate SHA-256 `f5e27ef9e0fe9399cd678ad7101227a6796d19e01b7714c737da310d7fc72bc1`

@@ -71,6 +71,9 @@ public final class KartActivity extends Activity {
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setSupportZoom(false);
+        // The bundled intro schedules its engine and fly-by on one audio clock.
+        // The game's own saved mute setting still decides whether to play.
+        settings.setMediaPlaybackRequiresUserGesture(false);
         game.setOverScrollMode(View.OVER_SCROLL_NEVER);
         game.setHapticFeedbackEnabled(false);
         // Suppress WebView's long-press affordances in play. Keep text editing.
@@ -129,9 +132,11 @@ public final class KartActivity extends Activity {
             else if (path.endsWith(".svg")) mime = "image/svg+xml";
             else if (path.endsWith(".png")) mime = "image/png";
             else if (path.endsWith(".webp")) mime = "image/webp";
+            else if (path.endsWith(".wav")) mime = "audio/wav";
             else return missing();
             try {
-                return new WebResourceResponse(mime, mime.startsWith("image/") ? null : "UTF-8", 200, "OK",
+                String encoding = mime.startsWith("image/") || mime.startsWith("audio/") ? null : "UTF-8";
+                return new WebResourceResponse(mime, encoding, 200, "OK",
                     Collections.singletonMap("Cache-Control", "no-store"), getAssets().open(path.substring(1)));
             } catch (IOException e) { return missing(); }
         }

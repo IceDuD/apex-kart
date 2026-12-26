@@ -12,19 +12,40 @@ const short=t=>Number.isFinite(t)?(ms(t)/1000).toFixed(3):'—';
 const gap=d=>Number.isFinite(d)?(d>0?'+':d<0?'−':'±')+short(Math.abs(d)):'';
 const key=id=>'apex.trial.v2.'+(id>=2?globalThis.Sim.forTrack(id).recordId:id);
 const valid=a=>Array.isArray(a)&&a.length===3&&a.every(t=>Number.isFinite(t)&&t>0);
-const store=new Map();
+// Keep only failed writes. A readable but full store can still contain a
+// slower lap, or another tab may have set a faster lap in the meantime.
+const pending=new Map();
 function best(id){
- let data=store.get(id)||null;
- try{const r=JSON.parse(localStorage.getItem(key(id)));if(r&&Number.isFinite(r.lap)&&r.lap>0&&valid(r.splits)&&valid(r.optimal))data=r}catch{}
- return data;
+ const local=pending.get(id);
+ try{
+  const raw=localStorage.getItem(key(id));
+  if(raw===null&&local?.hadSaved){
+   // A previously present record was explicitly cleared.
+   pending.delete(id);
+   return null
+  }
+  const r=JSON.parse(raw);
+  if(r&&Number.isFinite(r.lap)&&r.lap>0&&valid(r.splits)&&valid(r.optimal)){
+   if(!local)return r;
+   local.hadSaved=true;
+   const fastest=ms(local.record.lap)<ms(r.lap)?local.record:r;
+   return {lap:fastest.lap,splits:fastest.splits,
+    optimal:r.optimal.map((v,i)=>Math.min(v,local.record.optimal[i]))}
+  }
+ }catch{}
+ return local?.record||null;
 }
 function save(id,lap,splits){
  const prev=best(id);
  const faster=!prev||ms(lap)<ms(prev.lap);
  const record={lap:faster?lap:prev.lap,splits:faster?splits:prev.splits,
   optimal:splits.map((v,i)=>Math.min(v,prev?.optimal[i]??inf))};
- store.set(id,record);
- try{localStorage.setItem(key(id),JSON.stringify(record))}catch{}
+ try{
+  localStorage.setItem(key(id),JSON.stringify(record));
+  pending.delete(id)
+ }catch{
+  pending.set(id,{record,hadSaved:pending.get(id)?.hadSaved??!!prev})
+ }
  return faster
 }
 // A legacy global unlock cannot tell us which track was won. Store victories

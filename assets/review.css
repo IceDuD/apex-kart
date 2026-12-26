@@ -182,6 +182,9 @@
 #replayLap{display:flex;align-items:center;gap:10px;max-width:55%;line-height:1.3}
 #replayLap bdi{overflow:hidden;text-overflow:ellipsis}
 #replayLap strong{font-variant-numeric:tabular-nums;color:#95e9ff;padding-left:10px;border-left:1px solid #ffffff4d}
+#replayPanel.touchDemo :is(#replayBack,.replayShots,.replayDock,.replayZoom,#dualNote,.replayCar,#rateMenu){
+ -webkit-backdrop-filter:none;backdrop-filter:none;background:#09152ce3
+}
 .replayDock{width:min(920px,89%);z-index:1}
 #toolbar #replayExport .ico{width:19px;height:19px}
 #replayPanel #replayDetails{gap:7px;padding:0 16px;background:#def5ff;color:#11293e;flex:none}

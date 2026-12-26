@@ -7,6 +7,7 @@
 <p align="center">
   <a href="https://icedud.github.io/apex-kart/?lang=zh#start"><strong>▶ 进入游戏</strong></a>
   &nbsp; &nbsp; <a href="https://icedud.github.io/apex-kart/?lang=zh">浏览官网</a>
+  &nbsp; &nbsp; <a href="https://github.com/IceDuD/apex-kart/raw/refs/heads/feature/mobile-controls/downloads/ApexKart-Mobile.apk">Android 体验版 0.1.2</a>
 </p>
 
 <a href="https://icedud.github.io/apex-kart/?lang=zh#start"><img src="./docs/race.webp" width="100%" alt="APEX KART 实机竞速画面，点击前往游戏入口"></a>
@@ -124,5 +125,5 @@
 欢迎把[游戏链接](https://icedud.github.io/apex-kart/)发给朋友。个人试玩和好友私下开房都可以。项目代码公开可读，公开架设副本、再分发或商用需另行授权。详见[试玩许可](./LICENSE.md)。
 
 <p align="center"><sub>© 2026 IceDuD　·　网页版双人联机使用 <a href="https://github.com/peers/peerjs/blob/master/LICENSE">PeerJS 1.5.5</a>，感谢 PeerJS 社区。</sub></p>
-**从主屏幕开跑**　在 iPhone 或 iPad 上用 Safari 打开游戏，点「分享」→「添加到主屏幕」。如有「作为网页 App 打开」选项，请保持开启。从新图标启动即可直达发车大厅。首次启动请联网，等大厅显示「可离线游玩」后再断网，四条赛道均支持人机对战与单人计时。双人对战仍需联网。浏览器和主屏幕应用的本地记录可能分开保存。
+**从主屏幕开跑**　在 iPhone 或 iPad 上用 Safari 打开游戏，点「分享」→「添加到主屏幕」。如有「作为网页 App 打开」选项，请保持开启。从主屏幕打开后，轻点「进入游戏」前往发车大厅。首次启动时请保持联网，资源缓存完成后，四条赛道都可以离线进行人机对战和单人计时。双人对战仍需联网。浏览器和主屏幕应用的本地记录可能分开保存。
 

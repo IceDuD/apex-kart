@@ -56,6 +56,11 @@ class Mesh{
   const n=norm(cross(sub(b,a),sub(c,a)));this.smooth(a,b,c,n,n,n,col)
  }
  quad(a,b,c,d,col){this.tri(a,b,c,col);this.tri(c,d,a,col)}
+ // Positions stay fixed as rubber fades. Reuse both face normals for its lifetime.
+ skid(t,col){
+  const [,a,b,c,d,n,m]=t;
+  this.smooth(a,b,c,n,n,n,col);this.smooth(c,d,a,m,m,m,col)
+ }
  box(x,y,z,w,h,d,col,rx=0,ry=0,rz=0){
   const p=Array.from({length:8},(_,i)=>{
    const a=(i&1?.5:-.5)*w,b=(i&2?.5:-.5)*h,e=(i&4?.5:-.5)*d;
@@ -383,6 +388,48 @@ function compile(gl,v,f){
  }
  return {p,u}
 }
+// Keep the original triangle order and a single buffer for both passes. On
+// touch devices store only the bounds of consecutive runs of static geometry.
+const islandBlockVertices=192*3;
+function islandBounds(mesh){
+ const data=mesh.data,stride=islandBlockVertices*10;
+ const boxes=new Float32Array(6*Math.ceil(mesh.size/stride));
+ for(let first=0,i=0;first<mesh.size;first+=stride,i+=6){
+  let x=Infinity,y=Infinity,z=Infinity,X=-Infinity,Y=-Infinity,Z=-Infinity;
+  const stop=min(first+stride,mesh.size);
+  for(let j=first;j<stop;j+=10){
+   x=min(x,data[j]);y=min(y,data[j+1]);z=min(z,data[j+2]);
+   X=max(X,data[j]);Y=max(Y,data[j+1]);Z=max(Z,data[j+2]);
+  }
+  boxes[i]=x;boxes[i+1]=y;boxes[i+2]=z;
+  boxes[i+3]=X;boxes[i+4]=Y;boxes[i+5]=Z;
+ }
+ return boxes;
+}
+function drawIsland(gl,mesh,m){
+ const boxes=mesh.boxes;
+ let start=0,end=0;
+ block:for(let i=0,v=0;i<boxes.length;i+=6,v+=islandBlockVertices){
+  // Each clip plane is row w +/- row x, y or z. Cull only when even the
+  // furthest corner is outside, with extra slack for GPU rounding.
+  for(let side=0;side<6;side++){
+   const row=side>>1,q=side&1?-1:1;
+   const a=m[3]+q*m[row],b=m[7]+q*m[row+4],c=m[11]+q*m[row+8],d=m[15]+q*m[row+12];
+   const x=boxes[i+(a>0?3:0)],y=boxes[i+(b>0?4:1)],z=boxes[i+(c>0?5:2)];
+   if(a*x+b*y+c*z+d<-.5)continue block;
+  }
+  // Bridge short invisible gaps to avoid issuing many tiny draws.
+  if(end===0||v-end>=6*islandBlockVertices){
+   if(end>start)gl.drawArrays(gl.TRIANGLES,start,end-start);
+   start=v;
+  }
+  end=min(v+islandBlockVertices,mesh.n);
+ }
+ if(end>start)gl.drawArrays(gl.TRIANGLES,start,end-start);
+}
+function tyreMark(time,a,b,c,d){
+ return [time,a,b,c,d,norm(cross(sub(b,a),sub(c,a))),norm(cross(sub(d,c),sub(a,c)))];
+}
 class RaceView {
  constructor(canvas,studio=false,sim=window.Sim){
   const gl=this.gl=canvas.getContext('webgl2',{alpha:studio,antialias:true,premultipliedAlpha:true,powerPreference:'high-performance'});
@@ -391,12 +438,24 @@ class RaceView {
    throw Error(tr('浏览器未开启 WebGL 2，请启用图形加速后重试。','WebGL 2 is unavailable. Enable graphics acceleration in your browser and try again.'));
   }
   this.studio=studio;
+  this.touchStudio=studio&&matchMedia('(pointer:coarse)').matches;
+  this.touchRace=!studio&&matchMedia('(pointer:coarse)').matches;
+  if(this.touchRace&&typeof ResizeObserver!=='undefined'){
+   // HUD text changes every tick. Reading layout after those writes can stall WebGL.
+   this.canvasObserver=new ResizeObserver(([entry])=>{
+    const {width,height}=entry.contentRect;
+    this.raceBox=width&&height?{width,height}:null;
+   });
+   this.canvasObserver.observe(canvas);
+  }
   this.multisampled=gl.getParameter(gl.SAMPLES)>1;
   this.reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
   this.main=compile(gl,vert,frag());
-  this.sun=compile(gl,vert,'#version 300 es\nprecision highp float;void main(){}');
-  this.fx=compile(gl,particlesV,particlesF);
-  this.fxBuf=gl.createBuffer();
+  if(!studio){
+   this.sun=compile(gl,vert,'#version 300 es\nprecision highp float;void main(){}');
+   this.fx=compile(gl,particlesV,particlesF);
+   this.fxBuf=gl.createBuffer();
+  }
   this.trails=[];this.sparks=[];this.tick=0;this.history=[];this.oldImpact=[0,0];
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
   this.karts=[0,1].map(i=>{const m=new Mesh();m.kind=2;buildKart(m,i);return this.upload(m)});
@@ -428,8 +487,10 @@ class RaceView {
   gl.useProgram(this.main.p);
   gl.uniform1i(this.main.u.grain,1);gl.uniform1i(this.main.u.shade,0);gl.uniform1i(this.main.u.studio,+studio);
   gl.uniformMatrix4fv(this.main.u.sunSpace,false,this.sunSpace);
-  this.marks=new Mesh();this.markBuf=gl.createBuffer();
-  if(!studio)this.select(sim);
+  if(!studio){
+   this.marks=new Mesh();this.markBuf=gl.createBuffer();
+   this.select(sim);
+  }
  }
  select(sim){
   if(sim.id===this.sim?.id)return;
@@ -440,6 +501,7 @@ class RaceView {
   this.sunSpace=mul([1/scale,0,0,0,0,1/scale,0,0,0,0,-1/370,0,0,0,-1,1],view([cx-165,289,109],[cx,0,0]));
   if(this.island)gl.deleteBuffer(this.island.b);
   this.island=this.upload(m);
+  if(this.touchRace)this.island.boxes=islandBounds(m);
   gl.bindFramebuffer(gl.FRAMEBUFFER,this.shadowFrame);
   gl.viewport(0,0,res,res);gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.useProgram(this.sun.p);gl.uniformMatrix4fv(this.sun.u.matrix,false,this.sunSpace);
@@ -454,26 +516,29 @@ class RaceView {
   gl.bufferData(gl.ARRAY_BUFFER,m.data.subarray(0,m.size),buf?gl.DYNAMIC_DRAW:gl.STATIC_DRAW);
   return {b,n:m.size/10}
  }
- draw(mesh,model,program=this.main){
+ draw(mesh,model,program=this.main,clip){
   const gl=this.gl;
   gl.bindBuffer(gl.ARRAY_BUFFER,mesh.b);gl.uniformMatrix4fv(program.u.model,false,model);
   for(let j=0;j<3;j++){gl.enableVertexAttribArray(j);gl.vertexAttribPointer(j,j===2?4:3,gl.FLOAT,false,40,j*12)}
-  gl.drawArrays(gl.TRIANGLES,0,mesh.n);
+  if(clip&&mesh.boxes)drawIsland(gl,mesh,clip);
+  else gl.drawArrays(gl.TRIANGLES,0,mesh.n);
  }
- begin(eye,aim,fov,tilt=0,program=this.main){
+ begin(eye,aim,fov,tilt=0,program=this.main,box){
   const {gl}=this,{p,u}=program,can=gl.canvas;
-  const w=can.clientWidth,h=can.clientHeight;
+  const w=box?.width??can.clientWidth,h=box?.height??can.clientHeight;
   if(!w||!h)return;
-  const d=min(2,window.devicePixelRatio||1,Math.sqrt((this.studio?1450000:2350000)/(w*h)));
+  const budget=this.touchStudio?560000:this.studio?1450000:this.touchDemo?1100000:this.liveBudget||2350000;
+  const d=min(this.touchStudio?1.5:this.touchDemo?1.35:this.liveRatio||2,window.devicePixelRatio||1,Math.sqrt(budget/(w*h)));
   if(can.width!==Math.round(w*d)||can.height!==Math.round(h*d)){can.width=Math.round(w*d);can.height=Math.round(h*d)}
   gl.viewport(0,0,can.width,can.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);
   const proj=projection(fov,w/h,this.studio?.05:.095);
   this.matrix=mul(proj,view(eye,aim,tilt));this.size=proj[5]*can.height*.5;
   gl.uniformMatrix4fv(u.matrix,false,this.matrix);gl.uniform3fv(u.eye,eye);gl.uniform1f(u.time,this.tick);
  }
- showcase(i,a,h=.27){
-  const can=this.gl.canvas,dist=max(5.84,6.9*can.clientHeight/max(1,can.clientWidth));
-  this.begin([sin(a)*dist*cos(h),.78+sin(h)*dist,cos(a)*dist*cos(h)],[0,.7,0],29);
+ showcase(i,a,h=.27,box){
+  const can=this.gl.canvas;
+  const dist=max(5.84,6.9*(box?.height??can.clientHeight)/max(1,box?.width??can.clientWidth));
+  this.begin([sin(a)*dist*cos(h),.78+sin(h)*dist,cos(a)*dist*cos(h)],[0,.7,0],29,0,this.main,box);
   this.draw(this.karts[i],identity)
  }
  reset(){
@@ -481,6 +546,23 @@ class RaceView {
   this.phasing=[0,0];this.phaseFade=[0,0];
   this.boostMix=0;this.boostRate=0;this.drone=null;this.dualActive=false;
   this.ghostTrails=[];this.lastGhost=null;
+  this.liveBudget=this.liveRatio=this.frameWindow=this.slowTime=this.tier=this.slowWindows=0;
+ }
+ liveFrame(dt){
+  if(!this.touchRace)return;
+  // One-way steps within a run. Ignore isolated hitches and tab switches.
+  // A fresh race resets the budget. Replays and video capture never enter here.
+  if(!this.liveBudget){this.liveBudget=1350000;this.liveRatio=1.75}
+  if(this.tier>=2||dt<=0||dt>=.115)return;
+  this.frameWindow+=dt;
+  if(dt>.021)this.slowTime+=dt;
+  if(this.frameWindow<1.5)return;
+  this.slowWindows=this.slowTime>this.frameWindow*.45?this.slowWindows+1:0;
+  this.frameWindow=this.slowTime=0;
+  if(this.slowWindows<2)return;
+  this.slowWindows=0;this.tier++;
+  this.liveBudget=this.tier===1?990000:760000;
+  this.liveRatio=this.tier===1?1.5:1.25;
  }
  effects(cars,dt,program,poses,strip,eye){
   const {gl,fx,marks,sim}=this,height=sim.height;
@@ -505,13 +587,18 @@ class RaceView {
     }
    }
    this.oldImpact[i]=c.impact;
-   const last=this.history[i],marksNow=[];
+   const last=this.history[i];
+   // The simulation steps at 60 Hz even on 120/144 Hz panels. Sampling by
+   // distance keeps the last real contact until there is a new segment.
+   const travel=last?hypot(c.x-last.x,c.z-last.z):Infinity;
+   const sample=stress&&dt>0&&travel>=(this.touchRace?1.03:.12);
+   const marksNow=sample?{x:c.x,z:c.z,tyres:[]}:null;
    for(const k of [-1,1]){
-    let p=pos(.66*k,-.79),a=pos(.66*k-.095,-.79),b=pos(.66*k+.095,-.79);
-    if(stress && dt>0){
-     const prev=last?.[marksNow.length];
-     if(prev&&hypot(...sub(prev[0],a))<2.5)this.trails.push([this.tick,prev[0],prev[1],b,a]);
-     marksNow.push([a,b]);
+    if(sample){
+     const p=pos(.66*k,-.79),a=pos(.66*k-.095,-.79),b=pos(.66*k+.095,-.79);
+     const prev=last?.tyres[marksNow.tyres.length];
+     if(prev&&travel<4&&hypot(...sub(prev[0],a))<4.5)this.trails.push(tyreMark(this.tick,prev[0],prev[1],b,a));
+     marksNow.tyres.push([a,b]);
      this.sparks.push({x:p[0],y:p[1]+.149,z:p[2],vx:(rnd()-.5)*2,vy:.45+rnd(),vz:(rnd()-.5)*2,life:.45+rnd()*.28})
     }
     if(c.gold>0&&c.boost>0){
@@ -542,11 +629,11 @@ class RaceView {
     }
     if(c.brake)particle(...pos(k*.46,-1.18,.52),.63,1,.015,0,.85)
    }
-   this.history[i]=marksNow
+   if(sample||!stress)this.history[i]=marksNow
   });
   marks.size=0;
-  for(const [s,a,b,c,d] of this.trails){
-   const fade=Math.round(36+min(1,(this.tick-s)/3.8)*42);marks.quad(a,b,c,d,fade*0x010101+0x0509)
+  for(const t of this.trails){
+   const fade=Math.round(36+min(1,(this.tick-t[0])/3.8)*42);marks.skid(t,fade*0x010101+0x0509)
   }
   if(marks.size)this.draw(this.upload(marks,this.markBuf),identity,program);
   this.sparks=this.sparks.filter(p=>p.life>0);
@@ -581,24 +668,26 @@ class RaceView {
   const prev=this.lastGhost,life=4.8;
   if(abs(g.drift)>.2){
    const travel=prev?hypot(g.x-prev.x,g.z-prev.z):Infinity;
-   if(travel>=.12){
+   if(travel>=(this.touchRace?1.03:.12)){
     const s=sin(g.angle),l=cos(g.angle);
     const wheel=x=>{
      const u=g.x+x*l-.755*s,v=g.z-x*s-.755*l;
      return [u,this.sim.height(u,v)+.026,v]
     };
     const xy=[-.79,-.556,.556,.79].map(wheel);
-    if(travel<6.5&&abs(g.progress-prev.progress)<8)this.ghostTrails.push({time:this.tick,from:prev.xy,to:xy});
+    if(travel<6.5&&abs(g.progress-prev.progress)<8){
+     for(const i of [0,2])this.ghostTrails.push(tyreMark(this.tick,prev.xy[i],prev.xy[i+1],xy[i+1],xy[i]));
+    }
     this.lastGhost={x:g.x,z:g.z,progress:g.progress,xy};
    }
   }else this.lastGhost=null;
   if(!this.ghostTrails.length)return;
   const {gl,marks}=this;
   marks.size=0;
-  this.ghostTrails=this.ghostTrails.filter(t=>this.tick-t.time<life);
-  for(const {time,from,to} of this.ghostTrails){
-   marks.kind=.78*min(1,(life-this.tick+time)/2);
-   for(const i of [0,2])marks.quad(from[i],from[i+1],to[i+1],to[i],0x62f4ff);
+  this.ghostTrails=this.ghostTrails.filter(t=>this.tick-t[0]<life);
+  for(const t of this.ghostTrails){
+   marks.kind=.78*min(1,(life-this.tick+t[0])/2);
+   marks.skid(t,0x62f4ff);
   }
   marks.kind=0;
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
@@ -690,7 +779,7 @@ class RaceView {
   const move=1-exp(-dt*15),x=clamp(dx,-36,36)*w,z=clamp(dz,-36,36)*w;
   cam.x+=(c.x+x-cam.x)*move;cam.z+=(c.z+z-cam.z)*move;
   const s=sin(cam.heading),l=cos(cam.heading),canvas=this.gl.canvas;
-  const aspect=canvas.clientWidth/max(1,canvas.clientHeight);
+  const aspect=this.raceBox?this.raceBox.width/this.raceBox.height:canvas.clientWidth/max(1,canvas.clientHeight);
   // A 34 degree camera, offset toward the nearer kart to compensate for
   // perspective. Reserve vertical space for the replay controls at both ends.
   const depth=abs(x*s+z*l),side=abs(x*l-z*s);
@@ -738,7 +827,8 @@ class RaceView {
   if(this.yaw==null||abs(wrap(this.yaw-head))>1.9)this.yaw=head;
   this.yaw+=wrap(head-this.yaw)*(1-exp(-dt*8.6));
   const a=this.yaw,v=min(speed/43,1),shake=c.impact*(strip[index] ? .04 : .11);
-  const dist=gl.canvas.clientWidth/gl.canvas.clientHeight<.92?6.6:5.2;
+  const box=this.raceBox;
+  const dist=(box?box.width/box.height:gl.canvas.clientWidth/gl.canvas.clientHeight)<.92?6.6:5.2;
   let eye=[c.x-sin(a)*dist+shake*sin(t*120),2.46+.26*v+shake*sin(t*136),c.z-cos(a)*dist],
   target=[c.x+sin(a)*4,.76+v*.24,c.z+cos(a)*4],fov=57+v*5+clamp(1.-state.time*.65,0,1)*7;
   // Exact critically damped response. Base the goal on whether the jet is
@@ -820,7 +910,7 @@ class RaceView {
     target=target.map((v,i)=>v+(focus[i]-v)*(zoom-1)/.65);
    }else if(shot===1&&zoom>1)target[1]-=(zoom-1)*.31;
   }
-  this.begin(eye,target,fov,shot?0:c.roll*.53,scene);
+  this.begin(eye,target,fov,shot?0:c.roll*.53,scene,box);
   const poses=cars.map(k=>kartPose(Sim,k));
   // Only one driver can have completed a two-second tow in the last .65 s.
   const tow=cars.findIndex(k=>k.slip>0&&!k.phased&&k.finish==null);
@@ -839,7 +929,7 @@ class RaceView {
   if(cars.length===1)footprints.push(1e4,1e4,1,0);
   gl.uniform4fv(u.tires,footprints);
   gl.uniform2f(u.shadowFade,fade[0],fade[1]);
-  this.draw(this.island,identity,scene);
+  this.draw(this.island,identity,scene,this.matrix);
   if(air)gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
   this.draw(this.env,identity,scene);
   // Opaque karts first, then recovering karts from far to near.
