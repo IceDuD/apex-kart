@@ -12,7 +12,10 @@ const dir = path.join(root,'assets');
 const source = process.argv[3] ? path.resolve(process.argv[3]) : path.join(dir,'server.js');
 const entry = compileFunction(fs.readFileSync(source,'utf8'),['require','__dirname','process','setInterval','console'],{filename:source});
 const gameRequire = createRequire(path.join(dir,'server.js'));
-const local = '127.0.0.1:8633';
+// Generate a mock adapter for each run. Never inspect the machine's interfaces.
+const {randomInt} = require('node:crypto');
+const syntheticLAN = [10, randomInt(1,255), randomInt(1,255), randomInt(1,255)].join('.');
+const local = 'localhost';
 const domain = 'race.example.test';
 const origin = 'https://' + domain;
 
@@ -25,7 +28,7 @@ function boot(env) {
       host.listen = (_port,_host,ready) => ready();
       return host;
     }},
-    'node:os':{networkInterfaces:()=>({WLAN:[{family:'IPv4',address:'192.168.7.25'}]})}
+    'node:os':{networkInterfaces:()=>({WLAN:[{family:'IPv4',address:syntheticLAN}]})}
   };
   entry(name=>services[name]||gameRequire(name),dir,{env,argv:[]},()=>({unref(){}}),{log(){}});
   return host;
@@ -80,8 +83,17 @@ const watchdog=setTimeout(()=>{console.error('Timed out');process.exit(1)},10000
     'mark.svg','style.css','race.css','app.js','lang.js','peer.js','match.js','netplay.js','bindings.js','island.js','karts.js','render.js',
     'rivals.js','road.js','sim.js','sound.js','timing.js','worlds.js','alpine.webp','canyon.webp',
     'circuit.webp','coast.webp','dusk.webp','neon.webp','sunset.webp','phone-zh.webp','phone-en.webp',
-    'tape.js','review.js','review.css','analysis.js','analysis.css'
+    'tape.js','review.js','review.css'
   ].map(f=>'assets/'+f)];
+  // Verify the actual versioned URLs too, including newly added scripts and
+  // styles that an existing server might reject before they reach the page.
+  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+  const resources=html.matchAll(/(?:src|href)="(assets\/[^"]+\.(?:js|css)(?:\?[^"]*)?)"/g);
+  for(const [,url] of resources){
+    const r=await request(lan,'/'+url);
+    assert.equal(r.status,200,'LAN page asset '+url);
+    assert.deepEqual(r.body,fs.readFileSync(path.join(root,url.split('?')[0])));
+  }
   for (const name of files){
     const r=await request(pub,'/'+name);
     assert.equal(r.status,200,name);
@@ -98,9 +110,9 @@ const watchdog=setTimeout(()=>{console.error('Timed out');process.exit(1)},10000
     assert.equal((await request(pub,name)).status,404,name);
   }
   console.log('PASS',files.length,'game files, invitation, HEAD, range, private paths');
-  assert.deepEqual((await info(lan)).urls,['http://192.168.7.25:8633']);
+  assert.deepEqual((await info(lan)).urls,['http://'+syntheticLAN+':8633']);
   const proxy={'X-Forwarded-Host':domain,'X-Forwarded-Proto':'https'};
-  for (const [host,opts] of [[lan,{addr:'192.168.7.26'}],[lan,{headers:proxy}],
+  for (const [host,opts] of [[lan,{addr:'192.0.2.1'}],[lan,{headers:proxy}],
     [lan,{headers:{Host:domain}}],[pub,{}],[pub,{headers:proxy}],[prod,{}]]){
     const i=await info(host,opts);
     assert.deepEqual(i.urls,[]);assert.equal(i.port,undefined);assert.equal(i.public,host!==lan);
@@ -108,7 +120,7 @@ const watchdog=setTimeout(()=>{console.error('Timed out');process.exit(1)},10000
   console.log('PASS LAN invitations local only, no public interface addresses');
   await upgrade(lan,'http://'+local,{},101);
   await upgrade(lan,origin,{},403);
-  await upgrade(pub,origin,{Host:'internal.service:8633'},101);
+  await upgrade(pub,origin,{Host:'upstream.example.test'},101);
   await upgrade(pub,'https://elsewhere.example.test',proxy,403);
   await upgrade(pub,undefined,proxy,403);
   await upgrade(pub,'http://'+domain,{},403);

@@ -8,8 +8,7 @@
 <link rel="preload" href="assets/lang.js?v=2" as="script">
 <link rel="icon" href="assets/mark.svg">
 <link rel="preload" href="assets/coast.webp" as="image" fetchpriority="high">
-<link rel="stylesheet" href="assets/style.css?v=4"><link rel="stylesheet" href="assets/race.css?v=9"><link rel="stylesheet" href="assets/review.css?v=4">
-<link rel="stylesheet" href="assets/analysis.css?v=1">
+<link rel="stylesheet" href="assets/style.css?v=4"><link rel="stylesheet" href="assets/race.css?v=9"><link rel="stylesheet" href="assets/review.css?v=5">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -295,6 +294,7 @@
    <button class="action" id="watchReplay" hidden><svg class="ico" aria-hidden="true"><use href="#play"/></svg><span data-en="Watch replay">观看回放</span></button>
   </div>
   <div id="raceNotice" role="status" hidden></div>
+  <div id="analysisNotice" role="status" hidden data-en="Race analysis couldn't open. Your results are still here. Try again or watch the replay.">赛后分析暂时无法打开。成绩已保留，可以重试或观看回放。</div>
   <div class="subactions"><button id="restart" data-en="Restart">重新开始</button><button data-bind data-en="Controls">键位设置</button><button id="ghostSavePause" hidden data-en="Export ghost">导出影子</button></div>
   <button type="button" class="action ghost" id="openAnalysis" hidden><svg viewBox="0 0 20 20" class="ico" aria-hidden="true"><path d="M3 16v-5m5 5V4m5 12V8m5 8V6"/></svg><span data-en="Race analysis">赛后分析</span></button>
   <button class="action ghost" id="exitGame" data-en="Back to Lobby">返回大厅</button>
@@ -302,6 +302,5 @@
  </div>
 </div>
 <script src="assets/lang.js?v=2"></script>
-<script src="assets/analysis.js?v=1"></script>
-<script src="assets/rivals.js?v=7"></script><script src="assets/sim.js?v=9"></script><script src="assets/karts.js"></script><script src="assets/island.js"></script><script src="assets/road.js?v=4"></script><script src="assets/render.js?v=11"></script><script src="assets/sound.js?v=2"></script><script src="assets/worlds.js?v=3"></script><script src="assets/bindings.js?v=3"></script><script src="assets/timing.js?v=3"></script><script src="assets/tape.js?v=8"></script><script src="assets/review.js?v=6"></script><script src="assets/match.js?v=3"></script><script src="assets/netplay.js?v=4"></script><script src="assets/peer.js?v=8"></script><script src="assets/app.js?v=13"></script>
+<script src="assets/rivals.js?v=7"></script><script src="assets/sim.js?v=9"></script><script src="assets/karts.js"></script><script src="assets/island.js"></script><script src="assets/road.js?v=4"></script><script src="assets/render.js?v=11"></script><script src="assets/sound.js?v=2"></script><script src="assets/worlds.js?v=3"></script><script src="assets/bindings.js?v=3"></script><script src="assets/timing.js?v=4"></script><script src="assets/tape.js?v=8"></script><script src="assets/review.js?v=6"></script><script src="assets/match.js?v=3"></script><script src="assets/netplay.js?v=4"></script><script src="assets/peer.js?v=8"></script><script src="assets/app.js?v=14"></script>
 </body></html>

@@ -630,6 +630,7 @@ function modal(title,copy,label,fn){
  $('#ghostSavePause').hidden=!(trialTape?.duration&&paused);
  $('#watchReplay').hidden=!(raceOver&&replayTape?.duration>0);
  $('#openAnalysis').hidden=!raceOver;
+ $('#analysisNotice').hidden=true;
  $('#cover .pad').scrollTop=0;
  $('#raceNotice').hidden=true;
  cover.hidden=false;$('#result').textContent=title;$('#times').textContent=copy;$('#again').hidden=!label;$('#again').disabled=false;
@@ -663,12 +664,23 @@ function resetResults(){
 const opponentName=()=>phase==='solo'?ai[level][0]+' AI':T('对手','Rival');
 on('#openAnalysis',()=>{
  if(!raceOver||cover.hidden||KartReview.active)return;
- const panel=$('#raceAnalysis');
- $('#cover .pad').hidden=true;panel.hidden=false;
- KartAnalysis.render(panel,{cars:state.cars,player,course:courses[Sim.id][0],opponent:opponentName(),T,duration,onBack(){
-  panel.hidden=true;$('#cover .pad').hidden=false;
+ const panel=$('#raceAnalysis'),results=$('#cover .pad');
+ const onBack=()=>{
+  panel.hidden=true;results.hidden=false;
   $('#openAnalysis').focus({preventScroll:true})
- }})
+ };
+ // Keep the original results usable even if an older host or stale tab
+ // supplies a mismatched script, or a partial snapshot cannot be rendered.
+ try{
+  const back=window.KartAnalysis.render(panel,{cars:state.cars,player,course:courses[Sim.id][0],opponent:opponentName(),T,duration,onBack});
+  if(!back || !panel.contains(back))throw Error('Missing analysis controls');
+  $('#analysisNotice').hidden=true;
+  results.hidden=true;panel.hidden=false;
+  panel.scrollTop=0;back.focus({preventScroll:true})
+ }catch(err){
+  onBack();$('#analysisNotice').hidden=false;
+  console.warn('Race analysis unavailable',err)
+ }
 });
 // Both paths drive the opponent on the same fixed clock. Skipping removes
 // rendering time only. It never estimates a sector or shortens the replay.

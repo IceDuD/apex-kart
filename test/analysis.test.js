@@ -1,7 +1,7 @@
 'use strict';
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-require('../assets/analysis.js');
+require('../assets/timing.js');
 const {compare} = globalThis.KartAnalysis;
 
 const red = {finish:66.5,lapTimes:[24,21,21.5],splits:[10,7,7, 7,7,7, 7.5,7,7]};
