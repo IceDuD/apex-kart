@@ -2,8 +2,8 @@
 (() => {
   'use strict';
   const t = window.kartT;
-  // Both drivers must share the same geometry and slipstream physics.
-  const prefix = 'apex-kart-icedud-awakening-v1-';
+  // Keep peers using the previous nitro balance out of these rooms.
+  const prefix = 'apex-kart-icedud-'+globalThis.Sim.rules+'-';
   const random = () => crypto.getRandomValues(new Uint32Array(1))[0];
   const code = () => String(100000 + random() % 900000);
   const sources = [

@@ -79,7 +79,7 @@ async function serve(req, res) {
   if (pathname === '/info') {
     res.writeHead(200, {'Content-Type':types['.json'], 'Cache-Control':'no-store'});
     const local = localLauncher(req);
-    return res.end(JSON.stringify({game: GAME, public: PUBLIC, urls: local ? invitations() : [], port: local ? PORT : undefined}));
+    return res.end(JSON.stringify({game: GAME, rules:Sim.rules, public: PUBLIC, urls: local ? invitations() : [], port: local ? PORT : undefined}));
   }
   const name = pathname === '/' ? 'index.html' : pathname.slice(1);
   if (!pathname.startsWith('/') || !staticFiles.has(name)) return res.writeHead(404).end();
@@ -241,6 +241,7 @@ function start(room) {
 function handle(peer, msg, now) {
   let room = peer.room;
   if (!room) {
+    if (msg.rules !== Sim.rules) return fail(peer,'游戏版本不一致，请刷新页面后重试。');
     if (msg.type === 'create') {
       let code;
       do { code = String(crypto.randomInt(100000,1000000)); } while (rooms.has(code));
@@ -258,7 +259,7 @@ function handle(peer, msg, now) {
     peer.room = room;
     peer.index = room.players.length;
     room.players.push(peer);
-    send(peer,{type:'room',code:room.code,index:peer.index,track:room.track});
+    send(peer,{type:'room',code:room.code,index:peer.index,track:room.track,rules:Sim.rules});
     if (room.players.length === 2) start(room);
     return;
   }
@@ -347,7 +348,15 @@ server.once('error', err => {
       let body = '';
       res.on('data',chunk => { if (body.length < 2048) body += chunk; });
       res.on('end',() => {
-        try { if (JSON.parse(body).game === GAME) return openBrowser(); } catch {}
+        try {
+          const info=JSON.parse(body);
+          if (info.game === GAME && info.rules === Sim.rules) return openBrowser();
+          if (info.game === GAME) {
+            console.error('旧版比赛服务还在运行，请关闭旧启动窗口，再重新启动游戏。');
+            process.exitCode = 1;
+            return;
+          }
+        } catch {}
         busy();
       });
     }).on('timeout',function() { this.destroy(); }).on('error',busy);

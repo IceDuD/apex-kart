@@ -114,7 +114,7 @@ test('Awakening uses both nitro strategies and legal inputs from either Coast gr
   }
 });
 
-test('Coast flying laps stay below 19.7 s without a tow at 30, 60 and 120 Hz', () => {
+test('Coast flying laps stay below 18.5 s without a tow at 30, 60 and 120 Hz', () => {
   for(const hz of [30,60,120]) for(const seat of [0,1]){
     const state=Sim.create(), kart=state.cars[seat];
     state.cars=[kart];
@@ -122,9 +122,9 @@ test('Coast flying laps stay below 19.7 s without a tow at 30, 60 and 120 Hz', (
       Sim.step(state,[Sim.bot(state,0,4)],1/hz);
       assert.equal(kart.impact,0,`contact at ${kart.progress} m, grid ${seat}, ${hz} Hz`);
     }
-    assert.ok(kart.finish>0 && kart.finish<61);
+    assert.ok(kart.finish>0 && kart.finish<58.5);
     assert.equal(kart.splits.length,9);
-    assert.ok(kart.lapTimes.slice(1).every(lap=>lap<19.7));
+    assert.ok(kart.lapTimes.slice(1).every(lap=>lap<18.5));
   }
 });
 
@@ -136,6 +136,7 @@ test('Awakening chains nitro against Extreme and both karts can finish the same 
       const inputs=state.cars.map((c,i)=>c.finish===null?Sim.bot(state,i,i===seat?4:3):{});
       if(inputs[seat].boost && kart.boost>0)chained=true;
       Sim.step(state,inputs);
+      if(kart.finish===null)assert.equal(kart.impact,0,'unexpected contact against Extreme on Coast');
     }
     assert.ok(chained);
     assert.ok(kart.finish>0 && kart.finish<opponent.finish);

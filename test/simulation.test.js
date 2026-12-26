@@ -51,12 +51,13 @@ test('gold spends both tanks for higher acceleration and speed, without a sudden
   assert.ok(Sim.goldDuration > Sim.boostDuration && Sim.goldDuration < 2 * Sim.boostDuration);
   a.charge = 1;
   b.charge = 2;
-  a.vz = b.vz = 47;
+  a.vz = b.vz = 49;
   for (let n = 0; n < 60; n++) {
     for (const s of [normal, gold]) Sim.step(s, [{boost:true, gas:true}]);
     assert.ok(b.vz > a.vz);
   }
-  assert.ok(b.vz > 53 && a.vz <= 49);
+  close(a.vz, 50);
+  close(b.vz, 53);
   assert.equal(b.charge, 0);
   close(b.gold, Sim.goldDuration - 1);
   close(b.boost, b.gold);
@@ -66,6 +67,19 @@ test('gold spends both tanks for higher acceleration and speed, without a sudden
   assert.equal(b.gold, 0);
   assert.equal(b.boost, 0);
   assert.ok(b.vz > before - 1);
+});
+
+test('nitro B preserves the two launch forces and carries overspeed after a tow', () => {
+  for (const [tanks, motor, duration] of [[1,27.5,1.85],[2,33,3.2]]) {
+    const state = trial(), c = state.cars[0];
+    c.charge = tanks;
+    Sim.step(state, [{gas:true, boost:true}], 1/120);
+    close(c.vz, motor/120);
+    close(c.boost, duration-1/120);
+    c.vz = 54;
+    Sim.step(state, [{gas:true}], 1/120);
+    assert.ok(c.vz > 53.9 && c.vz <= 54);
+  }
 });
 
 test('gold permits drift recharge and normal extensions without upgrading the tail', () => {

@@ -9,6 +9,8 @@
   const boostDuration=1.85, boostCapacity=2, goldDuration=3.2;
   const resetDistance=10, phaseDuration=3;
   const draftDuration=2, slipDuration=.65;
+  // Shared room rules, independent of the track and visual ghost format.
+  const rules='awakening-v2';
 
   // Arc-length parameterization keeps lap timing and scenery spacing consistent.
   const circuits = [
@@ -341,8 +343,11 @@
     // Braking still takes precedence, including the normal nitro cutoff.
     const strip=boostingInLane(c);
     const tow=c.slip>0 && !c.brake;
-    const limit=tow?58:c.gold>0?55:clamp(v,strip?(c.boost>0?53:50):49,55);
-    let motor=c.gold>0 ? 35.5 : c.boost>0 ? 26 : c.gas ? 13.7 : 0;
+    // Keep momentum from a downhill or slipstream above the nitro target.
+    // A powered strip reaches 53 m/s even with a single tank.
+    const targetSpeed=c.gold>0 || (strip && c.boost>0) ? 53 : strip || c.boost>0 ? 50 : 49;
+    const limit=tow?58:clamp(v,targetSpeed,55);
+    let motor=c.gold>0 ? 33 : c.boost>0 ? 27.5 : c.gas ? 13.7 : 0;
     if(strip) motor=43+(c.boost>0?5:0)+(c.gold>0?4:0);
     if(tow) motor+=12;
     if(c.brake) motor=v>0 ? -25 : c.gas ? 0 : -6.5;
@@ -660,7 +665,7 @@
     const choose=globalThis.rivalInput||externalAI;
     return typeof choose==='function'?choose(sim,state,index,level):basicBot(state,index);
   }
-  const sim={id,recordId,track,width,length,laps,boostCapacity,boostDuration,goldDuration,draftDuration,slipDuration,resetDistance,phaseDuration,spacing,bounds,cuts,forTrack,at,height,shortcut,shortcutAt,inBoostLane,boostingInLane,laneOffset,create,basicBot,bot,step};
+  const sim={id,rules,recordId,track,width,length,laps,boostCapacity,boostDuration,goldDuration,draftDuration,slipDuration,resetDistance,phaseDuration,spacing,bounds,cuts,forTrack,at,height,shortcut,shortcutAt,inBoostLane,boostingInLane,laneOffset,create,basicBot,bot,step};
   return sim;
   }
   const Sim=forTrack();

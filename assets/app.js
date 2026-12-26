@@ -483,18 +483,20 @@ function connect(code){
  sound.start();$('#info').textContent=T('正在连接…','Connecting…');
  const ws=socket=direct?new KartPeer():new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
  timeoutId=setTimeout(()=>networkError(direct?T('直连超时，请检查网络并重试。','Connection timed out. Check your network and try again.'):T('连接超时，请确认房间服务已启动。','Timed out. Check that the room server is running.')),direct?30000:7000);
- ws.onopen=()=>send(code?{type:'join',code}:{type:'create',track:Sim.id});
+ ws.onopen=()=>send(code?{type:'join',code,rules:Sim.rules}:{type:'create',track:Sim.id,rules:Sim.rules});
  ws.onclose=()=>networkError(T('连接已断开，请确认网络和房主的启动窗口。','Disconnected. Check your network and the host server.'));
  ws.onerror=()=>networkError(T('连接失败，请从启动器打开网页，或使用好友的邀请链接。','Could not connect. Open the launcher or use an invite link.'));
  ws.onmessage=e=>{
   if(ws!==socket)return;
   const msg=JSON.parse(e.data);
   if(msg.type==='error'){
+   if(msg.message==='游戏版本不一致，请刷新页面后重试。')return networkError(T(msg.message,'Game versions differ. Reload the page and try again.'));
    const errors={'找不到房间，请核对六位房间号。':'Room not found. Check the six-digit code.','房间已满，请加入其他房间。':'Room full. Try another room.','请先创建或加入房间。':'Create or join a room first.'};
    return networkError(en&&Object.hasOwn(errors,msg.message)?errors[msg.message]:msg.message);
   }
   if(msg.type==='left')return networkError(T('另一位车手已退出房间。','The other driver left the room.'));
   if(msg.type==='room'){
+   if(!direct && msg.rules!==Sim.rules)return networkError(T('请房主关闭旧启动窗口，重新启动游戏后再创建房间。','Ask the host to close the old server window and relaunch the game before creating a room.'));
    clearTimeout(timeoutId);chooseMap(msg.track??0);player=msg.index;liveRoom=msg.code;
    if(!player){
     panel('waiting');$('#roomCode').textContent=msg.code;
