@@ -7,6 +7,7 @@
 <p align="center">
   <a href="https://icedud.github.io/apex-kart/?lang=en#start"><strong>▶ Enter Game</strong></a>
   &nbsp; &nbsp; <a href="https://icedud.github.io/apex-kart/?lang=en">Explore the site</a>
+  &nbsp; &nbsp; <a href="https://github.com/IceDuD/apex-kart/raw/refs/heads/feature/mobile-controls/downloads/ApexKart-Mobile.apk">Android preview 0.1.2</a>
 </p>
 
 <a href="https://icedud.github.io/apex-kart/?lang=en#start"><img src="./docs/race.webp" width="100%" alt="APEX KART gameplay. Click to open the game page."></a>

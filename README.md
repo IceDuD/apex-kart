@@ -7,6 +7,7 @@
 <p align="center">
   <a href="https://icedud.github.io/apex-kart/?lang=zh#start"><strong>▶ 进入游戏</strong></a>
   &nbsp; &nbsp; <a href="https://icedud.github.io/apex-kart/?lang=zh">浏览官网</a>
+  &nbsp; &nbsp; <a href="https://github.com/IceDuD/apex-kart/raw/refs/heads/feature/mobile-controls/downloads/ApexKart-Mobile.apk">Android 体验版 0.1.2</a>
 </p>
 
 <a href="https://icedud.github.io/apex-kart/?lang=zh#start"><img src="./docs/race.webp" width="100%" alt="APEX KART 实机竞速画面，点击前往游戏入口"></a>

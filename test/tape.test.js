@@ -203,6 +203,54 @@ test('ghost import rejects oversized, malformed, incompatible and implausible fi
   assert.equal(api.exportGhost(Sim), raw);
 });
 
+test('trial keeps intermediate ticks for exact crossings without storing extra ghost frames', () => {
+  const {Trial} = tab(), tape = new Trial(Sim), state = Sim.create('trial'), c = state.cars[0];
+  state.time = c.startTime = 0;
+  tape.record(state);
+  state.time = 20;
+  c.x = 0;
+  tape.record(state);
+  state.time = 20 + 1/60;
+  c.x = .2;
+  tape.record(state);
+  assert.equal(tape.current.frames.length, 2);
+  state.time = 20 + 2/60;
+  c.x = .8;
+  c.lapTimes.push(20.025);
+  tape.record(state);
+  const line = tape.last.track.frames.at(-1);
+  assert.equal(line.time, 20.025);
+  assert.ok(Math.abs(line.cars[0].x - .5) < 1e-8);
+  assert.equal(tape.current.frames.length, 1);
+  assert.equal(tape.current.frames[0].cars[0].x, line.cars[0].x);
+});
+
+test('replay skips reading poses between samples and still replaces a same-time finish', () => {
+  const tape = new Replay(), state = Sim.create('online');
+  let reads = 0;
+  for (const car of state.cars) {
+    const x = car.x;
+    Object.defineProperty(car, 'x', {get() { reads++; return x; }});
+  }
+  tape.record(state);
+  for (const time of [-1, 0, 1/60, 1/30 - 2e-7]) {
+    state.time = time;
+    tape.record(state);
+  }
+  assert.equal(reads, 2, 'countdown and early snapshots only need one grid pose per car');
+  const packet = 1/30 - 5e-8;
+  for (const time of [packet, .01, .05, .083]) {
+    state.time = time;
+    tape.record(state);
+  }
+  assert.equal(reads, 6, 'accept clock jitter and irregular packets, skip stale or early data');
+  state.cars[0].finish = .082;
+  tape.finish(state);
+  assert.equal(reads, 8);
+  assert.deepEqual(tape.track.frames.map(f => f.time), [0, packet, .083]);
+  assert.equal(tape.sample(tape.duration).cars[0].finish, .082);
+});
+
 test('replay seeks both cars together, wraps heading, ignores stale packets and includes the final state', () => {
   const tape = new Replay(), state = Sim.create('online');
   assert.equal(tape.sample(0), null);

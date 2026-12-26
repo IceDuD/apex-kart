@@ -114,7 +114,7 @@
     spray(speaker,2280,280,.13+.16*power,.4*power);
     if (power>.63) note(speaker,516,293,.16,.047*power,.021);
   }
-  function effects(s,state,c,other) {
+  function effects(s,state,c,resultSeat) {
     const time=state.time;
     if (s.lastTime===null || time<s.lastTime-.45) {
       s.cue=null; s.finished=false; s.hit=0; s.lastHit=-2; s.boost=0; s.reserve=0;
@@ -129,13 +129,18 @@
         note(s.master,1661,1661,.39,.038);
       }
     }
-    if (c.finish!==null && c.finish!==undefined && !s.finished) {
+    // The live camera can switch to the AI on the player's winning tick.
+    // Play the result for the driver once, but keep following the engine.
+    const driver=state.cars[resultSeat];
+    if (driver?.finish!=null && !s.finished) {
       s.finished=true;
-      const won=other?.finish==null || c.finish<=other.finish;
+      const rival=state.cars[1-resultSeat];
+      const won=rival?.finish==null || driver.finish<rival.finish ||
+        (driver.finish===rival.finish && resultSeat===0);
       const chord=won?[523,659,784,1047,1319]:[392,494,587,784];
       chord.forEach((f,i)=>note(s.master,f,f,.78,.128,i*.109,'triangle'));
     }
-    if (s.finished) return;
+    if (c.finish!=null) return;
     if (c.impact>.065 && c.impact>s.hit+.04 && time-s.lastHit>.095) {
       s.lastHit=time;
       impact(s.master,c);
@@ -164,11 +169,13 @@
     ease(voice.body.frequency,(290+speed*13+loaded*280)*(opponent ? .69 : 1),.08);
     ease(voice.volume.gain,loudness*(.041+.046*loaded+.037*clamp(speed/35)),.08);
   }
-  function update(state,index,dt) {
+  function update(state,index,dt,resultSeat=index) {
     const s=scene, c=state?.cars?.[index], other=state?.cars?.[1-index];
-    if (!s || !c || muted || ctx.state==='closed') return;
-    effects(s,state,c,other);
-    ease(s.road.gain,s.finished ? .12 : 1,s.finished ? .29 : .075);
+    // The audio clock stops during OS interruptions. Do not queue hundreds
+    // of changes at the same timestamp while the game is still rendering.
+    if (!s || !c || muted || ctx.state!=='running') return;
+    effects(s,state,c,resultSeat);
+    ease(s.road.gain,c.finish!=null ? .12 : 1,c.finish!=null ? .29 : .075);
     const speed=Math.hypot(c.vx,c.vz);
     rev(s.own,c,speed,1,false);
     if (other) {

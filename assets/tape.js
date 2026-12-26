@@ -80,13 +80,18 @@
       this.limit = limit;
       this.frames = [];
     }
-    append(time, cars, final = false) {
+    // Check the current cadence before copying cars. Long tapes double their
+    // step as they fill, and network samples need not land on fixed ticks.
+    due(time) {
       const last = this.frames.at(-1);
-      if (last) {
-        if (time < last.time) return;
-        if (final && last.time === time) this.frames.pop();
-        else if (!final && time - last.time < this.step - 1e-7) return;
-      }
+      return !last || time - last.time >= this.step - 1e-7;
+    }
+    append(time, cars, final = false) {
+      if (final) {
+        const last = this.frames.at(-1);
+        if (last && time < last.time) return;
+        if (last?.time === time) this.frames.pop();
+      } else if (!this.due(time)) return;
       // Bound even an unattended race without dropping the beginning.
       if (this.frames.length >= this.limit) {
         this.frames = this.frames.filter((_, i) => i % 2 === 0);
@@ -322,7 +327,8 @@
         }
       }
       if (c.invalid) this.current = null;
-      if (this.current) {
+      // Keep the previous tick for crossing interpolation even between samples.
+      if (this.current?.due(now - this.start)) {
         this.current.append(now - this.start, [{...this.previous.car,
           progress:c.progress - count * this.sim.length}]);
       }
@@ -352,8 +358,9 @@
       // The static grid is our t=0 fallback if the launch packet is delayed.
       const time = Math.max(0, state.time);
       if (!this.track.frames.length && time > 0) this.track.append(0, state.cars.map(replayPose));
+      if (!this.track.due(time)) return;
       this.track.append(time, state.cars.map(replayPose));
-      this.duration = this.track.frames.at(-1).time;
+      this.duration = time;
     }
     finish(state) {
       if (this.done || !state || state.cars?.length !== 2 || !Number.isFinite(state.time) ||

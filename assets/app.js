@@ -5,6 +5,9 @@ const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll
 const on=(s,fn)=>$(s).addEventListener('click',fn);
 const hero=$('.hero'),lobby=$('#lobby'),race=$('#race'),cover=$('#cover'),sound=window.KartSound;
 const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
+if(/Android/i.test(navigator.userAgent)&&!document.documentElement.dataset.androidApp){
+ $('#androidDownload').hidden=false;
+}
 let scene=0,touchX,touchY;
 function show(n){
  scene=(n+3)%3;
@@ -312,10 +315,17 @@ const coarseInput=matchMedia('(pointer:coarse)');
 let suspended=false;
 // Buffer distinct presses between animation frames without repeating a held key.
 let boostPresses=0;
-function queueTap(wasBoosting){
+function queueTap(wasBoosting,pointerId){
  if(!practice())return;
- if(active('reset'))taps.add('reset');
- if(!wasBoosting&&active('boost'))boostPresses=Math.min(Sim.boostCapacity,boostPresses+1)
+ // Numeric IDs expire with the next physics tick. Until then a system
+ // cancellation may withdraw that finger's press, but not a completed tap.
+ if(pointerId===undefined){
+  if(Bindings.active('reset',keys))taps.add('reset')
+ }else if(pointers.get(pointerId)?.dataset.key==='reset')taps.add(pointerId);
+ if(!wasBoosting&&active('boost')&&boostPresses<Sim.boostCapacity){
+  boostPresses++;
+  if(pointerId!==undefined)taps.add(pointerId)
+ }
 }
 const active=k=>taps.has(k)||touchKeys.has(k)||Bindings.active(k,keys);
 function controls(){
@@ -325,6 +335,11 @@ function controls(){
  return {gas,brake,steer:+active('right')-active('left'),drift:active('drift'),boost:active('boost'),reset}
 }
 const keyLabel=k=>Bindings.label(k);
+function resetPrompt(wrong){
+ if(coarseInput.matches)return wrong?T('方向错误 · 轻触回正','Wrong way · Tap Reset'):T('轻触回正，回到赛道','Tap Reset to return to the track');
+ const key=keyLabel('reset');
+ return wrong?T('方向错误 · 按 ','Wrong way · Press ')+key+T(' 回正',' to reset'):T('按 ','Press ')+key+T(' 回到赛道',' to return to the track')
+}
 function updateKeysUI(){
  for(const button of $$('[data-bind]')){
   const caption=button.querySelector('span')||button;
@@ -409,7 +424,7 @@ for(const name of ['contextmenu','selectstart','dragstart'])
 pad.addEventListener('touchstart',e=>{
  if(e.target.closest('[data-key]')&&e.cancelable)e.preventDefault()
 },{passive:false});
-function readPad(){
+function readPad(pointerId){
  const wasBoosting=active('boost');
  touchKeys.clear();
  for(const button of pointers.values()){
@@ -418,10 +433,18 @@ function readPad(){
   touchKeys.add(key)
  }
  for(const b of padButtons)b.classList.toggle('down',touchKeys.has(b.dataset.key));
- queueTap(wasBoosting);sendInput()
+ if(pointerId!==undefined)queueTap(wasBoosting,pointerId);
+ sendInput()
 }
 function releasePad(e){
- if(pointers.delete(e.pointerId))readPad()
+ const button=pointers.get(e.pointerId);
+ if(!button)return;
+ if(taps.delete(e.pointerId)){
+  if(e.type==='pointercancel'){
+   if(button.dataset.key==='boost')boostPresses--
+  }else if(button.dataset.key==='reset')taps.add('reset')
+ }
+ pointers.delete(e.pointerId);readPad()
 }
 for(const b of padButtons){
  b.onpointerdown=e=>{
@@ -430,7 +453,7 @@ for(const b of padButtons){
   if(b.hasPointerCapture?.(e.pointerId)===false){
    try{b.setPointerCapture(e.pointerId)}catch{}
   }
-  pointers.set(e.pointerId,b);readPad()
+  pointers.set(e.pointerId,b);readPad(e.pointerId)
  };
  b.onpointermove=e=>{
   const key=pointers.get(e.pointerId)?.dataset.key;
@@ -647,7 +670,7 @@ function start(mode,s){
  if(mode==='tour')for(let i=0;i<160;i++)autoDrive();
  lastPacket=performance.now();lastSent=0;acc=0;
  sync=mode==='online'?new KartSync(Sim,player,state,lastPacket):null;
- view.reset();sound.start();sound.mute(muted);last=performance.now();
+ view.reset();lastHud=-Infinity;sound.start();sound.mute(muted);last=performance.now();
  loop(last)
 }
 function stop(toLobby=false){
@@ -899,9 +922,15 @@ function updateNitro(c){
  setText(fuelLabel,fuel);
  setText(boostInfo,info)
 }
-function updateHud(){
+let lastHud=-Infinity;
+function updateHud(now){
  const c=state.cars[player],o=state.cars[1-player],t=state.time,trial=phase==='trial';
  chronos.update(state);
+ // Keep split detection and input at full cadence. Only pace DOM/SVG writes.
+ if(view.touchRace&&now!==undefined&&c.finish==null){
+  if(now-lastHud<32)return false;
+  lastHud=now;
+ }
  if(o){
   const ranked=sync?.snapshot.cars||state.cars;
   setText($('#rank'),ahead(ranked[player],ranked[1-player])?1:2)
@@ -937,8 +966,7 @@ function updateHud(){
  const wrong=Math.cos(c.angle-Sim.at(c.progress).angle)<-.15;
  const onStrip=c.finish==null&&Sim.boostingInLane(c);
  if(cutCue.hidden===onStrip)cutCue.hidden=!onStrip;
- const reset=keyLabel('reset');
- setText($('#alert'),c.finish!==null?T('已冲线 · 等待对手','Finished · Waiting for rival'):o?.finish&&phase==='online'?T('剩余 ','Time left · ')+Math.max(0,Math.ceil(20+o.finish-t))+T(' 秒',' s'):c.phased>0?T('虚化中 · 氮气和回正已锁定','Phased · Nitro and Reset locked'):wrong?T('方向错误 · 按 ','Wrong way · Press ')+reset+T(' 回正',' to reset'):c.stuck>1.4?T('按 ','Press ')+reset+T(' 回到赛道',' to return to the track'):c.invalid?T('本圈无效 · 下一圈恢复计时','Invalid lap · Timing resumes next lap'):trial&&c.startTime===null?T('驶过起点开始计时','Cross the line to start the clock'):t<-.15?(player?T('你驾驶 02 蓝车','You drive 02 · Blue'):T('你驾驶 01 红车','You drive 01 · Red')):'');
+ setText($('#alert'),c.finish!==null?T('已冲线 · 等待对手','Finished · Waiting for rival'):o?.finish&&phase==='online'?T('剩余 ','Time left · ')+Math.max(0,Math.ceil(20+o.finish-t))+T(' 秒',' s'):c.phased>0?T('虚化中 · 氮气和回正已锁定','Phased · Nitro and Reset locked'):wrong||c.stuck>1.4?resetPrompt(wrong):c.invalid?T('本圈无效 · 下一圈恢复计时','Invalid lap · Timing resumes next lap'):trial&&c.startTime===null?T('驶过起点开始计时','Cross the line to start the clock'):t<-.15?(player?T('你驾驶 02 蓝车','You drive 02 · Blue'):T('你驾驶 01 红车','You drive 01 · Red')):'');
  // Separate the two dots slightly when the cars run side by side.
  let dx=0,dz=0;
  if(o){
@@ -975,20 +1003,21 @@ function loop(now){
    if(phase==='solo'&&state.cars[0].finish!==null&&opponentDone())break;
   }
  }
- let shot=0;
+ let shot=0,paintHud=true;
  if(phase==='demo'||phase==='tour'){
   if(state.cars[0].progress>=Sim.length){state=Sim.create();state.time=0;view.reset()}
   shot=phase==='tour'?4:[1,0,2,0,3,4,0,1][Math.floor(state.time/4.1)%8];
  }else if(phase==='solo'&&state.cars[0].finish!==null&&!opponentDone()){
   followAI();shot=5
- }else updateHud();
+ }else paintHud=updateHud(now)!==false;
  const ghost=showGhost&&trialTape?trialTape.sample(state):null;
- if(trialTape){
+ if(trialTape&&paintHud){
   dots[1].style.display=ghost?'':'none';
   if(ghost){dots[1].setAttribute('cx',104-ghost.x);dots[1].setAttribute('cy',-ghost.z)}
  }
  const focus=watchingAI?1:player;
- view.race(state,focus,dt,shot,ghost);sound.update(state,focus,dt);
+ if(phase==='online'||practice())view.liveFrame(dt);
+ view.race(state,focus,dt,shot,ghost);sound.update(state,focus,dt,player);
  if(phase==='solo'&&state.cars[0].finish!==null&&opponentDone())return finish();
  anim=requestAnimationFrame(loop)
 }

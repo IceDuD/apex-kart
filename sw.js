@@ -2,7 +2,7 @@
 
 // Bump for every release, including changes to unversioned art or scripts.
 // Waiting workers activate after all tabs finish, never during a race.
-const BUILD='20261227-showcase-4';
+const BUILD='20261227-endurance-1';
 const root=new URL(self.registration.scope);
 const prefix='apex-kart:shell:'+root.pathname+':';
 const release=prefix+BUILD;

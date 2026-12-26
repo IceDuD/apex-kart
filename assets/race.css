@@ -475,3 +475,11 @@ html:lang(en) #race .modeName{white-space:nowrap}
  #cover .pad:has(#openAnalysis:not([hidden])) :is(#openAnalysis,#exitGame){font-size:13px;margin-bottom:0}
  #race #cover .pad:has(#openAnalysis:not([hidden])) .chrono :is(td,th){padding-block:5px}
 }
+/* Keep road motion out of the compositor's blur passes during touch play. */
+@media (pointer:coarse){
+ #race :is(.modeName,.timingHUD,.wonTime,.followAI,#hint,#alert,.round){
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+ }
+ #race :is(.modeName,#hint,#alert,.round){background-color:#0c1629ad}
+ #race .timingHUD{background-color:#080c1cdc}
+}

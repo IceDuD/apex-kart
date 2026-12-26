@@ -367,6 +367,11 @@ html:lang(zh) #duelTitle em{white-space:nowrap}
 .finalCopy p{font-size:var(--type);color:white;margin:calc(.55 * var(--space)) 0 var(--space)}
 #enter{font-size:calc(1.1 * var(--small));gap:.4em}
 #enter .ico{width:1em;height:1em}
+#androidDownload:not([hidden]){
+ display:inline-flex;align-items:center;gap:.5em;min-height:44px;margin-inline-start:1.3em;
+ color:#fff;font-size:var(--small);font-weight:600;text-shadow:0 1px 6px #00142e80;
+}
+#androidDownload::after{content:"↓";font-size:1.2em}
 footer{position:absolute;bottom:var(--floor);inset-inline:var(--edge);font-size:13px;color:#ffffffde;gap:20px;justify-content:space-between}
 footer .brand svg{width:110px}
 footer small{margin-right:auto;font-size:12px}
