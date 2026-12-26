@@ -3,7 +3,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const fs=require('node:fs');
-const source=new vm.Script(fs.readFileSync(require.resolve('../assets/film.js'),'utf8'));
+const source=new vm.Script(fs.readFileSync(require.resolve('../assets/review.js'),'utf8'));
 
 function encoder(accept=()=>true) {
   const track=()=>({readyState:'live',stop(){this.readyState='ended';}});

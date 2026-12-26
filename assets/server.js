@@ -61,7 +61,7 @@ function invitations() {
 const staticFiles = new Set(['index.html', ...[
   'mark.svg','style.css','race.css','app.js','lang.js','peer.js','match.js','netplay.js','bindings.js','island.js',
   'karts.js','render.js','rivals.js','road.js','sim.js','sound.js','timing.js','worlds.js',
-  'tape.js','film.js','review.js','review.css',
+  'tape.js','review.js','review.css',
   'alpine.webp','canyon.webp','circuit.webp','coast.webp','dusk.webp','neon.webp','sunset.webp',
   'phone-zh.webp','phone-en.webp'
 ].map(name => 'assets/' + name)]);
@@ -337,7 +337,7 @@ function openBrowser() {
   p.unref();
 }
 server.once('error', err => {
-  if (err.code === 'EADDRINUSE' && OPEN) {
+  if (OPEN && (err.code === 'EADDRINUSE' || err.code === 'EACCES')) {
     const busy = () => {
       console.error('端口 ' + PORT + ' 已被占用。请关闭占用端口的程序，或更换 PORT 后重试。');
       process.exitCode = 1;
