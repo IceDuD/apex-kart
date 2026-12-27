@@ -57,7 +57,7 @@
 .aiSwap:disabled .ico{display:none}
 .aiPanel .aiPlay{min-height:45px;font-size:15px;background:var(--accent);color:#121905;border-radius:14px;font-weight:700}
 .aiMirror{font-size:12px;color:#ccdbf2;text-align:center}
-.aiStatus{font-size:13px;line-height:1.5;text-align:center;margin-top:9px;overflow-wrap:anywhere;color:#a6f7d9}
+.aiStatus{font-size:13px;line-height:1.5;text-align:center;margin-top:9px;overflow-wrap:anywhere;color:#a6f7d9;white-space:pre-line;max-height:9em;overflow:auto}
 .aiStatus:empty{display:none}.aiStatus.error{color:#ffacaa}
 .aiTools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
 .aiTools>*{font-size:14px;font-weight:600;color:#dbe5f6;min-height:40px;border:1px solid #ffffff15;border-radius:12px;background:#ffffff0a;line-height:1.25;text-align:center}

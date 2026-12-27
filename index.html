@@ -6,7 +6,7 @@
 <title>APEX KART · 双人卡丁车竞速</title>
 <meta name="description" content="APEX KART 双人在线卡丁车竞速。四条赛道，五档 AI，从尾流超车到三圈对战榜。观看双车回放，或在单人计时赛挑战自己的影子。">
 <meta name="theme-color" content="#072e66">
-<meta name="apex-build" content="20261227-drivers-2">
+<meta name="apex-build" content="20261227.3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="APEX KART">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -17,10 +17,10 @@
 <link rel="icon" href="assets/mark.svg">
 
 <link rel="stylesheet" href="assets/style.css?v=10"><link rel="stylesheet" href="assets/race.css?v=13"><link rel="stylesheet" href="assets/review.css?v=10"><link rel="stylesheet" href="assets/board.css?v=6">
-<link rel="stylesheet" href="assets/driver-board.css?v=3">
+<link rel="stylesheet" href="assets/driver-board.css?v=4">
 <link rel="stylesheet" href="assets/driver-brands.css?v=1">
 <link rel="stylesheet" href="assets/touch.css?v=1">
-<link rel="stylesheet" href="assets/pwa.css?v=4">
+<link rel="stylesheet" href="assets/pwa.css?v=5">
 <link rel="stylesheet" href="assets/launch.css?v=2">
 <link rel="stylesheet" href="assets/story.css?v=5">
 </head>
@@ -489,6 +489,23 @@
   <p id="boardMsg" role="status"></p>
  </div>
 </dialog>
+<div id="appDock" hidden>
+ <button type="button" id="dockPlay" aria-label="准备发车" data-en-label="Enter race lobby" aria-controls="lobby">
+  <svg class="ico" aria-hidden="true"><use href="#play"/></svg><span data-en="Play">发车</span>
+ </button>
+ <button type="button" id="dockCheck" aria-label="检查更新" data-en-label="Check for updates" aria-controls="releasePanel">
+  <svg class="ico" aria-hidden="true"><use href="#refreshBoard"/></svg><span data-en="Update">更新</span>
+ </button>
+</div>
+<dialog id="releasePanel" aria-labelledby="releaseTitle" aria-describedby="releaseText">
+ <form method="dialog"><button class="close round" aria-label="关闭" data-en-label="Close"><svg class="ico"><use href="#exit"/></svg></button></form>
+ <div class="appHeading">
+  <img src="assets/apple-touch-icon.png" width="48" height="48" alt="">
+  <div><b>APEX KART</b><h3 id="releaseTitle" role="status" aria-live="polite"></h3></div>
+ </div>
+ <p id="releaseText"></p>
+ <button type="button" class="action primary" id="releaseAction"></button>
+</dialog>
 <dialog id="appPanel" aria-labelledby="appTitle">
  <form method="dialog"><button class="close round" aria-label="关闭" data-en-label="Close"><svg class="ico"><use href="#exit"/></svg></button></form>
  <div class="appHeading">
@@ -505,9 +522,9 @@
 <script src="assets/driver-grid.js?v=2"></script>
 <script src="assets/driver-race.js?v=1"></script>
 <script src="assets/driver-league.js?v=2"></script>
-<script src="assets/driver-board.js?v=3"></script>
+<script src="assets/driver-board.js?v=4"></script>
 <script src="assets/board.js?v=7"></script><script src="assets/exhibition.js?v=1"></script><script src="assets/duel.js?v=2"></script><script src="assets/app.js?v=28"></script>
-<script src="assets/pwa.js?v=5"></script>
-<script src="assets/app-nav.js?v=1"></script>
+<script src="assets/pwa.js?v=6"></script>
+<script src="assets/app-nav.js?v=2"></script>
 <script src="assets/story.js?v=4"></script>
 </body></html>

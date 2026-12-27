@@ -127,6 +127,7 @@ test('an upgrade can take over with old tabs open and missing optional downloads
    assert.match(await (await sw.request(src)).text(),/AI 车手/);
  }
  assert.equal(sw.request('?lang=zh&board=drivers&track=0','navigate'),undefined);
+ assert.equal(sw.request('?apex-check=1234','same-origin'),undefined);
 });
 
 test('mobile offline installs keep race playback without fetching desktop downloads',async()=>{

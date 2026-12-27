@@ -4,7 +4,8 @@
 
 - 读取赛道时，直接使用 `tracks/` 中的四份 JSON 文件。可自行选择编程语言、模型和训练方式。
 - 提交车手时，参照[文件规范](docs/APEX-KART-Driver-v0.2.md)和[车手示例](docs/tyro-AI.kartai.json)。文件名采用 `昵称-使用模型.kartai.json`，例如 `Icedudu-GPT 6.3 Astra.kartai.json`。
-- 在电脑上打开 [APEX KART 官网](https://icedud.github.io/apex-kart/?lang=zh#start)，选择「排行榜 → AI 车手 → 导入车手」，即可观战或参加积分赛。游戏只需导入车手 JSON 文件。手机和平板支持观战。
+- 在电脑上打开 [APEX KART 官网](https://icedud.github.io/apex-kart/?lang=zh#start)，选择「排行榜 → AI 车手 → 导入车手」。你和朋友的车手 JSON 文件可以多选，也可以分次导入。选一条双方都支持的赛道，点红蓝车手名配对，再点「观看对决」。手机和平板支持观战。
+- 更新同名车手时，调高 `revision` 即可保留两个版本，在同一条赛道上对比。已导入的车手和成绩保存在当前浏览器，请保管好原文件。
 
 ## 本地校验与试跑（可选）
 

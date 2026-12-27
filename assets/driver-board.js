@@ -13,11 +13,11 @@
  const canonical=doc=>JSON.stringify(doc,(_,v)=>
   v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
  const prefix='apex.aiDrivers.v1.'+Sim.rules+'.';
- const garage=new Map(), scores=new Map();
+ const garage=new Map(), scores=new Map(), unsaved=new Set();
  const selection=['bot3','bot4'];
  const sample=D.parse(JSON.stringify(DriverGrid.sample));
  const scoreKey=(sim,key)=>sim.recordId+'@'+key;
- let loaded=false, notice='', last=null;
+ let loaded=false, notice='', warning=false, last=null;
 
  // Match the declared model only. A nickname cannot pick a logo, URL or official badge.
  const brands=[
@@ -86,12 +86,69 @@
  function choose(side,key){
   selection[side]=key;
  }
+ function retain(driver){
+  const id=tag(driver),key='car.'+id;
+  let known=id===tag(sample)?sample:garage.get(id);
+  if(known&&canonical(known)!==canonical(driver))
+   throw Error(T('该车手已有同号版本，请增大文件中的 revision。','That revision is taken. Increase revision in the file.'));
+  if(!known||unsaved.has(id)){
+   // A second tab can save this revision after the garage was opened.
+   let stored;
+   try{stored=localStorage.getItem(prefix+key)}catch{}
+   if(stored!=null){
+    const other=D.parse(stored);
+    if(canonical(other)!==canonical(driver))
+     throw Error(T('该版本已保存，请增大文件中的 revision。','That revision is saved. Increase revision in the file.'));
+    known=other
+   }
+   if(stored!=null||save(key,driver))unsaved.delete(id);
+   else unsaved.add(id);
+   garage.set(id,driver)
+  }
+  return !known
+ }
+ // Prefer a pair on this circuit. For consecutive single imports, keep the
+ // previous driver in their seat if the two have any circuit in common.
+ function seatImports(drivers,sim){
+  const single=drivers.size===1;
+  const [first,driver]=drivers.entries().next().value;
+  const byTrack=new Map([[sim.id,[]]]);
+  function include(id,driver){
+   for(const {id:track} of driver.tracks){
+    if(!byTrack.has(track))byTrack.set(track,[]);
+    byTrack.get(track).push(id)
+   }
+  }
+  for(const [id,driver] of drivers)include(id,driver);
+  let previous;
+  if(single){
+   const rivals=[...new Set(selection)].filter(id=>id!==first&&garage.has(id));
+   // A page reload restores the garage but resets the seats to the presets.
+   if(!rivals.length&&garage.size===2&&garage.has(first))rivals.push([...garage.keys()].find(id=>id!==first));
+   previous=garage.get(rivals[0]);
+   for(const id of rivals)include(id,garage.get(id))
+  }
+  // Only consider pairs that include a newly requested driver.
+  const pair=Array.from(byTrack).find(([,ids])=>ids.length>=2&&drivers.has(ids[0]));
+  if(pair){
+   const [track,[a,b]]=pair;
+   const keepRed=single&&selection[0]===b;
+   choose(0,keepRed?b:a);choose(1,keepRed?a:b);
+   return {track}
+  }
+  const here=byTrack.get(sim.id).find(id=>drivers.has(id));
+  const red=here||first;
+  choose(0,red);
+  if(selection[1]===red)choose(1,'bot4');
+  return {track:here?sim.id:driver.tracks[0].id,previous}
+ }
  function mount({panel,sim,hero,make,button,icon,clock,download,active,changeTrack,watch}){
   let add,input;
   if(!watchOnly){
    load();
-   input=make('input');input.type='file';input.accept='.json,application/json';input.id='driverFile';input.hidden=true;
-   add=button('aiImport',T('导入车手','Import driver'),()=>input.click(),'uploadLap');
+   input=make('input');input.type='file';input.accept='.json,application/json';input.id='driverFile';input.hidden=true;input.multiple=true;
+   add=button('aiImport',T('导入车手','Import drivers'),()=>input.click(),'uploadLap');
+   add.title=T('可多选或分次导入车手文件','Choose one or more driver files. You can import again.');
    add.id='driverImport';
    hero.append(add,input)
   }
@@ -127,6 +184,7 @@
   if(!watchOnly)help.append(
    make('p','',T('点车手名可查看胜场或重新评测。成绩只保存在本机。','Select a name to see wins or retest. Results are local.')),
    make('strong','',T('训练自己的车手','Train your driver')),
+   make('p','',T('可多选或分次导入好友的车手，再点红蓝车手名自由配对。仅显示支持当前赛道的车手。新策略请调高 revision，保留旧版供对比。','Import multiple files together or separately. Pick a driver for each seat. Only drivers for this track appear. Increment revision to keep both versions.')),
    make('p','',T('下载「开发资料」获取四条赛道、模拟器和示例，自选训练方式。提交文件按「昵称-模型.kartai.json」命名，例如 Icedudu-GPT 6.3 Astra.kartai.json。','Download the driver kit for all four tracks, the simulator and a sample. Use any training method. Name your file nickname-model.kartai.json, e.g. Icedudu-GPT 6.3 Astra.kartai.json.')),
    button('aiLink',T('单独下载 tyro-AI 示例','Download tyro-AI only'),()=>download(JSON.stringify(sample,null,2),D.filename(sample)),'saveBoard'));
   panel.append(stage,tools,status,help,table);
@@ -144,10 +202,10 @@
    const car=i?T('蓝车','Blue'):T('红车','Red');
    const choice=make('select');choice.id=i?'blueDriver':'redDriver';
    choice.setAttribute('aria-label',car+T('车手',' driver'));
-   for(const entry of entries)choice.add(new Option(entry.label+' · '+entry.kind,entry.key,false,entry===item));
+   for(const entry of entries)choice.add(new Option(entry.name+' · '+entry.kind,entry.key,false,entry===item));
    choice.onchange=()=>{choose(i,choice.value);say('');pair();document.getElementById(choice.id)?.focus({preventScroll:true})};
-   const name=make('strong','',item.label);name.title=item.label;
-   if(item.label.length>10)card.classList.add('aiLong');
+   const name=make('strong','',item.name);name.title=item.label;
+   if(item.name.length>10)card.classList.add('aiLong');
    const text=make('span','aiSeatText');
    text.append(make('small','',('0'+(i+1))+'  '+car+' · '+item.kind),name);
    avatar.setAttribute('aria-hidden','true');
@@ -233,7 +291,7 @@
       actions.replaceChildren(make('span','',T('移除这版车手和它的本机成绩？','Remove this revision and its local results?')),
        button('',T('取消','Cancel'),scoreRows),button('aiRemove',T('确认移除','Remove'),()=>{
         if(!save('car.'+key,null)){say(T('无法移除本机文件。','Cannot remove local data.'),true);return}
-        garage.delete(key);
+        garage.delete(key);unsaved.delete(key);
         for(const {recordId} of item.driver.tracks){
          const id=scoreKey({recordId},key);scores.delete(id);save('score.'+id,null)
         }
@@ -304,29 +362,61 @@
     if(active()&&(!task||task===token)){task=null;lock(false);pair();say(err.message,true)}
    }
   }
+  function announce(){
+   say(notice,warning);notice='';warning=false
+  }
   if(input)input.onchange=async()=>{
-   const file=input.files?.[0];input.value='';
-   if(!file||task)return;
-   const token=task={};add.disabled=true;
+   const files=Array.from(input.files||[]);input.value='';
+   if(!files.length||task||!active())return;
+   const token=task={},accepted=new Map(),errors=[];
+   let added=0;
+   lock(true);stage.inert=true;
    try{
-    if(file.size>D.fileLimit)throw Error(T('车手文件不能超过 1 MiB。','Driver file exceeds 1 MiB.'));
-    const raw=await file.text();
-    if(!active()||task!==token)return;
-    const driver=D.parse(raw,file.name),id=tag(driver);
-    const known=id===tag(sample)?sample:garage.get(id);
-    if(known&&canonical(known)!==canonical(driver))
-     throw Error(T('该车手已有同号版本，请增大文件中的 revision。','That revision is taken. Increase revision in the file.'));
-    const saved=id===tag(sample)||save('car.'+id,driver);
-    if(!known)garage.set(id,driver);
-    choose(0,id);expanded=null;
-    notice=driver.name+(known?T(' 已选为红车。',' selected in red.'):T(' 已导入。可直接观战，或参加积分赛。',' imported. Watch a race or qualify.'));
-    if(!saved)notice+=T(' 存储不足，仅在本页有效。',' Session only. Storage unavailable.');
-    if(!D.supports(driver,sim)){changeTrack(driver.tracks[0].id);return}
-    render();say(notice,!saved);notice=''
-   }catch(err){if(active())say(err.message,true)}
-   finally{if(task===token){task=null;add.disabled=false}}
+    // Read one at a time so each file keeps its own size limit and failures
+    // never prevent a later, valid driver from joining the garage.
+    for(const file of files){
+     try{
+      if(file.size>D.fileLimit)throw Error(T('车手文件不能超过 1 MiB。','Driver file exceeds 1 MiB.'));
+      const raw=await file.text();
+      if(!active()||task!==token)return;
+      const driver=D.parse(raw,file.name),id=tag(driver);
+      if(retain(driver))added++;
+      accepted.set(id,driver)
+     }catch(err){
+      if(!active()||task!==token)return;
+      errors.push(file.name+' · '+err.message)
+     }
+    }
+    if(!accepted.size){say(errors.join('\n'),true);return}
+    const {track,previous}=seatImports(accepted,sim),messages=[];
+    expanded=null;
+    if(files.length===1){
+     const [id,driver]=accepted.entries().next().value;
+     const seat=id===selection[0]?T('已选为红车。','selected in red.'):T('已选为蓝车。','selected in blue.');
+     messages.push(driver.name+' '+(added?T('已导入，','imported, '):'')+seat)
+    }else{
+     const skipped=files.length-errors.length-added;
+     messages.push(T('新增 '+added+' 位车手',added+' added')+
+      (skipped?T(' · 已有 '+skipped+' 份',' · '+skipped+' already imported'):'')+
+      (errors.length?T(' · 失败 '+errors.length+' 份',' · '+errors.length+' failed'):''))
+    }
+    const pending=[...accepted.keys()].filter(id=>unsaved.has(id));
+    if(pending.length)messages.push(T('存储不足，仅在本页有效 · ','Session only, storage unavailable · ')+pending.join('、'));
+    const circuit=Sim.forTrack(track);
+    const others=[...accepted.values()].filter(d=>!D.supports(d,circuit));
+    if(previous)others.push(previous);
+    if(others.length)messages.push((previous||others.length===accepted.size-1
+     ?T('暂无共同赛道，请切换赛道查看','No shared track. Switch tracks to see')
+     :T('请切换赛道查看其他车手','Switch tracks to see other drivers'))+' · '+
+     others.map(d=>d.name+' ('+d.tracks.map(t=>'0'+(t.id+1)).join('/')+')').join('、'));
+    notice=messages.concat(errors).join('\n');warning=errors.length>0||pending.length>0;
+    if(track!==sim.id){changeTrack(track);return}
+    render();announce()
+   }finally{
+    if(task===token){task=null;lock(false);stage.inert=false}
+   }
   };
-  render();say(notice);notice='';
+  render();announce();
  }
  window.DriverBoard={mount,watchOnly};
 })();

@@ -94,11 +94,22 @@ window.addEventListener('appinstalled',()=>{running=true;dismiss()});
 // A new controller can serve the next visit without restarting this session.
 // Only offer a refresh after confirming a complete, different release.
 const build=$('meta[name="apex-build"]')?.content;
+let availableShell;
+// Date + sequence, including the older YYYYMMDD-drivers-N release tags.
+function newerWeb(next,base=build){
+ const parts=s=>/^(\d{8})(?:[.-](?:[a-z]+-)?(\d+))?$/i.exec(s);
+ const a=parts(next),b=parts(base);
+ if(a&&b)return a[1]===b[1]?Number(a[2]||0)>Number(b[2]||0):a[1]>b[1];
+ return next!==base
+}
 function offerRefresh(worker,data){
  if(!build||!data?.ready||!data.build||worker!==navigator.serviceWorker.controller)return;
+ const newer=newerWeb(data.build);
+ availableShell=newer?{worker,version:data.build}:null;
+ $('#dockCheck').dataset.new=String(newer);
  for(const id of ['#homeUpdate','#boardUpdate']){
   const button=$(id);
-  button.hidden=data.build===build;
+  button.hidden=!newer;
   button.onclick=()=>{if($('#race').hidden&&!button.hidden)location.reload()}
  }
 }
@@ -112,18 +123,130 @@ if(supported&&!androidApp)navigator.serviceWorker.addEventListener('controllerch
 function check(worker,retry){
  return new Promise((resolve,reject)=>{
   const channel=new MessageChannel();
-  const finish=ok=>{
+  const finish=(ok,version)=>{
    clearTimeout(timer);channel.port1.close();
-   if(ok)resolve();else reject(Error('Incomplete offline cache'))
+   if(ok)resolve(version);else reject(Error('Incomplete offline cache'))
   };
   const timer=setTimeout(()=>finish(false),retry?50000:15000);
   channel.port1.onmessage=e=>{
    offerRefresh(worker,e.data);
-   finish(e.data?.ready===true)
+   finish(e.data?.ready===true,e.data?.build)
   };
   worker.postMessage({type:retry?'REPAIR_OFFLINE':'CHECK_OFFLINE'},[channel.port2])
  })
 }
+// Probe the same deployment as this installation. Never consider a cached
+// navigation, a sign-in page, or the absence of a network to be "up to date".
+async function webRelease(){
+ const target=new URL('./',location.href);
+ target.searchParams.set('apex-check',Date.now());
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),12000);
+ try{
+  const response=await fetch(target.href,{signal:ctrl.signal,cache:'no-store',
+   mode:'same-origin',credentials:'same-origin',redirect:'error'});
+  if(!response.ok||response.redirected)throw Error('Update unavailable');
+  const page=await response.text();
+  const next=page.match(/<meta name="apex-build" content="([\w.-]{1,64})">/)?.[1];
+  if(!build||!next||!page.includes('id="race"')||!page.includes('id="lobby"'))throw Error('Unexpected page');
+  // A CDN edge can briefly return older HTML than the worker already verified.
+  if(availableShell&&availableShell.worker===navigator.serviceWorker?.controller&&
+    (!newerWeb(next)||newerWeb(availableShell.version,next)))return availableShell.version;
+  return next
+ }finally{clearTimeout(timer)}
+}
+async function updateWeb(next,live){
+ if(!supported){
+  // No worker to upgrade. Request a fresh copy and preserve language and links.
+  const fresh=new URL(location.href);
+  fresh.searchParams.set('build',next);
+  if(live())location.replace(fresh.href);
+  return
+ }
+ const sw=navigator.serviceWorker,scope=new URL('./',location.href).href;
+ const current=await sw.getRegistration(scope);
+ const reg=current?.scope===scope?current:await sw.register('./sw.js',{scope:'./',updateViaCache:'none'});
+ if(!live())return;
+ if(reg.scope!==scope)throw Error('Wrong worker scope');
+ // The automatic check may already have installed this release.
+ async function useReady(repair){
+  const worker=reg.active;
+  if(!worker||sw.controller!==worker)return false;
+  const version=await check(worker,repair).catch(()=>null);
+  if(!live())return true;
+  if(version!==next||worker!==sw.controller||worker!==reg.active)return false;
+  location.reload();
+  return true
+ }
+ if(await useReady(false)||!live())return;
+ await reg.update();
+ // The update promise can resolve before skipWaiting, cache population and claim.
+ while(live()&&(reg.installing||reg.waiting||reg.active?.state==='activating'))
+  await new Promise(resolve=>setTimeout(resolve,200));
+ if(live()&&!await useReady(true))throw Error('Release not ready')
+}
+function mountDock(){
+ const dock=$('#appDock'),button=$('#dockCheck'),panel=$('#releasePanel'),action=$('#releaseAction');
+ dock.hidden=!(androidApp||apple&&standalone);
+ if(dock.hidden)return;
+ const idle=()=>$('#race').hidden&&!root.classList.contains('kartStarting')&&!$('dialog[open]');
+ $('#dockPlay').onclick=()=>{if(idle())$('#enter').click()};
+ const version=androidApp?root.dataset.androidVersion:build;
+ const local=T('当前版本 ','Current version ')+version;
+ const close=()=>panel.close();
+ let job=0;
+ panel.onclose=()=>{if(!panel.open)job++};
+ function show(title,text,label,handler){
+  $('#releaseTitle').textContent=title;
+  $('#releaseText').textContent=text;
+  action.textContent=label;
+  action.disabled=!handler;
+  action.onclick=handler||null
+ }
+ function run(apply){
+  if(!panel.open||!$('#race').hidden)return;
+  const id=++job,live=()=>id===job&&panel.open&&$('#race').hidden;
+  const retry=T('重新检查','Check again');
+  const fail=()=>{
+   if(!live())return;
+   job++;
+   show(apply?T('更新未完成','Update incomplete'):T('暂时无法检查更新','Could not check for updates'),
+    T('请检查网络连接，稍后再试。当前版本仍可使用。','Check your connection and try again. You can keep playing this version.'),retry,()=>run())
+  };
+  if(navigator.onLine===false){fail();return}
+  const pending=apply?T('正在更新…','Updating…'):T('正在检查更新…','Checking for updates…');
+  show(pending,local,T('请稍候','Please wait'));
+  const timer=setTimeout(fail,apply?55000:15000);
+  async function perform(){
+   if(apply){
+    if(!androidApp)return updateWeb(apply,live);
+    // Hand off synchronously within the tap so WebView retains user activation.
+    if(!await window.apexAndroidUpdate.download())throw Error('No browser');
+    if(live())show(T('已打开下载页','Download opened'),
+     T('下载完成后，打开 APK 覆盖安装。请保留原应用，以便保留成绩和键位。','Open the downloaded APK to update in place. Keep the original app installed to retain records and controls.'),
+     T('知道了','Got it'),close);
+    return
+   }
+   const remote=androidApp?await window.apexAndroidUpdate.check():await webRelease();
+   if(!live())return;
+   const next=androidApp?remote.versionName:remote;
+   const newer=androidApp?remote.versionCode>Number(root.dataset.androidCode):newerWeb(next);
+   button.dataset.new=String(newer);
+   if(!newer){
+    show(T('已是最新版本','Up to date'),local,T('知道了','Got it'),close);
+    return
+   }
+   show(T('发现新版本','Update available'),local+'  →  '+next,
+    androidApp?T('下载新版 APK','Download APK'):T('立即更新','Update now'),()=>run(next))
+  }
+  return perform().catch(fail).finally(()=>clearTimeout(timer))
+ }
+ button.onclick=()=>{
+  if(!idle())return;
+  panel.showModal();
+  return run()
+ }
+}
+mountDock();
 async function prepare(){
  if(androidApp){root.dataset.appState='ready';return}
  if(!supported){root.dataset.appState='unsupported';return}
