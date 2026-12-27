@@ -2,7 +2,7 @@
 
 // Bump for every release, including changes to unversioned art or scripts.
 // Activate only after the complete shell is stored. Never navigate a running tab.
-const BUILD='20261227.9';
+const BUILD='20261227.10';
 const root=new URL(self.registration.scope);
 const prefix='apex-kart:shell:'+root.pathname+':';
 const release=prefix+BUILD;
