@@ -107,18 +107,75 @@ test('a draft does not survive braking, reset, a finished rival, reverse driving
   assert.equal(trial.cars[0].draft+trial.cars[0].slip,0);
 });
 
-test('a rear-end collision preserves both regular and super nitro but transfers momentum', () => {
-  for(const mode of ['pve','online']) for(const seat of [0,1]){
-    const {state,rear,lead}=lineUp(mode,seat);
-    Object.assign(rear,{vz:48,boost:1.5});
-    Object.assign(lead,{vz:22,z:3.65,progress:3.65,boost:2.5,gold:2.5});
+function contactPair(mode,seat,a,b) {
+  const {state,rear,lead}=lineUp(mode,seat);
+  Object.assign(rear,{boost:1.5},a);
+  Object.assign(lead,{boost:2.5,gold:2.5},b);
+  for(const c of state.cars) { c.progress=c.z; c.offset=-c.x; }
+  return {state,rear,lead};
+}
+
+for(const [kind,a,b] of [
+  ['rear-end',{vz:48},{z:3.65}],
+  ['head-on',{vz:32},{z:3.8,vz:-32,angle:Math.PI}],
+  ['side',{x:-1,vx:24},{x:1,z:1,vx:-24}],
+  ['diagonal',{x:-2.4,vx:30,vz:30,angle:Math.PI/4},{z:2}]
+]) {
+  test(kind+' contact transfers momentum without cutting either nitro timer', () => {
+    for(const mode of ['pve','online']) for(const seat of [0,1]){
+      const {state,rear,lead}=contactPair(mode,seat,a,b);
+      Sim.step(state,[{gas:true},{gas:true}],1/120);
+      assert.ok(rear.impact>.55 && lead.impact>.55);
+      if(kind==='rear-end')assert.ok(rear.vz<45 && lead.vz>25);
+      assert.ok(Math.abs(rear.boost - (1.5-1/120))<1e-9);
+      assert.ok(Math.abs(lead.gold - (2.5-1/120))<1e-9);
+      assert.equal(lead.boost,lead.gold);
+    }
+  });
+}
+
+test('a spinning bumper clipping the wall during side contact is not a hard body strike', () => {
+  for(const side of [-1,1]) for(const seat of [0,1]) {
+    // A 7.66 m/s normal body velocity, but 10.19 m/s at the rotating corner.
+    const {state,rear,lead}=contactPair('online',seat,
+      {x:side*4.35,z:2.5,vx:side*16,vz:24},
+      {x:side*6.03,z:1,angle:side*.1,vz:24});
+    if(side<0)lead.gold=0;
     Sim.step(state,[{gas:true},{gas:true}],1/120);
     assert.ok(rear.impact>.55 && lead.impact>.55);
-    assert.ok(rear.vz<45 && lead.vz>25);
-    assert.ok(Math.abs(rear.boost - (1.5-1/120))<1e-9);
-    assert.ok(Math.abs(lead.gold - (2.5-1/120))<1e-9);
-    assert.equal(lead.boost,lead.gold);
+    assert.ok(lead.yaw*side<0 && lead.vx*side>0);
+    assert.ok(Math.abs(lead.boost-(2.5-1/120))<1e-9);
+    assert.equal(lead.gold,side<0?0:lead.boost);
+    Sim.step(state,[{brake:true},{brake:true}],1/120);
+    assert.equal(lead.boost+lead.gold+rear.boost,0);
   }
+});
+
+test('a hard rail strike cuts nitro even in the same or next step as kart contact', () => {
+  for(const [steps,inner,outer] of [[1,4.35,6.11],[2,4.25,6.03]]) for(const side of [-1,1]){
+    const {state,rear,lead}=contactPair('online',0,
+      {x:side*inner,vx:side*26,vz:24},
+      {x:side*outer,z:1,vz:24});
+    if(side<0)lead.gold=0;
+    Sim.step(state,[{gas:true},{gas:true}],steps/120);
+    assert.ok(rear.impact>.55 && lead.impact>.55);
+    assert.ok(lead.vx*side<0,'the outside kart must actually rebound from the rail');
+    assert.equal(lead.boost+lead.gold,0);
+    assert.ok(Math.abs(rear.boost-(1.5-steps/120))<1e-9);
+  }
+});
+
+test('a later independent rail strike still interrupts an active burst', () => {
+  const {state,rear,lead}=contactPair('online',1,{vz:48},{z:3.65});
+  const gas=[{gas:true},{gas:true}];
+  Sim.step(state,gas,1/120);
+  assert.ok(rear.impact>.55 && lead.impact>.55);
+  Sim.step(state,gas,1);
+  assert.ok(lead.boost>0 && lead.gold>0 && lead.progress-rear.progress>4);
+  Object.assign(lead,{x:6.1,offset:-6.1,vx:25});
+  Sim.step(state,gas,1/120);
+  assert.ok(lead.impact>.55 && lead.vx<0);
+  assert.equal(lead.boost+lead.gold,0);
 });
 
 test('slipstream adds to nitro without extending its timer or refilling either tank', () => {

@@ -456,14 +456,8 @@
     c.vx+=x*j; c.vz+=z*j;
     c.yaw=clamp(c.yaw+lever(r,x,z)*j*invI,-4.6,4.6);
   }
-  function markHit(c,r,approach,rail) {
+  function markHit(c,r,approach) {
     const intensity=clamp((approach-1.25)/13,0,1);
-    // A kart-to-kart impulse still moves and rotates both bodies. Only
-    // an actual hard barrier strike interrupts a running burst.
-    if(rail && intensity>.55){
-      if(c.slip>0)c.draftLock=draftCooldown;
-      c.boost=c.gold=c.slip=c.draft=0;
-    }
     if(intensity>c.impact) {
       c.impact=intensity; c.hitX=r.x; c.hitZ=r.z;
     }
@@ -472,15 +466,16 @@
     const speed=(x,z)=>pointSpeed(a,ra,x,z)-(b?pointSpeed(b,rb,x,z):0);
     const inverseMass=(x,z)=>(b?2:1)+invI*(lever(ra,x,z)**2+(b?lever(rb,x,z)**2:0));
     const approach=-speed(nx,nz);
-    if(approach<=0) return;
+    if(approach<=0) return 0;
     const j=approach*(1+(approach>1.2?restitution:0))/inverseMass(nx,nz);
     kick(a,ra,nx,nz,j);
     if(b) kick(b,rb,nx,nz,-j);
     const jt=clamp(-speed(nz,-nx)/inverseMass(nz,-nx),-j*friction,j*friction);
     kick(a,ra,nz,-nx,jt);
     if(b) kick(b,rb,nz,-nx,-jt);
-    markHit(a,ra,approach,!b);
-    if(b) markHit(b,rb,approach,false);
+    markHit(a,ra,approach);
+    if(b) markHit(b,rb,approach);
+    return approach;
   }
   function axes(c) {
     const x=sin(c.angle),z=cos(c.angle);
@@ -488,7 +483,7 @@
   }
   const dot=(u,v)=>u.x*v.x+u.z*v.z;
   const radius=(ax,n)=>abs(dot(ax[0],n))*halfLength+abs(dot(ax[1],n))*halfWidth;
-  function barrier(c,h,steer) {
+  function barrier(c,h,steer,touchingKart) {
     const p=project(c);
     if(abs(p.offset)<wall-1.57) return;
     let side=sign(p.offset), gap=wall-abs(p.offset), angle=p.angle, protectedRail=false;
@@ -540,7 +535,17 @@
     // wall. Keep the normal impulse, friction and full hard-hit response.
     const peeling=side*steer<-.1 && dot(ax[0],n)>=0 &&
       c.vx*n.x+c.vz*n.z>-5 && c.vx*sin(angle)+c.vz*cos(angle)>6;
-    impulse(c,peeling?{x:0,z:0}:r,null,null,n.x,n.z,.21,.22);
+    // A side swipe can spin the bumper into a rail without a hard wall hit.
+    // Only during simultaneous contact, require the body itself to be closing
+    // hard on the wall too. No grace timer: a later strike is always independent.
+    const normalSpeed=-(c.vx*n.x+c.vz*n.z);
+    const approach=impulse(c,peeling?{x:0,z:0}:r,null,null,n.x,n.z,.21,.22);
+    const hardHit=8.4; // Original threshold: 1.25 + .55 * 13 m/s.
+    if(approach>hardHit){
+      if(c.slip>0)c.draftLock=draftCooldown;
+      c.slip=c.draft=0;
+      if(!touchingKart || normalSpeed>hardHit)c.boost=c.gold=0;
+    }
     // The sloping rails guide a kart scraping the wall back onto the road.
     const velocity=hypot(c.vx,c.vz);
     if(!peeling)c.yaw+=clamp(wrap(angle-c.angle),-1,1)*(15+max(0,9-velocity)*3.5)*h;
@@ -599,6 +604,7 @@
       impulse(a,{x:x-a.x,z:z-a.z},b,{x:x-b.x,z:z-b.z},nx,nz,.41,.31);
     const fix=depth*.5+.0002;
     a.x+=nx*fix; a.z+=nz*fix; b.x-=nx*fix; b.z-=nz*fix;
+    return true;
   }
 
   function basicBot(state,index) {
@@ -678,11 +684,12 @@
     }
     for(let k=0;k<substeps;k++) {
       for(let i=0;i<cars.length;i++) drive(cars[i],controls[i],h);
-      if(cars.length===2 && !cars[0].phased && !cars[1].phased && cars[0].finish===null && cars[1].finish===null) kartContact(cars[0],cars[1]);
+      const touchingKart=cars.length===2 && !cars[0].phased && !cars[1].phased &&
+        cars[0].finish===null && cars[1].finish===null && kartContact(cars[0],cars[1]);
       for(let i=0;i<cars.length;i++) {
         const c=cars[i];
         c.phased=c.phased>h+1e-9?c.phased-h:0;
-        barrier(c,h,controls[i].steer);
+        barrier(c,h,controls[i].steer,touchingKart);
         const p=project(c), old=c.progress;
         c.offset=p.offset;
         c.progress=p.s;
