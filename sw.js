@@ -2,7 +2,7 @@
 
 // Bump for every release, including changes to unversioned art or scripts.
 // Activate only after the complete shell is stored. Never navigate a running tab.
-const BUILD='20261227.6';
+const BUILD='20261227.7';
 const root=new URL(self.registration.scope);
 const prefix='apex-kart:shell:'+root.pathname+':';
 const release=prefix+BUILD;
@@ -15,7 +15,7 @@ const files=new Set([
     'style.css','story.css','story.js','sprint.webp','sprint-tall.webp','race.css','review.css','board.css','touch.css','pwa.css',
     'locale.js','locale.css','i18n/site.js','i18n/race.js','i18n/boards.js','i18n/controls.js','lang.js','rivals.js','sim.js','karts.js','island.js','road.js','render.js','sound.js',
     'worlds.js','bindings.js','touch-layout.js','touch.js','timing.js','tape.js','review.js',
-    'match.js','netplay.js','peer.js','portable.js','friends.js','board.js','exhibition.js','duel.js','app.js','pwa.js','app-nav.js','launch.css','launch.js','launch-art.js','launch-sound.js','launch-flyby.wav',
+    'match.js','netplay.js','peer.js','portable.js','friends.js','board.js','exhibition.js','first-win.js','duel.js','app.js','pwa.js','app-nav.js','launch.css','launch.js','launch-art.js','launch-sound.js','launch-flyby.wav',
     // The track picker loads additional scenery on demand.
     'alpine.webp','canyon.webp','circuit.webp','coast.webp','dusk.webp','neon.webp','sunset.webp',
     'duel.webp','grid.webp'
@@ -62,7 +62,18 @@ async function install(){
   // The root URL can still be stale on an edge after a Pages deployment.
   const page=await readStatic(new URL('?build='+BUILD,root).href);
   const urls=shellPaths(await page.clone().text()).map(path=>new URL(path,root).href);
-  const responses=await Promise.all(urls.map(readStatic));
+  // Drain bodies in small groups. Waiting for every header before reading
+  // any body can stall the install when the HTTP connection pool fills up.
+  // Keep the originals intact for Cache.put after the whole shell validates.
+  const responses=[];
+  for(let i=0;i<urls.length;i+=3){
+    const batch=await Promise.all(urls.slice(i,i+3).map(async url=>{
+      const response=await readStatic(url);
+      await response.clone().arrayBuffer();
+      return response
+    }));
+    responses.push(...batch)
+  }
   // Keep the old release intact even if an asset fails or storage is full.
   const existing=await caches.has(release);
   const cache=await caches.open(release);

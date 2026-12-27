@@ -252,6 +252,7 @@ function post(sim,source,car,replay,trial){
  if(best&&best.timeMs<options[0].timeMs)options.push(best);
  open(sim,'trial',options)
 }
+const sequence=row=>'#'+String(row.seq??1).padStart(2,'0');
 function driverRow(row,leader,profileView){
  const item=make('div','leaderRow'+(session?.name===row.name?' mine':''));
  const rank=make('b','boardRank',row.rank);
@@ -263,7 +264,10 @@ function driverRow(row,leader,profileView){
   openDriver.title=row.name;
   who.append(openDriver)
  }
- who.append(make('small','',sourceName(row.source)));
+ const detail=make('div','boardSource');
+ const badge=make('span','boardSeq',sequence(row));badge.title=badge.textContent;
+ detail.append(make('small','',sourceName(row.source)),badge);
+ who.append(detail);
  const t=make('div','lapClock');
  t.append(make('strong','',clock(row.timeMs)));
  if(!profileView)t.append(make('small','',row.timeMs===leader?T('最快','Fastest'):'+'+((row.timeMs-leader)/1000).toFixed(3)));
@@ -309,7 +313,49 @@ async function watch(row,b,chase=false){
  }catch(err){if(visible(id))notify(err)}
  finally{b.disabled=false}
 }
-async function profile(name){
+async function exportResult(row,button){
+ const id=requestId;
+ button.disabled=true;
+ try{
+  if(row.hasGhost){
+   const ghost=localOnly?await friends.replay(row.id):(await api('/api/replay?id='+encodeURIComponent(row.id))).ghost;
+   if(visible(id))shareFile({...row,ghost},row.name).save()
+  }else{
+   download(P.encode([row]),'Apex-'+row.name+'-0'+(row.track+1)+'-'+row.mode+'-'+sequence(row).slice(1)+'-'+row.timeMs+'.json')
+  }
+ }catch(err){if(visible(id))notify(err)}
+ finally{button.disabled=false}
+}
+function recordTools(row,onRemove){
+ const tools=make('div','recordTools');
+ const save=button('recordSave',T('导出记录','Export result'),()=>exportResult(row,save),'saveBoard');
+ const remove=button('recordDelete',T('删除','Delete'),confirm);
+ const label=row.name+' · '+sequence(row)+' · '+clock(row.timeMs);
+ for(const b of [save,remove])b.setAttribute('aria-label',b.textContent+' · '+label);
+ function reset(){
+  tools.replaceChildren(save);
+  if(localOnly||session?.name===row.name)tools.append(remove)
+ }
+ function confirm(){
+  if(busy)return;
+  const stop=button('recordCancel',T('取消','Cancel'),()=>{reset();remove.focus({preventScroll:true})});
+  const yes=button('recordConfirm',T('确认删除','Confirm deletion'),async()=>{
+   const id=requestId;
+   if(busy||!visible(id)||tools.isConnected===false)return;
+   working(true);yes.disabled=stop.disabled=true;
+   try{
+    if(localOnly)await friends.remove(row.id);
+    else await api('/api/remove',{id:row.id},session.token);
+    if(visible(id))await onRemove()
+   }catch(err){if(visible(id)){notify(err);reset()}}
+   finally{working(false)}
+  });
+  tools.replaceChildren(make('span','',row.hasGhost?T('删除这条成绩及回放？','Delete this result and its replay?'):T('删除这条成绩？','Delete this result?')),stop,yes);
+  stop.focus({preventScroll:true})
+ }
+ reset();return tools
+}
+async function profile(name,offset=0,scroll=0){
  const id=++requestId;
  title(T('车手记录','Driver profile'),list);
  const heading=make('div','profileHeading');
@@ -318,13 +364,35 @@ async function profile(name){
  try{
   const player=localOnly?await friends.profile(name):await api('/api/player?name='+encodeURIComponent(name));
   if(!visible(id))return;
-  heading.firstChild.textContent=player.name;
-  heading.append(make('small','',T('个人最佳成绩 · {n}','Personal bests · {n}',{n:player.records.length})));
-  if(!player.records.length)body.append(make('p','boardLoading',T('还没有上传记录。','No results posted yet.')));
-  for(const row of player.records){
-   body.append(driverRow(row,null,true));
-   if(row.mode==='race')body.append(splits(row.lapsMs))
+  heading.children[0].textContent=player.name;
+  const count=make('small');
+  heading.append(count);
+  const records=player.records;
+  let start=0;
+  function draw(){
+   count.textContent=T('{n} 条成绩','Results · {n}',{n:records.length});
+   body.replaceChildren(heading);
+   if(!records.length)body.append(make('p','boardLoading',T('还没有上传记录。','No results posted yet.')));
+   for(const row of records.slice(start,start+pageSize)){
+    body.append(driverRow(row,null,true));
+    if(row.mode==='race')body.append(splits(row.lapsMs));
+    body.append(recordTools(row,()=>{
+     if(records.length===1)return list()
+     // Removal can promote other drivers. Reload the profile for current ranks.
+     return profile(player.name,start,scrollBox.scrollTop)
+    }))
+   }
+   if(records.length>pageSize){
+    const nav=make('div','boardPages');
+    const prev=button('',T('上一页','Previous'),()=>{start-=pageSize;draw();scrollBox.scrollTop=0});
+    const next=button('',T('下一页','Next'),()=>{start+=pageSize;draw();scrollBox.scrollTop=0});
+    prev.disabled=!start;next.disabled=start+pageSize>=records.length;
+    nav.append(prev,make('span','',(1+start/pageSize)+' / '+Math.ceil(records.length/pageSize)),next);
+    body.append(nav)
+   }
   }
+  start=Math.min(offset,Math.max(0,Math.floor((records.length-1)/pageSize)*pageSize));
+  draw();scrollBox.scrollTop=scroll
  }catch(err){if(visible(id))notify(err)}
 }
 function segmented(){
@@ -369,12 +437,12 @@ function fileTools(){
   bar.append(picker)
  }else bar.append(make('strong','',T('本机榜','Local')));
  const input=make('input');
- input.id='boardFile';input.type='file';input.hidden=true;input.accept='.json,application/json';
+ input.id='boardFile';input.multiple=true;input.type='file';input.hidden=true;input.accept='.json,application/json';
  const loadFile=button('',T('导入文件','Import'),()=>input.click(),'uploadLap');
  loadFile.id='boardImport';loadFile.title=T('导入排行榜或影子文件','Import a leaderboard or ghost');
  input.onchange=()=>{
-  const file=input.files?.[0];input.value='';
-  if(file)return readImport(file)
+  const files=Array.from(input.files||[]);input.value='';
+  if(files.length)return readImport(files)
  };
  const saveFile=button('',T('导出全榜','Export all'),()=>exportBoard(saveFile),'saveBoard');
  saveFile.id='boardExport';
@@ -414,8 +482,8 @@ function importError(err){
  if(err.message==='storage'){notify(err);return}
  msg.textContent=Object.hasOwn(messages,err.message)?messages[err.message]:messages.invalid
 }
-async function readImport(file){
- if(file.name?.endsWith('.kartai.json')){
+async function readImport(files){
+ if(files.some(f=>f.name?.endsWith('.kartai.json'))){
   msg.textContent=DriverBoard.watchOnly
    ?T('请在电脑端官网的「AI 车手」中导入车手。','Import AI drivers on the desktop site.')
    :T('请切换到「AI 车手」，再点「导入车手」。','Select AI drivers, then Import driver.');
@@ -426,20 +494,25 @@ async function readImport(file){
  title(label,list);
  body.append(make('p','boardLoading',T('正在核对成绩…','Checking results…')));
  try{
-  if(file.size>P.fileLimit)throw Error('limit');
-  const text=await file.text();
-  if(!visible(id))return;
-  let rows;
-  try{rows=P.read(text)}
-  catch(err){
-   if(err.message!=='name')throw err;
-   const raw=JSON.parse(text.replace(/^\uFEFF/,''));
-   if(raw.nickname!==undefined||!['apex-kart-race','apex-kart-ghost'].includes(raw.format))throw err;
-   enterName(label,T('这段影子没有署名，请填写车手昵称。','This ghost is unsigned. Enter the driver’s nickname.'),
-    T('预览成绩','Preview result'),name=>previewImport(P.read(text,name)),list);
-   return
+  if(files.length>P.rowLimit||files.reduce((n,f)=>n+f.size,0)>P.fileLimit)throw Error('limit');
+  const batch=[];
+  for(const file of files){
+   const text=await file.text();
+   if(!visible(id))return;
+   let rows;
+   try{rows=P.read(text)}
+   catch(err){
+    if(err.message!=='name'||files.length>1)throw err;
+    const raw=JSON.parse(text.replace(/^\uFEFF/,''));
+    if(raw.nickname!==undefined||!['apex-kart-race','apex-kart-ghost'].includes(raw.format))throw err;
+    enterName(label,T('这段影子没有署名，请填写车手昵称。','This ghost is unsigned. Enter the driver’s nickname.'),
+     T('预览成绩','Preview result'),name=>previewImport(P.read(text,name)),list);
+    return
+   }
+   if(batch.length+rows.length>P.rowLimit)throw Error('limit');
+   batch.push(...rows)
   }
-  await previewImport(rows)
+  await previewImport(batch)
  }catch(err){
   if(!visible(id))return;
   body.replaceChildren();importError(err)
@@ -468,7 +541,7 @@ async function previewImport(rows){
    part.append(make('b','',value),make('small','',label));
    changes.append(part)
   }
-  const hint=make('p','accountNote',T('同名车手保留更快的成绩。导入只影响本机榜。','Keeps the fastest result per nickname on this device only.'));
+  const hint=make('p','accountNote',T('同一车手的不同成绩会分别保留。导入只影响本机榜。','Each run is saved separately on this device. Duplicates are skipped.'));
   const changed=plan.added+plan.improved+plan.attached>0;
   const confirm=button('boardSubmit',changed?T('确认导入','Import'):T('查看本机榜','View local board'),async()=>{
    if(busy)return;
@@ -505,9 +578,7 @@ async function saveLocal(payload,name){
   throw err
  }
  session={name};rememberName(name);
- const player=await friends.profile(name);
- const record=player.records.find(r=>r.track===track&&r.mode===mode);
- return {record,status:report.skipped?'slower':report.attached?'attached':'posted'}
+ return {record:report.record,status:report.skipped?'skipped':report.attached?'attached':'posted'}
 }
 async function list(){
  const id=++requestId;
@@ -561,7 +632,7 @@ async function list(){
  tools.append(fileTools(),search);
  const table=make('div','boardRows');
  const note=make('div','boardNote');
- const helper=localOnly?T('可导入整份榜单或单个影子文件。','Import a leaderboard or a ghost file.')
+ const helper=localOnly?T('点昵称，导出或删除单条成绩。','Select a driver to export or delete a result.')
   :local?T('点击昵称，查看该车手的所有记录。','Select a driver to see their records.')
   :mode==='trial'?T('跑完有效圈后，在计时暂停页上传。','Complete a valid lap, then pause to post it.')
   :T('跑完三圈后，在成绩页上传总用时。','Finish all three laps to post your race time.');
@@ -581,7 +652,7 @@ async function list(){
     T('这条赛道还没有人上传这个组别的成绩。','No results posted in this category yet.')))
   }else{
    const names=make('div','leaderRow boardLabels');
-   for(const label of [T('名次','Rank'),T('车手','Driver'),mode==='race'?T('三圈总用时','3-lap time'):T('最佳单圈','Best lap'),T('影子','Ghost')])names.append(make('span','',label));
+   for(const label of [T('名次','Rank'),T('车手','Driver'),mode==='race'?T('三圈总用时','3-lap time'):T('圈速','Lap time'),T('影子','Ghost')])names.append(make('span','',label));
    table.append(names);
    for(const row of data.rows)table.append(driverRow(row,data.leaderMs??data.rows[0].timeMs,false))
   }
@@ -694,14 +765,14 @@ function upload(options){
      try{localStorage.setItem(accountKey,JSON.stringify(session))}catch{throw Error('storage')}
     }
     if(!visible(token))return;
-    result=await api('/api/lap',payload,session.token);
+    result=await api('/api/lap',{...payload,keepAll:true},session.token);
     rememberName(session.name);
    }
    const {status,record}=result;
    if(!visible(token))return;
    const done=make('div','boardDone');done.id='boardSuccess';
-   const title=status==='slower'?T('已保留榜上最佳','Best result kept'):status==='attached'?T('已补上回放','Replay added'):localOnly?T('已保存到本机榜','Saved locally'):T('成绩已上传','Result posted');
-   done.append(icon('trophy'),make('h4','',title),make('p','',record.name+'  ·  '+T('第 {n} 名','Rank {n}',{n:record.rank})),
+   const title=status==='skipped'?T('这条成绩已保存','Result already saved'):status==='slower'?T('已保留榜上最佳','Best result kept'):status==='attached'?T('已补上回放','Replay added'):localOnly?T('已保存到本机榜','Saved locally'):T('成绩已上传','Result posted');
+   done.append(icon('trophy'),make('h4','',title),make('p','',record.name+'  '+sequence(record)+'  ·  '+T('第 {n} 名','Rank {n}',{n:record.rank})),
     make('strong','',clock(record.timeMs)),make('p','',courses[track][0]+' · '+sourceName(record.source)+' · '+(record.hasGhost?T('含回放','Replay available'):T('仅成绩','Time only'))));
    const end=button('boardSubmit',fromList?T('查看榜单','View board'):T('完成','Done'),fromList?()=>{page=0;list()}:dismiss);
    done.append(end);body.replaceChildren(done);scrollBox.scrollTop=0;end.focus({preventScroll:true})

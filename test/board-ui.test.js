@@ -20,6 +20,8 @@ function browser(data = new Map(), navigator = {}) {
     }
     append(...items) { for (const item of items) { item.parent=this; this.children.push(item); } }
     prepend(item) { this.children.unshift(item); }
+    get firstChild() { return this.children[0]??null; }
+    get isConnected() { return this===body || !!(this.parent?.children.includes(this)&&this.parent.isConnected); }
     add(item) { this.append(item); }
     replaceChildren(...items) { this.children=[]; this.append(...items); }
     replaceWith(item) { item.parent=this.parent; this.parent.children[this.parent.children.indexOf(this)]=item; }
@@ -73,9 +75,9 @@ function browser(data = new Map(), navigator = {}) {
   const board=context.KartBoard;
   board.init(['Coast','Canyon','Alpine','City'].map(name=>[name,'',name.toLowerCase()]),(sim,tape,row,resume)=>{playback={tape,row,resume};},
     (sim,tape,row,resume)=>{challenge={target:Tape.rivalTarget(sim,tape,row),resume};});
-  async function preview(file) {
+  async function preview(...files) {
     const input=byId('boardFile');
-    input.files=[file];
+    input.files=files;
     await input.onchange();
     assert.equal(byId('boardMsg').textContent,'');
     assert.ok(byId('boardConfirm'));
@@ -444,7 +446,10 @@ test('export a named race, import it on a second device, replay and reshare unde
   assert.equal(playback.tape.state.cars.length,2);
   assert.equal(playback.row.timeMs,Math.round(state.cars[1].finish*1000));
   playback.tape.shareGhost.save('其他车手');
-  assert.equal(second.downloads[0].name,name);
+  const numbered={...Portable.read(await file.text())[0],seq:1};
+  assert.equal(playback.row.seq,numbered.seq);
+  assert.equal(second.downloads[0].name,name.replace('.race.json','-#01.race.json'));
+  assert.deepEqual(Portable.read(await second.downloads[0].file.text()),[numbered]);
   playback.resume();
   await second.byClass('boardChase').click();
   const {target,resume}=second.challenge();
@@ -469,10 +474,102 @@ test('export a named race, import it on a second device, replay and reshare unde
   assert.equal(second.byId('leaderboard').open,true);
   await second.byId('boardExport').click();
   const archive=second.downloads[1].file;
-  assert.deepEqual(Portable.read(await archive.text()),Portable.read(await file.text()));
+  assert.deepEqual(Portable.read(await archive.text()),[numbered]);
   await second.preview(archive);
   assert.equal(second.byId('boardConfirm').textContent,'查看本机榜');
   assert.ok(!second.data.has('apex.friends.name'));
+});
+
+test('a slower post and a retry display the correct run, including time-only exports',async()=>{
+  const ui=browser(),nick='西风_Lee';
+  async function save(timeMs){
+    await ui.board.show(Sim,'trial',[{timeMs,source:'trial'}]);
+    const name=ui.byId('boardName');
+    if(!name.readOnly)name.value=nick;
+    assert.equal(name.value,nick);
+    assert.equal(ui.byId('boardGhost').disabled,true);
+    await name.parent.onsubmit({preventDefault(){}});
+    assert.equal(ui.byId('boardMsg').textContent,'');
+    const done=ui.byId('boardSuccess');
+    assert.equal(done.children.find(n=>n.tag==='strong').textContent,String(timeMs/1000));
+    return done.children.find(n=>n.tag==='p').textContent;
+  }
+  assert.match(await save(24000),/#01.*第 1 名/);
+  assert.match(await save(25000),/#02.*第 2 名/);
+  assert.match(await save(25000),/#02.*第 2 名/);
+  assert.ok(ui.byId('boardSuccess').children.some(n=>n.textContent==='这条成绩已保存'));
+  await ui.board.show(Sim,'trial');
+  await ui.byClass('boardDriver').click();
+  const actions=ui.byId('boardBody').querySelectorAll('.recordSave');
+  assert.equal(actions.length,2);
+  await actions[1].click();
+  assert.deepEqual(Portable.read(await ui.downloads[0].file.text()),[
+    {name:nick,seq:2,source:'trial',mode:'trial',track:0,timeMs:25000}
+  ]);
+});
+
+test('a multi-file preview keeps two times for one driver and the profile manages one replay at a time',async()=>{
+  const ui=browser(),nick='青空_Álex';
+  const times=[0,1].map(delay=>{
+    const state=Sim.create('trial'),tape=new Tape.Trial(Sim);
+    while (!state.cars[0].lapTimes.length&&state.time<140) {
+      const command=Sim.bot(state,0);
+      const elapsed=state.time-state.cars[0].startTime;
+      if(state.cars[0].startTime!=null && elapsed<delay)command.gas=false;
+      Sim.step(state,[command]);
+      tape.record(state);
+    }
+    return Portable.read(tape.lastGhost(),nick)[0];
+  }).sort((a,b)=>a.timeMs-b.timeMs);
+  const [fast,slow]=times;
+  assert.ok(fast.timeMs<slow.timeMs);
+  const first=new Blob([Portable.ghostFile(slow)]),second=new Blob([Portable.encode([fast])]);
+  await ui.board.show(Sim,'trial');
+  assert.equal(ui.byId('boardFile').multiple,true);
+  await ui.preview(first,second,first);
+  assert.deepEqual(ui.byClass('importChanges').children.map(c=>c.firstChild.textContent),[1,1,0,1]);
+  assert.equal(ui.data.size,0,'preview must not commit scores');
+  await ui.byId('boardConfirm').click();
+  await new Promise(setImmediate);
+  const all=cls=>ui.byId('boardBody').querySelectorAll('.'+cls);
+  const badges=()=>all('boardSeq').map(b=>b.textContent);
+  assert.deepEqual(all('boardDriver').map(b=>b.textContent),[nick,nick]);
+  assert.deepEqual(badges(),['#02','#01'],'sort by time without renumbering');
+  await ui.byClass('boardDriver').click();
+  assert.equal(ui.byClass('profileHeading').firstChild.textContent,nick);
+  assert.deepEqual(badges(),['#02','#01']);
+  await all('recordSave')[1].click();
+  assert.equal(ui.downloads.length,1);
+  assert.match(ui.downloads[0].name,/-#01\.ghost\.json$/);
+  assert.deepEqual(Portable.read(await ui.downloads[0].file.text()),[{...slow,seq:1}]);
+  const snapshot=new Map(ui.data);
+  await all('recordDelete')[1].click();
+  await ui.byClass('recordCancel').click();
+  assert.deepEqual(ui.data,snapshot);
+  assert.equal(all('recordDelete').length,2);
+  await all('boardPlay')[0].click();
+  assert.equal(ui.playback().row.seq,2);
+  ui.playback().resume();
+  await all('recordDelete')[0].click();
+  await ui.byClass('recordConfirm').click();
+  await new Promise(setImmediate);
+  assert.deepEqual(badges(),['#01']);
+  assert.equal(ui.byClass('boardRank').textContent,1);
+  assert.equal(all('recordSave').length,1);
+  const reopened=browser(ui.data);
+  await reopened.board.show(Sim,'trial');
+  assert.equal(reopened.byClass('boardSeq').textContent,'#01');
+  await reopened.byId('boardExport').click();
+  assert.deepEqual(Portable.read(await reopened.downloads[0].file.text()),[{...slow,seq:1}]);
+  await reopened.byClass('boardPlay').click();
+  assert.equal(reopened.playback().row.timeMs,slow.timeMs);
+  reopened.playback().resume();
+  await reopened.byClass('boardDriver').click();
+  await reopened.byClass('recordDelete').click();
+  await reopened.byClass('recordConfirm').click();
+  await new Promise(setImmediate);
+  assert.ok(reopened.byClass('boardEmpty'));
+  assert.equal(reopened.byClass('boardDriver'),undefined);
 });
 
 test('an unsigned lap prompts for its owner and can be watched from the time trial board',async()=>{

@@ -630,8 +630,9 @@
   }
   if(args.fromPage && result.cars.length===2 && result.cars.every(c=>Number.isFinite(c.finish))){
    const [red,blue]=result.cars.map(c=>c.finish);
-   const gap=Math.abs(Math.round(red*1000)-Math.round(blue*1000));
-   const winner=blue<red?T('蓝车率先冲线','Blue wins'):T('红车率先冲线','Red wins');
+   const gap=Math.round(Math.abs(red-blue)*1000);
+   const winner=args.boardRow?.driverNames?args.boardRow.driverNames[blue<red?1:0]+T(' 率先冲线',' wins'):
+    blue<red?T('蓝车率先冲线','Blue wins'):T('红车率先冲线','Red wins');
    exhibition={touch:matchMedia('(pointer:coarse)').matches,finish:Math.min(red,blue),
     label:gap?winner+T(' · 快 ',' by ')+(gap/1000).toFixed(3)+T(' 秒',' s'):T('并列冲线','Dead heat')};
    panel.classList.toggle('touchDemo',exhibition.touch)

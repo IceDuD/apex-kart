@@ -1005,7 +1005,7 @@ function watchLap(sim,tape,row,restore,startAt=0){
  };
  try{
   const result=tape.state??{cars:[{...tape.sample(0).cars[0],finish:tape.duration,lapTimes:[tape.duration]}]};
-  KartReview.start({view,tape,player:tape.player??0,state:result,muted,boardRow:row,fromPage:!row,startAt,shareGhost:tape.shareGhost,
+  KartReview.start({view,tape,player:tape.player??0,state:result,muted,boardRow:row,fromPage:!row||!!row.fromPage,startAt,shareGhost:tape.shareGhost,
    track:courses[sim.id][2],single:tape.state?null:{name:row.name,timeMs:row.timeMs},back})
  }catch(err){KartReview.stop();back();throw err}
 }

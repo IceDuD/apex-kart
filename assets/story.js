@@ -230,6 +230,18 @@ function mode(){
 mode();
 reduced.addEventListener('change',mode);
 coarse.addEventListener('change',mode);
+// A shared first-win link should open on the scorecard. Avoid a long
+// smooth scroll through the preceding reels while fonts and images settle.
+if(window.location?.hash==='#ranking'){
+  const ranking=chapters.find(c=>c.node.id==='ranking');
+  window.addEventListener('pageshow',event=>{
+    if(!event.persisted&&ranking&&race.hidden&&window.location.hash==='#ranking'&&!document.querySelector('dialog[open]')){
+      interrupt();
+      window.scrollTo({top:ranking.node.getBoundingClientRect().top+window.scrollY,behavior:'instant'});
+      request()
+    }
+  },{once:true});
+}
 window.addEventListener('pageshow',remeasure);
 window.addEventListener('resize',()=>{closeMenu();resize()});
 main.addEventListener('toggle',remeasure,true);

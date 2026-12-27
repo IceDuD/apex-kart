@@ -1,4 +1,7 @@
 globalThis.KartLocales.add('site', [
+  ["0811 was the first player to beat Awakening AI. Watch the 19.746-second final lap on Azure Coast.","0811 成為首位擊敗覺悟 AI 的玩家。重溫他在蔚藍海岸只花 19.746 秒跑完的最後一圈。","覚醒 AI を初めて破ったプレイヤーは 0811。アズールコーストでの最終ラップを 19.746 秒で走り切りました。","각성 AI를 처음으로 이긴 플레이어는 0811입니다. 마지막 랩을 19.746초 만에 완주한 순간을 감상하세요.","0811 fue la primera persona en vencer a la IA Despertar. Revive su última vuelta en Costa Azul en 19,746 s.","0811 foi a primeira pessoa a vencer a IA Despertar. Reveja a última volta na Costa Azul em 19,746 s."],
+  ["Community first","社群首勝","コミュニティ初勝利","커뮤니티 첫 승리","Primera victoria","Primeira vitória"],
+  ["Watch race","觀看比賽","レースを見る","레이스 보기","Ver carrera","Ver corrida"],
   // Navigation and gallery
   ["Update ready · Reload", "新版已就緒 · 重新載入", "更新の準備完了・再読み込み", "업데이트 준비 완료 · 새로고침", "Nueva versión · Recargar", "Nova versão · Recarregar"],
   ["APEX KART home", "APEX KART 首頁", "APEX KART ホーム", "APEX KART 홈", "Inicio de APEX KART", "Início do APEX KART"],

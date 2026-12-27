@@ -69,7 +69,7 @@ const staticFiles = new Set(['index.html','manifest.webmanifest','sw.js','docs/A
   'karts.js','render.js','rivals.js','road.js','sim.js','sound.js','timing.js','worlds.js',
   'tape.js','review.js','review.css','portable.js','friends.js','board.js','board.css',
   'alpine.webp','canyon.webp','circuit.webp','coast.webp','dusk.webp','neon.webp','sunset.webp',
-  'phone-zh.webp','phone-en.webp','exhibition.js','duel.js','duel.webp','grid.webp'
+  'phone-zh.webp','phone-en.webp','exhibition.js','first-win.js','duel.js','duel.webp','grid.webp'
 ].map(name => 'assets/' + name)]);
 const types = {
   '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.md':'text/markdown; charset=utf-8', '.zip':'application/zip',

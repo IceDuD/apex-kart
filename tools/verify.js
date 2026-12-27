@@ -84,7 +84,7 @@ const watchdog=setTimeout(()=>{console.error('Timed out');process.exit(1)},10000
     'pwa.js','app-nav.js','pwa.css','launch.css','launch.js','launch-art.js','launch-sound.js','launch-flyby.wav','apple-touch-icon.png','icon-192.png','icon-512.png',
     'mark.svg','style.css','story.css','story.js','sprint.webp','sprint-tall.webp','race.css','app.js','locale.js','locale.css','i18n/site.js','i18n/race.js','i18n/boards.js','i18n/controls.js','lang.js','peer.js','match.js','netplay.js','bindings.js','touch-layout.js','touch.js','touch.css','island.js','karts.js','render.js',
     'rivals.js','road.js','sim.js','sound.js','timing.js','worlds.js','alpine.webp','canyon.webp',
-    'circuit.webp','coast.webp','dusk.webp','neon.webp','sunset.webp','phone-zh.webp','phone-en.webp','exhibition.js','duel.js','duel.webp','grid.webp',
+    'circuit.webp','coast.webp','dusk.webp','neon.webp','sunset.webp','phone-zh.webp','phone-en.webp','exhibition.js','first-win.js','duel.js','duel.webp','grid.webp',
     'tape.js','review.js','review.css','portable.js','friends.js','board.js','board.css'
   ].map(f=>'assets/'+f)];
   // Verify the actual versioned URLs too, including newly added scripts and

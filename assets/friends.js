@@ -6,39 +6,51 @@
   const Sim = node ? require('./sim.js') : globalThis.Sim;
   const Portable = node ? require('./portable.js') : globalThis.KartPortable;
   const key = 'apex.friends.v1.' + Sim.rules;
-  const id = r => [Portable.fold(r.name),r.track,r.mode,r.timeMs].join('/');
+  // Keep the original key for #1. Existing replay files remain addressable
+  // without a schema migration or a rewrite of the film store.
+  const id = r => Portable.group(r)+'/'+r.timeMs+(r.seq>1?'/'+r.seq:'');
+  const watermark='!retired';
   const fail = code => { throw Error(code); };
-  const changes = ({added,improved,attached,skipped}) => ({added,improved,attached,skipped});
+  const writes = action => action==='commit'||action==='remove';
+  function changes({added,improved,attached,skipped,record,rows}) {
+    const result={added,improved,attached,skipped};
+    if(record){
+      const {bytes,...row}=metadata(record);
+      const rank=1+rows.filter(r=>r.track===row.track&&r.mode===row.mode&&r.timeMs<row.timeMs).length;
+      Object.defineProperty(result,'record',{value:{...row,rank,hasGhost:bytes>0}});
+    }
+    return result;
+  }
+  function retire(retired,row) {
+    if (!row) fail('missing');
+    const group=Portable.group(row);
+    retired.set(group,Math.max(row.seq??1,retired.get(group)||0));
+    // Bound deletion history even if thousands of different friends visit.
+    if (retired.size>Portable.rowLimit) retired.delete(retired.keys().next().value);
+  }
 
   // Keep list and preview reads small. A length-only placeholder lets merge
   // check replay availability and the *combined* byte limit without loading
   // old recordings. Only incoming files can supply a replacement string.
   function metadata(row) {
     const {name,track,mode,source,timeMs} = row;
-    const out = {id:id(row),name,track,mode,source,timeMs,bytes:row.ghost?.length || 0};
+    const out = {id:id(row),name,track,mode,source,timeMs,seq:row.seq??1,bytes:row.ghost?.length || 0};
     if (mode === 'race') out.lapsMs = row.lapsMs;
     return out;
   }
-  function combine(scores,incoming) {
+  function combine(scores,incoming,retired,clips) {
     return Portable.merge(scores.map(({bytes,id,...score}) =>
-      bytes ? {...score,ghost:{length:bytes}} : score),incoming);
+      bytes ? {...score,ghost:clips.get(id)??{length:bytes}} : score),incoming,retired);
   }
-  function apply(scores,films,previous,incoming) {
-    const merged = combine(previous,incoming);
-    const stale = new Map(previous.map(r=>[r.id,r]));
+  function apply(scores,films,previous,merged) {
+    const stored = new Map(previous.map(r=>[r.id,r]));
     for (const row of merged.rows) {
       const meta = metadata(row);
-      const unchanged = stale.delete(meta.id);
-      // An exact tie can add a missing film, but never replace one.
-      const addedFilm = typeof row.ghost === 'string';
-      if (!unchanged || addedFilm) scores.put(meta);
+      const before = stored.get(meta.id);
+      const addedFilm = !before?.bytes && typeof row.ghost === 'string';
+      if (!before || addedFilm) scores.put(meta);
       if (addedFilm) films.put({id:meta.id,ghost:row.ghost});
     }
-    for (const prev of stale.values()) {
-      scores.delete(prev.id);
-      if (prev.bytes) films.delete(prev.id);
-    }
-    return changes(merged);
   }
 
   let connection;
@@ -73,13 +85,13 @@
       function run(fn) {
         try { fn(); }
         catch (err) {
-          failure = err.message === 'limit' ? err : Error('storage');
+          failure = ['limit','missing'].includes(err.message) ? err : Error('storage');
           if (tx) tx.abort();
           else reject(failure);
         }
       }
       run(()=>{
-        tx = db.transaction(['scores','films'],action === 'commit' ? 'readwrite' : 'readonly');
+        tx = db.transaction(['scores','films'],writes(action) ? 'readwrite' : 'readonly');
         tx.onabort = () => reject(failure || Error('storage'));
         tx.oncomplete = () => resolve(result);
         const scores = tx.objectStore('scores'), films = tx.objectStore('films');
@@ -90,9 +102,39 @@
         }
         const all = scores.getAll();
         all.onsuccess = () => run(()=>{
-          const current = all.result;
-          if (action === 'commit') result = apply(scores,films,current,arg);
-          else if (action === 'export') {
+          const current = all.result.filter(row=>row.id!==watermark);
+          for (const row of current) row.seq??=1;
+          const retired = new Map(all.result.find(r=>r.id===watermark)?.entries);
+          if (action === 'remove') {
+            const row=current.find(r=>r.id===arg);
+            retire(retired,row);
+            scores.put({id:watermark,entries:[...retired]});
+            scores.delete(row.id);
+            films.delete(row.id);
+            result=true;
+          } else if (action === 'plan' || action === 'commit') {
+            // Only recordings that can actually be identical must be read.
+            // Compare them inside this transaction so a competing tab cannot
+            // insert the same replay between checking and writing.
+            const candidates=new Set(arg.filter(r=>r.ghost).map(r=>Portable.resultKey(r)+'/'+r.ghost.length));
+            const matches=candidates.size?current.filter(r=>r.bytes&&candidates.has(Portable.resultKey(r)+'/'+r.bytes)):[];
+            const clips=new Map();
+            const finish=()=>{
+              const merged=combine(current,arg,retired,clips);
+              if (action==='commit') apply(scores,films,current,merged);
+              result=changes(merged);
+            };
+            if (!matches.length) finish();
+            for(const row of matches) {
+              const req=films.get(row.id);
+              req.onsuccess=()=>run(()=>{
+                const text=req.result?.ghost;
+                if (text?.length!==row.bytes) fail('storage');
+                clips.set(row.id,text);
+                if (clips.size===matches.length) finish();
+              });
+            }
+          } else if (action === 'export') {
             const files = films.getAll();
             files.onsuccess = () => run(()=>{
               const byId = new Map(files.result.map(f=>[f.id,f.ghost]));
@@ -112,26 +154,37 @@
   // Some file:// browsers expose localStorage only. A single setItem avoids
   // partial writes if the quota is smaller than the imported board.
   function fallback(action,arg) {
-    let rows;
+    let rows,retired;
     try {
       const raw = globalThis.localStorage.getItem(key);
-      rows = raw == null ? [] : JSON.parse(raw);
+      const snapshot = raw == null ? [] : JSON.parse(raw);
+      rows = Array.isArray(snapshot)?snapshot:snapshot.rows;
       if (!Array.isArray(rows)) fail('storage');
+      retired=new Map(snapshot.retired);
+      for(const row of rows) row.seq??=1;
       if (action === 'replay') return rows.find(r=>id(r)===arg)?.ghost;
       if (action === 'export') return rows;
-      if (action !== 'commit') return rows.map(metadata);
+      if (action === 'scores') return rows.map(metadata);
     } catch { fail('storage'); }
-    const merged = Portable.merge(rows,arg);
-    if (merged.added || merged.improved || merged.attached) {
-      try { globalThis.localStorage.setItem(key,JSON.stringify(merged.rows)); }
+    function save(next) {
+      const snapshot=retired.size?{rows:next,retired:[...retired]}:next;
+      try { globalThis.localStorage.setItem(key,JSON.stringify(snapshot)); }
       catch { fail('storage'); }
     }
+    if(action==='remove'){
+      const row=rows.find(r=>id(r)===arg);
+      retire(retired,row);
+      save(rows.filter(r=>r!==row));
+      return true;
+    }
+    const merged = Portable.merge(rows,arg,retired);
+    if (action==='commit' && (merged.added || merged.improved || merged.attached)) save(merged.rows);
     return changes(merged);
   }
   async function access(action,arg) {
     const db = await open();
     if (db) return transact(db,action,arg);
-    if (action === 'commit' && globalThis.navigator?.locks) {
+    if (writes(action) && globalThis.navigator?.locks) {
       return globalThis.navigator.locks.request(key,()=>fallback(action,arg));
     }
     return fallback(action,arg);
@@ -139,7 +192,7 @@
   function ranks(scores,track,mode) {
     let previous,rank;
     return scores.filter(r=>r.track===track && r.mode===mode)
-      .sort((a,b)=>a.timeMs-b.timeMs)
+      .sort((a,b)=>a.timeMs-b.timeMs || a.seq-b.seq || a.id.localeCompare(b.id))
       .map(({bytes,...row},i)=>{
         if (row.timeMs !== previous) rank = i+1;
         previous = row.timeMs;
@@ -147,7 +200,7 @@
       });
   }
   async function plan(incoming) {
-    return changes(combine(await access('scores'),incoming));
+    return access('plan',incoming);
   }
   async function commit(incoming) {
     return access('commit',incoming);
@@ -159,9 +212,10 @@
   async function profile(name) {
     const scores = await access('scores');
     const who = Portable.fold(name);
-    const records = scores.filter(r=>Portable.fold(r.name)===who)
-      .map(r=>ranks(scores,r.track,r.mode).find(item=>item.id===r.id))
-      .sort((a,b)=>a.track-b.track || a.mode.localeCompare(b.mode));
+    const records=[];
+    for(let track=0;track<4;track++) for(const mode of ['race','trial']){
+      records.push(...ranks(scores,track,mode).filter(r=>Portable.fold(r.name)===who));
+    }
     if (!records.length) fail('missing');
     return {name:records[0].name,records};
   }
@@ -173,7 +227,7 @@
   async function exportAll() {
     return Portable.encode(await access('export'));
   }
-  const api = {plan,commit,list,profile,replay,exportAll};
+  const api = {plan,commit,list,profile,replay,exportAll,remove:id=>access('remove',id)};
   if (node) module.exports = api;
   else globalThis.KartFriends = api;
 })();

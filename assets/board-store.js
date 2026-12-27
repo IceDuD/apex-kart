@@ -8,6 +8,7 @@ const {pipeline} = require('node:stream/promises');
 const {createHash, randomBytes, randomUUID} = require('node:crypto');
 const Sim = require('./sim.js');
 const Tape = require('./tape.js');
+const {rowLimit,replayLimit} = require('./portable.js');
 
 class RequestError extends Error {
   constructor(status, code) { super(code); this.status = status; }
@@ -22,6 +23,7 @@ function nickname(raw) {
 }
 const trackOK = track => Number.isInteger(track) && track >= 0 && track < 4;
 const modeOK = mode => mode === 'race' || mode === 'trial';
+const group = ({track,mode}) => track + ':' + mode;
 // v3 stored a single lap under "race". Keep the old files for rollback, but
 // exclude them everywhere, including direct replay links and late attachments.
 // A solo time trial is unaffected by the change to two-kart slipstreams.
@@ -78,10 +80,10 @@ function ranked(laps,track,mode) {
   let previous, rank;
   return laps.filter(row => active(row) && row.track === track && row.mode === mode)
     .sort((a,b) => a.timeMs - b.timeMs)
-    .map(({id,name,timeMs,source,bytes,lapsMs},i) => {
+    .map(({id,name,seq,timeMs,source,bytes,lapsMs},i) => {
       if (timeMs !== previous) rank = i + 1;
       previous = timeMs;
-      const result = {id,name,timeMs,source,hasGhost:bytes > 0,rank,track,mode};
+      const result = {id,name,seq,timeMs,source,hasGhost:bytes > 0,rank,track,mode};
       if (mode === 'race') result.lapsMs = lapsMs;
       return result;
     });
@@ -123,6 +125,18 @@ function createStore(directory, root) {
       const data = JSON.parse(await fs.readFile(file,'utf8'));
       if (typeof data.boardId !== 'string' || !Array.isArray(data.players) || !Array.isArray(data.laps))
         reject(503,'unavailable');
+      // Earlier boards have one personal best per group and no serials.
+      // Migrate in memory. The next write (even a deletion) persists the
+      // high-water marks independently of which results remain on the board.
+      const owners = new Map(data.players.map(p => [p.name,p]));
+      for (const row of data.laps) {
+        if (!active(row)) continue;
+        const owner = owners.get(row.name);
+        if (!owner) reject(503,'unavailable');
+        const seqs = owner.seqs ??= {}, scope = group(row);
+        row.seq ??= (seqs[scope] ?? 0) + 1;
+        seqs[scope] = Math.max(seqs[scope] ?? 0,row.seq);
+      }
       cache = data;
     } catch (err) {
       if (err.code !== 'ENOENT') throw err;
@@ -151,37 +165,81 @@ function createStore(directory, root) {
       return {name,token};
     });
   }
+  async function retire(row) {
+    if (!row?.bytes) return;
+    const pin = pinned.get(row.id);
+    if (pin) pin.retired = true;
+    else await fs.unlink(replay(row.id)).catch(()=>{});
+  }
+  async function remove(key,{id}) {
+    return update(async data => {
+      const player = data.players.find(p => p.key === key);
+      if (!player) reject(401,'auth');
+      if (typeof id !== 'string' || !id) reject(400);
+      const row = data.laps.find(r => active(r) && r.id === id);
+      if (!row) reject(404,'missing');
+      if (row.name !== player.name) reject(403,'auth');
+      await commit({...data,laps:data.laps.filter(r => r !== row)});
+      await retire(row);
+      return {ok:true};
+    });
+  }
   async function publish(key,body) {
     return update(async data => {
       const player = data.players.find(p => p.key === key);
       if (!player) reject(401,'auth');
       const {name} = player;
+      const {keepAll=false} = body;
+      if (typeof keepAll !== 'boolean') reject(400);
       const {text,...lap} = entryData(body);
       const {track,mode,timeMs} = lap;
-      const previous = data.laps.find(r => active(r) && r.name === name && r.track === track && r.mode === mode);
-      const personal = laps => ranked(laps,track,mode).find(r => r.name === name);
-      const attach = previous && previous.timeMs === timeMs && !previous.bytes && !!text &&
-        previous.source === lap.source && (mode === 'trial' || sameLaps(previous.lapsMs,lap.lapsMs));
-      if (previous && previous.timeMs <= timeMs && !attach)
-        return {status:'slower',record:personal(data.laps)};
-      const row = {...lap,name,id:attach ? previous.id : randomUUID(),bytes:text ? Buffer.byteLength(text) : 0};
-      const laps = data.laps.filter(r => r !== previous);
-      laps.push(row);
-      if (text && laps.reduce((total,r) => total + r.bytes,0) > 256*1024*1024) reject(429,'limit');
+      const own = data.laps.filter(r => active(r) && r.name === name && r.track === track && r.mode === mode);
+      const previous = own.reduce((best,r) => !best || r.timeMs < best.timeMs ? r : best,null);
+      const result = (status,row) => ({status,record:ranked(cache.laps,track,mode).find(r => r.id === row.id)});
+      const matching = own.filter(r => r.timeMs === timeMs && r.source === lap.source &&
+        (mode === 'trial' || sameLaps(r.lapsMs,lap.lapsMs)));
+      const attach = text && matching.find(r => !r.bytes);
+      const bytes = text ? Buffer.byteLength(text) : 0;
+      const filmHash = text && digest(text);
+      if (keepAll) {
+        // Compare the validated replay, ignoring arbitrary metadata in the
+        // uploaded JSON. Same time with a different trajectory is a new race.
+        for (const row of matching) {
+          if (!text || (row.bytes === bytes && (row.filmHash
+            ? row.filmHash === filmHash : await fs.readFile(replay(row.id),'utf8') === text))) {
+            // A player can choose to keep a best originally posted on an
+            // older client. Protect it from later legacy best-only writes.
+            if (!row.keepAll) await commit({...data,laps:data.laps.map(r=>r===row?{...r,keepAll:true}:r)});
+            return result('skipped',row);
+          }
+        }
+      } else if (previous && (previous.timeMs < timeMs || (previous.timeMs === timeMs && !attach))) {
+        return result('slower',previous);
+      }
+      // Old clients still replace their best. Never silently remove an entry
+      // that the owner explicitly chose to keep through a newer client.
+      const replaced = attach || (!keepAll && !previous?.keepAll ? previous : null);
+      const scope = group(lap);
+      const seq = attach ? attach.seq : (player.seqs?.[scope] ?? 0) + 1;
+      if (!Number.isSafeInteger(seq) || seq < 1) reject(429,'limit');
+      const row = {...lap,name,seq,id:attach ? attach.id : randomUUID(),bytes,
+        keepAll:keepAll || !!attach?.keepAll,filmHash};
+      const laps = attach ? data.laps.map(r => r === attach ? row : r)
+        : [...data.laps.filter(r => r !== replaced),row];
+      if (!replaced && laps.filter(active).length > rowLimit) reject(429,'limit');
+      if (text && laps.reduce((total,r) => total + r.bytes,0) > replayLimit) reject(429,'limit');
+      const players = attach ? data.players : data.players.map(p => p === player
+        ? {...p,seqs:{...p.seqs,[scope]:seq}} : p);
       // Publish a new replay before making its index entry visible. A faster
       // time gets a fresh id so old links never play the wrong lap.
       if (text) await replaceFile(replay(row.id),text);
-      try { await commit({...data,laps}); }
+      try { await commit({...data,players,laps}); }
       catch (err) {
         if (text) await fs.unlink(replay(row.id)).catch(()=>{});
         throw err;
       }
-      if (previous?.bytes) {
-        const pin = pinned.get(previous);
-        if (pin) pin.retired = true;
-        else await fs.unlink(replay(previous.id)).catch(()=>{});
-      }
-      return {status:attach?'attached':'improved',record:personal(laps)};
+      await retire(replaced);
+      return result(attach ? 'attached' : keepAll ? 'posted' : 'improved',row);
     });
   }
   async function archive(res) {
@@ -190,17 +248,17 @@ function createStore(directory, root) {
     const rows = cache.laps.filter(active);
     downloads++;
     for (const row of rows) if (row.bytes) {
-      const pin = pinned.get(row) || {count:0,retired:false};
+      const pin = pinned.get(row.id) || {count:0,retired:false};
       pin.count++;
-      pinned.set(row,pin);
+      pinned.set(row.id,pin);
     }
     // Never serialize the index or accounts. Replays were validated and
     // canonicalized on upload. Stream one at a time with HTTP backpressure.
     async function* chunks() {
       yield '{"format":"apex-kart-board","version":1,"rules":'+JSON.stringify(Sim.rules)+',"records":[';
       for (const [i,row] of rows.entries()) {
-        const {name,track,mode,source,timeMs} = row;
-        const record = {name,track,mode,source,timeMs};
+        const {name,seq,track,mode,source,timeMs} = row;
+        const record = {name,seq,track,mode,source,timeMs};
         if (mode === 'race') record.lapsMs = row.lapsMs;
         if (row.bytes) {
           record.ghost = await fs.readFile(replay(row.id),'utf8');
@@ -217,9 +275,9 @@ function createStore(directory, root) {
     } finally {
       downloads--;
       for (const row of rows) if (row.bytes) {
-        const pin = pinned.get(row);
+        const pin = pinned.get(row.id);
         if (--pin.count) continue;
-        pinned.delete(row);
+        pinned.delete(row.id);
         if (pin.retired) await fs.unlink(replay(row.id)).catch(()=>{});
       }
     }
@@ -239,9 +297,10 @@ function createStore(directory, root) {
       const player = players.find(p => fold(p.name) === wanted);
       if (!player) reject(404,'missing');
       const name = player.name;
-      const records = laps.filter(r => active(r) && r.name === name)
-        .map(r => ranked(laps,r.track,r.mode).find(row => row.id === r.id))
-        .sort((a,b) => a.track-b.track || a.mode.localeCompare(b.mode));
+      // Rank each track and mode once, even for a player with many results.
+      const records = [];
+      for (const track of [0,1,2,3]) for (const mode of ['race','trial'])
+        for (const row of ranked(laps,track,mode)) if (row.name === name) records.push(row);
       return {name,records};
     }
     const id = params.get('id');
@@ -253,7 +312,7 @@ function createStore(directory, root) {
       throw err;
     }
   }
-  return {register,publish,read,archive,id:async () => (await load()).boardId};
+  return {register,publish,remove,read,archive,id:async () => (await load()).boardId};
 }
 
 async function parseBody(req, max) {
@@ -304,12 +363,13 @@ module.exports = function createBoard({directory, root, allowedOrigin}) {
         quota(ip,'register');
         const body = await parseBody(req,1024);
         result = await store.register(nickname(body.name));
-      } else if (post && route === '/api/lap') {
+      } else if (post && (route === '/api/lap' || route === '/api/remove')) {
         quota(ip,'publish');
         const bearer = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization || '');
         if (!bearer) reject(401,'auth');
-        const max = Math.max(Tape.raceFileLimit,Tape.ghostFileLimit)+4096;
-        result = await store.publish(digest(bearer[1]),await parseBody(req,max));
+        const key = digest(bearer[1]);
+        if (route === '/api/remove') result = await store.remove(key,await parseBody(req,1024));
+        else result = await store.publish(key,await parseBody(req,Math.max(Tape.raceFileLimit,Tape.ghostFileLimit)+4096));
       } else if (req.method === 'GET' && route === '/api/board-export') {
         quota(ip,'archive');
         await store.archive(res);
