@@ -5,14 +5,15 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const root=path.join(__dirname,'..');
 const source=fs.readFileSync(path.join(root,'sw.js'),'utf8');
 const page=fs.readFileSync(path.join(root,'index.html'),'utf8');
-const mime={html:'text/html; charset=utf-8',css:'text/css',js:'text/javascript',
+const mime={html:'text/html; charset=utf-8',css:'text/css',md:'text/markdown',zip:'application/zip',js:'text/javascript',
   webmanifest:'application/manifest+json',png:'image/png',wav:'audio/wav',webp:'image/webp',svg:'image/svg+xml'};
 
 // Simulate the service worker lifecycle without a running server or browser.
-function worker(scope,stores=new Map(),failure=''){
+function worker(scope,stores=new Map(),failure='',navigator={}){
   const events={},fetched=[];
-  let claimed=false,offline=false;
-  const self={registration:{scope},addEventListener:(name,fn)=>events[name]=fn,
+  let claimed=false,offline=false,activated=false;
+  const self={navigator,registration:{scope},addEventListener:(name,fn)=>events[name]=fn,
+    skipWaiting(){activated=true},
     clients:{claim(){claimed=true}}};
   const caches={
     async has(name){return stores.has(name)},
@@ -42,6 +43,7 @@ function worker(scope,stores=new Map(),failure=''){
     assert.ok(url.startsWith(scope));
     fetched.push(url);
     const name=url.slice(scope.length).split('?')[0]||'index.html';
+    if(failure==='downloads'&&/\.(zip|md)$/.test(name))return new Response('Not found',{status:404});
     const body=fs.readFileSync(path.join(root,name));
     if(failure==='login'&&name==='index.html'||failure==='challenge'&&name==='assets/sim.js'){
       return new Response('<html>Please sign in</html>',{headers:{'content-type':'text/html'}})
@@ -64,7 +66,7 @@ function worker(scope,stores=new Map(),failure=''){
     await task;
     return result.ready
   }
-  return {fetched,stores,dispatch,request,check,disableNetwork(){offline=true},claimed:()=>claimed}
+  return {fetched,stores,dispatch,request,check,disableNetwork(){offline=true},claimed:()=>claimed,activated:()=>activated}
 }
 
 test('the offline indicator detects evictions, stale versions and invalid pages without downloading mixed releases',async()=>{
@@ -104,6 +106,41 @@ test('a driver can repair a partial cache online before reconnecting offline',as
   assert.equal(await sw.check('REPAIR_OFFLINE'),false)
 });
 
+test('an upgrade can take over with old tabs open and missing optional downloads',async()=>{
+ const scope='https://icedud.github.io/apex-kart/';
+ const old='apex-kart:shell:/apex-kart/:previous';
+ const stores=new Map([[old,new Map([[scope,new Response('old page')]])]]);
+ const sw=worker(scope,stores,'downloads');
+ await sw.dispatch('install');
+ assert.equal(sw.activated(),true);
+ assert.ok(stores.has(old));
+ const build=page.match(/name="apex-build" content="([^"]+)"/)[1];
+ assert.equal(sw.fetched[0],scope+'?build='+build);
+ await sw.dispatch('activate');
+ assert.ok(!stores.has(old));
+ sw.disableNetwork();
+ assert.equal(await sw.check(),true);
+ for(const link of ['?lang=zh','?launch=app','index.html']){
+   const html=await (await sw.request(link,'navigate')).text();
+   assert.ok(html.includes('assets/driver-board.js'));
+   const src=html.match(/src="(assets\/board\.js\?v=\d+)"/)[1];
+   assert.match(await (await sw.request(src)).text(),/AI 车手/);
+ }
+ assert.equal(sw.request('?lang=zh&board=drivers&track=0','navigate'),undefined);
+ assert.equal(sw.request('?apex-check=1234','same-origin'),undefined);
+});
+
+test('mobile offline installs keep race playback without fetching desktop downloads',async()=>{
+  for(const nav of [{userAgent:'iPhone Mobile'},{userAgent:'Android'},{userAgentData:{mobile:true}}]){
+    const sw=worker('https://icedud.github.io/apex-kart/',new Map(),'',nav);
+    await sw.dispatch('install');
+    await sw.dispatch('activate');
+    assert.equal(await sw.check(),true);
+    assert.ok(!sw.fetched.some(url=>/\.(zip|md)$/.test(url)));
+    assert.ok(sw.fetched.some(url=>url.includes('driver-race.js')));
+  }
+});
+
 test('offline launch, language switches and every local script, style and circuit work under each deployment scope',async()=>{
   for(const scope of ['https://preview.example/','https://icedud.github.io/apex-kart/','http://localhost:8644/']){
     const sw=worker(scope);
@@ -120,7 +157,7 @@ test('offline launch, language switches and every local script, style and circui
     }
     const urls=[...page.matchAll(/(?:href|src)="(?:\.\/)?(assets\/[^"]+)"/g)].map(m=>m[1]);
     for(const url of new Set([...urls,'assets/canyon.webp','assets/alpine.webp','assets/neon.webp',
-      'assets/apple-touch-icon.png','assets/icon-192.png','assets/icon-512.png','manifest.webmanifest'])){
+      'docs/APEX-KART-Driver-v0.2.md','assets/APEX-KART-Driver-Kit.zip','assets/apple-touch-icon.png','assets/icon-192.png','assets/icon-512.png','manifest.webmanifest'])){
       const response=await sw.request(url);
       assert.equal(response?.status,200,url);
       assert.deepEqual(Buffer.from(await response.arrayBuffer()),fs.readFileSync(path.join(root,url.split('?')[0])))
@@ -148,6 +185,7 @@ test('install rejects HTML impostors, redirects and incomplete writes without to
     const old=new Map([['apex-kart:shell:/game/:old',new Map()]]);
     const sw=worker(scope,old,failure);
     await assert.rejects(sw.dispatch('install'),message);
+    assert.equal(sw.activated(),false);
     assert.equal(sw.claimed(),false);
     assert.deepEqual([...old.keys()],['apex-kart:shell:/game/:old'])
   }

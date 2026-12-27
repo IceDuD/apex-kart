@@ -13,13 +13,20 @@ import android.view.WindowManager;
 import android.webkit.*;
 import android.widget.FrameLayout;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.net.URL;
 import java.util.Collections;
+import java.util.HashMap;
+import javax.net.ssl.HttpsURLConnection;
 
 // One local, secure WebView origin. No file:// URLs or JavaScript interfaces.
 public final class KartActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String ORIGIN = "https://" + HOST;
+    private static final String VERSION_URL = "https://raw.githubusercontent.com/IceDuD/apex-kart/feature/mobile-controls/downloads/version.json";
+    private static final Uri APK_URL = Uri.parse("https://github.com/IceDuD/apex-kart/raw/refs/heads/feature/mobile-controls/downloads/ApexKart-Mobile.apk");
     private static final int PICK = 101, SAVE = 102;
     private WebView game;
     private ValueCallback<Uri[]> picker;
@@ -108,6 +115,20 @@ public final class KartActivity extends Activity {
 
     private final class LocalClient extends WebViewClient {
         @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+            if ((ORIGIN + "/open-apk").equals(req.getUrl().toString())) {
+                // The page and version metadata cannot supply a destination or trigger an install.
+                String current = view.getUrl();
+                boolean opened = false;
+                if (req.isForMainFrame() && "GET".equals(req.getMethod()) && req.hasGesture()
+                    && !req.isRedirect() && current != null && isGame(Uri.parse(current))) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, APK_URL).addCategory(Intent.CATEGORY_BROWSABLE));
+                        opened = true;
+                    } catch (RuntimeException ignored) { /* e.g. no browser installed */ }
+                }
+                view.postWebMessage(new WebMessage(opened ? "apex-update:opened" : "apex-update:failed"), Uri.parse(ORIGIN));
+                return true;
+            }
             return !req.isForMainFrame() || !isGame(req.getUrl());
         }
         @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
@@ -121,6 +142,8 @@ public final class KartActivity extends Activity {
                     (uri.getHost() != null && uri.getHost().endsWith(".peerjs.com"))) return null;
                 return missing();
             }
+            if ((ORIGIN + "/update.json").equals(uri.toString()) && "GET".equals(req.getMethod())
+                && !req.isForMainFrame()) return checkVersion();
             String path = uri.getPath();
             if (!"GET".equals(req.getMethod()) || path == null || path.contains("..") ||
                 !(isGame(uri) || path.equals("/native.js") || path.matches("/assets/[a-zA-Z0-9.-]+")))
@@ -139,6 +162,38 @@ public final class KartActivity extends Activity {
                 return new WebResourceResponse(mime, encoding, 200, "OK",
                     Collections.singletonMap("Cache-Control", "no-store"), getAssets().open(path.substring(1)));
             } catch (IOException e) { return missing(); }
+        }
+        // WebView runs shouldInterceptRequest off the UI thread. Keep the network
+        // allowlist for the game intact and expose only a small, non-executable response.
+        private WebResourceResponse checkVersion() {
+            HttpsURLConnection conn = null;
+            try {
+                conn = (HttpsURLConnection)new URL(VERSION_URL).openConnection();
+                conn.setConnectTimeout(5000);
+                conn.setReadTimeout(5000);
+                conn.setInstanceFollowRedirects(false);
+                conn.setUseCaches(false);
+                conn.setRequestProperty("Cache-Control", "no-cache, no-store");
+                if (conn.getResponseCode() != 200) return missing();
+                ByteArrayOutputStream body = new ByteArrayOutputStream();
+                try (InputStream in = conn.getInputStream()) {
+                    byte[] chunk = new byte[512];
+                    int count;
+                    while ((count = in.read(chunk)) != -1) {
+                        if (body.size() + count > 1024) return missing();
+                        body.write(chunk, 0, count);
+                    }
+                }
+                HashMap<String,String> headers = new HashMap<>();
+                headers.put("Cache-Control", "no-store");
+                headers.put("X-Content-Type-Options", "nosniff");
+                return new WebResourceResponse("application/json", "UTF-8", 200, "OK",
+                    headers, new ByteArrayInputStream(body.toByteArray()));
+            } catch (IOException | RuntimeException e) {
+                return missing();
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
         }
         private WebResourceResponse missing() {
             return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",

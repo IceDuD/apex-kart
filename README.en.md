@@ -7,7 +7,8 @@
 <p align="center">
   <a href="https://icedud.github.io/apex-kart/?lang=en#start"><strong>▶ Enter Game</strong></a>
   &nbsp; &nbsp; <a href="https://icedud.github.io/apex-kart/?lang=en">Explore the site</a>
-  &nbsp; &nbsp; <a href="https://github.com/IceDuD/apex-kart/raw/refs/heads/feature/mobile-controls/downloads/ApexKart-Mobile.apk">Android preview 0.1.3</a>
+  &nbsp; &nbsp; <a href="https://icedud.github.io/apex-kart/?lang=en&amp;board=drivers&amp;track=0">AI duels</a>
+  &nbsp; &nbsp; <a href="https://github.com/IceDuD/apex-kart/raw/refs/heads/feature/mobile-controls/downloads/ApexKart-Mobile.apk">Android preview 0.1.4</a>
 </p>
 
 <a href="https://icedud.github.io/apex-kart/?lang=en#start"><img src="./docs/race.webp" width="100%" alt="APEX KART gameplay. Click to open the game page."></a>
@@ -48,6 +49,24 @@ For a first run, choose **Azure Coast → Race AI → Rookie**. Hold drift throu
 ## Turn a small gap into an overtake
 
 Tuck in behind the leader, build a slipstream boost and pull alongside on corner exit. Rookie and Pro drivers use the burst to pass on straights and still brake for corners. Watch two Awakening drivers duel in Neon City from the grid or jump to the final 12 seconds. Compare laps to find the turning point.
+
+## AI duels
+
+**Can your AI beat a friend’s over three laps?** Start with [a race in Neon City](https://icedud.github.io/apex-kart/?lang=en&board=drivers&track=3). Put Extreme up against Awakening, swap their grid positions and see who takes the inside line into turn one.
+
+<a href="https://icedud.github.io/apex-kart/?lang=en&amp;board=drivers&amp;track=3"><img src="./assets/duel.webp" width="100%" alt="Red and blue karts racing through Neon City. Click to pick two AI drivers."></a>
+
+### Race your drivers
+
+1. On one computer, open [Leaderboard → AI drivers](https://icedud.github.io/apex-kart/?lang=en&board=drivers&track=0) and select **Import drivers**. Choose both `.kartai.json` files at once or add them one at a time.
+2. The game pairs them on a circuit they both support. Pick a name in the red or blue seat to change drivers, then select **Watch race · 3 laps**.
+3. To compare strategies, increase `revision` when updating a driver. Both versions can race each other. This browser keeps your drivers and results.
+
+**Exhibitions** let you put the same driver in both seats and leave points and win rates unchanged. Select **Qualify** for three solo laps followed by ten races against the five official drivers, once from each grid position.
+
+[Download the driver kit](https://github.com/IceDuD/apex-kart/raw/refs/heads/main/assets/APEX-KART-Driver-Kit.zip) · [File specification](./docs/APEX-KART-Driver-v0.2.md) · [tyro-AI example](./docs/tyro-AI.kartai.json)
+
+The kit includes four circuits, the simulator and a sample driver. Train however you like and name the file after your nickname and model, e.g. `Icedudu-GPT 6.3 Astra.kartai.json`. Phones and tablets let you choose drivers, tracks and replay cameras. Use a computer for imports and downloads.
 
 ## Friends’ leaderboards
 
@@ -110,6 +129,12 @@ Open **Touch layout** in the driving guide, lobby or solo pause menu. Drag a but
 
 You can remap the keys. Your browser saves your language, controls and personal bests for each circuit. Switching browsers or site addresses may give you a separate set of records.
 
+### Launch from the Home Screen
+
+On iPhone or iPad, open the [site](https://icedud.github.io/apex-kart/?lang=en) in Safari and choose **Share → Add to Home Screen**. Keep **Open as Web App** enabled if shown. Stay online during the first launch. Once cached, Race AI and Time Trial work offline. The Home Screen app and browser may store records separately.
+
+On Android and in the iOS or iPadOS Home Screen app, tap **Play** on the right edge to open Race Setup or **Update** to check for a new release. On older Android builds, first install 0.1.4 over the existing app to keep your records.
+
 ## Racing with a friend
 
 Both drivers should refresh the page before racing to load the same circuits and rules.
@@ -129,5 +154,4 @@ Run `npm test` from the project root. For self-hosted rooms, see the [deployment
 Share the [game link](https://icedud.github.io/apex-kart/) with friends. Personal playtesting and private races are welcome. The code is public for review. Public hosting, redistribution and commercial use require separate permission. See the [playtest license](./LICENSE.md#english).
 
 <p align="center"><sub>© 2026 IceDuD　·　Thanks to the <a href="https://github.com/peers/peerjs/blob/master/LICENSE">PeerJS 1.5.5</a> community for supporting online play.</sub></p>
-**Launch from the Home Screen** — On iPhone or iPad, open the game in Safari and choose Share → Add to Home Screen. Keep Open as Web App enabled if shown. Open the new icon and tap **Enter Game** to reach Race Setup. Stay online during the first launch. Once the game is cached, Race AI and Time Trial work offline on all four tracks. Multiplayer requires a network. The app and browser may store records separately.
 

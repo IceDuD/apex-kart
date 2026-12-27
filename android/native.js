@@ -70,9 +70,41 @@ window.apexBack=()=>{
  }
  return false
 };
+// Only the APK handles these two exact local URLs. A check never navigates,
+// and download must run synchronously inside a separate user gesture.
+let checking=false,available=false,downloadPending;
+window.apexAndroidUpdate=Object.freeze({
+ async check(){
+  if(checking||downloadPending)throw Error('Update in progress');
+  available=false;
+  checking=true;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+  try{
+   const response=await fetch('/update.json',{cache:'no-store',credentials:'omit',redirect:'error',signal:controller.signal});
+   if(!response.ok)throw Error('Could not check APK version');
+   const {versionCode,versionName}=await response.json();
+   if(!Number.isInteger(versionCode)||versionCode<1||versionCode>2100000000||
+      typeof versionName!=='string'||!/^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(versionName))throw Error('Invalid APK version');
+   available=versionCode>Number(document.documentElement.dataset.androidCode);
+   return {versionCode,versionName}
+  }finally{clearTimeout(timer);checking=false}
+ },
+ async download(){
+  if(!available||downloadPending||window.navigator?.userActivation?.isActive===false)return false;
+  return new Promise(resolve=>{
+   const timer=setTimeout(()=>downloadPending(false),4000);
+   downloadPending=ok=>{clearTimeout(timer);downloadPending=null;resolve(ok)};
+   try{location.assign('/open-apk')}catch{downloadPending(false)}
+  })
+ }
+});
 let port,job;
 const failed=()=>{job=null;alert(window.kartT('保存失败，请重试。','Could not save the file. Please try again.'))};
 window.addEventListener('message',event=>{
+ if(event.isTrusted&&event.source==null&&(event.data==='apex-update:opened'||event.data==='apex-update:failed')){
+  downloadPending?.(event.data==='apex-update:opened');
+  return
+ }
  if(typeof event.data==='string'&&/^apex-insets:\d{1,5},\d{1,5},\d{1,5},\d{1,5}$/.test(event.data)){
   receiveInsets(event.data.slice('apex-insets:'.length).split(',').map(Number));
   return

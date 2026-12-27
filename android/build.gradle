@@ -8,7 +8,7 @@ if (project.hasProperty('apexOutput')) {
 }
 def web = layout.buildDirectory.dir('generated/game')
 def packGame = tasks.register('packGame', Exec) {
-    inputs.files(fileTree('../assets'), '../index.html', 'native.js', 'pack.js')
+    inputs.files(fileTree('../assets'), '../index.html', 'native.js', 'pack.js', 'build.gradle')
     outputs.dir(web)
     workingDir projectDir
     commandLine 'node', 'pack.js', web.get().dir('assets').asFile, web.get().dir('res').asFile
@@ -20,8 +20,8 @@ android {
         applicationId 'io.github.icedud.apexkart.mobile'
         minSdk 26
         targetSdk 35
-        versionCode 4
-        versionName '0.1.3'
+        versionCode 5
+        versionName '0.1.4'
     }
     sourceSets {
         main {

@@ -1020,7 +1020,7 @@ window.KartDuel?.mount(watchLap);
 on('#openBoard',()=>KartBoard.show(Sim,modeChoice==='trial'?'trial':'race'));
 on('#timeBoard',()=>KartBoard.show(Sim,'trial'));
 const boardLink=new URLSearchParams(location.search);
-if(!invited&&['race','trial'].includes(boardLink.get('board'))&&/^[0-3]$/.test(boardLink.get('track'))){
+if(!invited&&['race','trial','drivers'].includes(boardLink.get('board'))&&/^[0-3]$/.test(boardLink.get('track'))){
  const mode=boardLink.get('board');
  // Consume this invitation once. A refresh should not reopen a dismissed board.
  const cleanURL=new URL(location.href);

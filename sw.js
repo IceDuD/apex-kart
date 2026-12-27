@@ -1,14 +1,16 @@
 'use strict';
 
 // Bump for every release, including changes to unversioned art or scripts.
-// Waiting workers activate after all tabs finish, never during a race.
-const BUILD='20261227-rivals-1';
+// Activate only after the complete shell is stored. Never navigate a running tab.
+const BUILD='20261227.3';
 const root=new URL(self.registration.scope);
 const prefix='apex-kart:shell:'+root.pathname+':';
 const release=prefix+BUILD;
+const downloads=new Set(['docs/APEX-KART-Driver-v0.2.md','assets/APEX-KART-Driver-Kit.zip']);
 const files=new Set([
   'manifest.webmanifest',
   ...[
+    'drivers.js','driver-grid.js','driver-race.js','driver-league.js','driver-board.js','driver-board.css','driver-brands.css',
     'mark.svg','apple-touch-icon.png','icon-192.png','icon-512.png',
     'style.css','story.css','story.js','sprint.webp','sprint-tall.webp','race.css','review.css','board.css','touch.css','pwa.css',
     'lang.js','rivals.js','sim.js','karts.js','island.js','road.js','render.js','sound.js',
@@ -19,6 +21,11 @@ const files=new Set([
     'duel.webp','grid.webp'
   ].map(name=>'assets/'+name)
 ]);
+
+// The mobile spectator never needs to fetch the desktop development downloads.
+if(self.navigator?.userAgentData?.mobile||/Android|iPhone|iPad|iPod|Mobile/i.test(self.navigator?.userAgent)){
+  downloads.clear()
+}
 
 function shellPaths(html){
   if(!html.includes('id="race"')||!html.includes('id="lobby"'))throw Error('Unexpected game page');
@@ -41,7 +48,7 @@ async function readStatic(url){
   const mime=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
   const ext=new URL(url).pathname.split('.').pop();
   const types={js:['text/javascript','application/javascript','application/x-javascript'],
-    css:['text/css'],wav:['audio/wav','audio/x-wav','audio/wave','audio/vnd.wave'],webp:['image/webp'],png:['image/png'],svg:['image/svg+xml']};
+    css:['text/css'],md:['text/markdown','text/plain','application/octet-stream'],zip:['application/zip','application/x-zip-compressed','application/octet-stream'],wav:['audio/wav','audio/x-wav','audio/wave','audio/vnd.wave'],webp:['image/webp'],png:['image/png'],svg:['image/svg+xml']};
   if(response.status!==200||response.redirected||response.type==='opaque')throw Error('Failed to fetch '+url);
   if(ext==='webmanifest'){
     if(!(await response.clone().json()).start_url)throw Error('Invalid game manifest');
@@ -52,7 +59,8 @@ async function readStatic(url){
 }
 
 async function install(){
-  const page=await readStatic(root.href);
+  // The root URL can still be stale on an edge after a Pages deployment.
+  const page=await readStatic(new URL('?build='+BUILD,root).href);
   const urls=shellPaths(await page.clone().text()).map(path=>new URL(path,root).href);
   const responses=await Promise.all(urls.map(readStatic));
   // Keep the old release intact even if an asset fails or storage is full.
@@ -60,13 +68,18 @@ async function install(){
   const cache=await caches.open(release);
   try{
     await Promise.all(urls.map((url,i)=>cache.put(url,responses[i])));
+    // A missing ZIP or an unrecognized Markdown MIME type must not pin the old UI.
+    await Promise.allSettled(Array.from(downloads,async file=>{
+      const url=new URL(file,root).href;
+      await cache.put(url,await readStatic(url))
+    }));
     await cache.put(root.href,page)
   }catch(error){
     if(!existing)await caches.delete(release);
     throw error
   }
 }
-self.addEventListener('install',event=>event.waitUntil(install()));
+self.addEventListener('install',event=>event.waitUntil(install().then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
   const keys=await caches.keys();
   await Promise.all(keys.filter(k=>k.startsWith(prefix)&&k!==release).map(k=>caches.delete(k)));
@@ -99,7 +112,7 @@ async function confirmOffline(retry){
 self.addEventListener('message',event=>{
   const port=event.ports?.[0],type=event.data?.type;
   if(!port||!['CHECK_OFFLINE','REPAIR_OFFLINE'].includes(type))return;
-  event.waitUntil(confirmOffline(type==='REPAIR_OFFLINE').catch(()=>false).then(ready=>port.postMessage({ready})))
+  event.waitUntil(confirmOffline(type==='REPAIR_OFFLINE').catch(()=>false).then(ready=>port.postMessage({ready,build:BUILD})))
 });
 
 const navigation={launch:['app'],lang:['zh','en'],setup:['solo','trial','online','join','lan']};
@@ -115,7 +128,7 @@ function shellKey(request){
     }
     return root.href
   }
-  if(files.has(path)&&(!url.search||/^\?v=[\w.-]+$/.test(url.search)))return url.href
+  if((files.has(path)||downloads.has(path))&&(!url.search||/^\?v=[\w.-]+$/.test(url.search)))return url.href
 }
 self.addEventListener('fetch',event=>{
   const key=shellKey(event.request);

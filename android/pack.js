@@ -1,6 +1,10 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
+const gradle=fs.readFileSync(path.join(__dirname,'build.gradle'),'utf8');
+const versionCode=gradle.match(/^\s*versionCode\s+(\d+)\s*$/m)?.[1];
+const versionName=gradle.match(/^\s*versionName\s+'(\d+\.\d+\.\d+)'\s*$/m)?.[1];
+assert(versionCode&&versionName,'Expected the APK version in build.gradle');
 const [out,res]=process.argv.slice(2).map(f=>path.resolve(f));
 assert(out&&res&&out!==root&&res!==root);
 fs.mkdirSync(path.join(out,'assets'),{recursive:true});
@@ -14,7 +18,7 @@ for(const file of ['app.js','app-nav.js','sim.js','launch.js','launch-art.js','l
 }
 assert(!names.some(s=>s.includes('..')||s.includes('server')||s.includes('board-store')));
 const changes={
- 'index.html':[['class="language-pending"','class="language-pending" data-android-app="true"'],
+ 'index.html':[['class="language-pending"','class="language-pending" data-android-app="true" data-android-version="'+versionName+'" data-android-code="'+versionCode+'"'],
   [/<link rel="manifest"[^>]*>/,''],['</body>','<script src="native.js"></script>\n</body>']],
  'assets/app.js':[["location.hostname.endsWith('.github.io')","location.hostname==='appassets.androidplatform.net'"],
   ["$('#invite').value=invite.href","$('#invite').value=liveRoom"],

@@ -62,7 +62,8 @@ function invitations() {
 }
 // Only browser resources in the game distribution are public. Extra files in
 // the project or assets directory are never implicitly downloadable.
-const staticFiles = new Set(['index.html','manifest.webmanifest','sw.js', ...[
+const staticFiles = new Set(['index.html','manifest.webmanifest','sw.js','docs/APEX-KART-Driver-v0.2.md', ...[
+  'drivers.js','driver-grid.js','driver-race.js','driver-league.js','driver-board.js','driver-board.css','driver-brands.css','APEX-KART-Driver-Kit.zip',
   'pwa.js','app-nav.js','pwa.css','launch.css','launch.js','launch-art.js','launch-sound.js','launch-flyby.wav','apple-touch-icon.png','icon-192.png','icon-512.png',
   'mark.svg','style.css','story.css','story.js','sprint.webp','sprint-tall.webp','race.css','app.js','lang.js','peer.js','match.js','netplay.js','bindings.js','touch-layout.js','touch.js','touch.css','island.js',
   'karts.js','render.js','rivals.js','road.js','sim.js','sound.js','timing.js','worlds.js',
@@ -71,7 +72,7 @@ const staticFiles = new Set(['index.html','manifest.webmanifest','sw.js', ...[
   'phone-zh.webp','phone-en.webp','exhibition.js','duel.js','duel.webp','grid.webp'
 ].map(name => 'assets/' + name)]);
 const types = {
-  '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8',
+  '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.md':'text/markdown; charset=utf-8', '.zip':'application/zip',
   '.js':'text/javascript; charset=utf-8', '.json':'application/json; charset=utf-8',
   '.webmanifest':'application/manifest+json; charset=utf-8',
   '.png':'image/png', '.wav':'audio/wav','.webp':'image/webp', '.svg':'image/svg+xml'

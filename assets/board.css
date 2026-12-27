@@ -82,7 +82,14 @@
 }
 #leaderboard{--accent:#086acc;--muted:#686871;--side:26px;width:min(630px,94vw);max-width:96vw;max-height:92vh;max-height:92dvh;
  color:var(--ink);background:white;padding:0 var(--side) 22px;text-align:left;touch-action:pan-y;scroll-padding-top:74px;
- font-size:15px;line-height:1.45;scrollbar-width:thin;user-select:auto}
+ font-size:15px;line-height:1.45;overflow:hidden;user-select:auto}
+#leaderboard[open]{display:flex;flex-direction:column}
+#leaderboard .boardHead{flex:none}
+#boardScroll{--gutter:calc(var(--side) - 6px);margin-inline:calc(-1 * var(--gutter));padding:0 var(--gutter) 3px;
+ overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--scroll-thumb,#b2b9c6) transparent}
+#boardScroll::-webkit-scrollbar{width:5px}
+#boardScroll::-webkit-scrollbar-thumb{background:var(--scroll-thumb,#b2b9c6);border-radius:12px}
+#boardScroll::-webkit-scrollbar-button{display:none}
 #leaderboard.compactBoard{width:min(474px,94vw)}
 #leaderboard::backdrop{background:#070d1d80;backdrop-filter:blur(12px)}
 #leaderboard button,#leaderboard select{touch-action:manipulation;cursor:pointer}

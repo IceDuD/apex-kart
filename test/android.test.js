@@ -74,11 +74,74 @@ test('APK manifest limits permissions, uses hardware rendering and landscape',()
 test('APK upgrades the previous mobile build and allows the intro to start with sound',()=>{
  const gradle=read('build.gradle'),activity=read('src/KartActivity.java');
  assert.match(gradle,/applicationId\s+'io\.github\.icedud\.apexkart\.mobile'/);
- assert.ok(Number(gradle.match(/versionCode\s+(\d+)/)?.[1])>2,'upgrade from 0.1.1');
+ assert.ok(Number(gradle.match(/versionCode\s+(\d+)/)?.[1])>4,'upgrade from 0.1.3');
+ assert.match(gradle,/inputs\.files\(.+'build.gradle'/);
  assert.match(activity,/loadUrl\(ORIGIN\s*\+\s*"\/index\.html\?launch=app"\)/);
  assert.match(activity,/setMediaPlaybackRequiresUserGesture\(false\)/);
  assert.match(activity,/endsWith\("\.wav"\)\)\s*mime\s*=\s*"audio\/wav"/);
  assert.match(activity,/mime\.startsWith\("audio\/"\)\s*\?\s*null\s*:/);
+});
+
+test('APK updates use fixed HTTPS endpoints and require a real main-frame gesture to leave the game',()=>{
+ const activity=read('src/KartActivity.java');
+ assert.ok(activity.includes('https://raw.githubusercontent.com/IceDuD/apex-kart/feature/mobile-controls/downloads/version.json'));
+ assert.ok(activity.includes('https://github.com/IceDuD/apex-kart/raw/refs/heads/feature/mobile-controls/downloads/ApexKart-Mobile.apk'));
+ assert.match(activity,/new URL\(VERSION_URL\)\.openConnection\(\)/);
+ assert.match(activity,/setInstanceFollowRedirects\(false\)/);
+ assert.match(activity,/setUseCaches\(false\)/);
+ assert.match(activity,/setConnectTimeout\(5000\)/);
+ assert.match(activity,/setReadTimeout\(5000\)/);
+ assert.match(activity,/body\.size\(\) \+ count > 1024/);
+ assert.match(activity,/X-Content-Type-Options", "nosniff"/);
+ assert.match(activity,/\/open-apk"\)\.equals\(req\.getUrl\(\)\.toString\(\)\)[^]*req\.isForMainFrame\(\)[^]*req\.hasGesture\(\)[^]*!req\.isRedirect\(\)[^]*isGame\(Uri\.parse\(current\)\)[^]*Intent\.ACTION_VIEW, APK_URL/);
+ assert.doesNotMatch(activity,/addJavascriptInterface|ACTION_INSTALL_PACKAGE/);
+});
+
+test('APK version checks reject failures and open only the local download action after user confirmation',async()=>{
+ const handlers={},navigations=[],activation={isActive:true};
+ let payload={versionCode:5,versionName:'0.1.4'},ok=true;
+ const root={AbortController,setTimeout,clearTimeout,
+  document:{getElementById:()=>({}),documentElement:{dataset:{androidCode:'5'}},addEventListener(){}},
+  window:{addEventListener:(type,fn)=>{handlers[type]=fn},navigator:{userActivation:activation}},
+  location:{assign:url=>navigations.push(url)},
+  fetch:async(url,opts)=>{
+   assert.equal(url,'/update.json');
+   assert.equal(opts.cache,'no-store');
+   assert.equal(opts.redirect,'error');
+   assert.equal(opts.credentials,'omit');
+   assert.ok(opts.signal instanceof AbortSignal);
+   return {ok,json:async()=>payload}
+  }
+ };
+ vm.runInNewContext(read('native.js'),root);
+ const api=root.window.apexAndroidUpdate;
+ assert.equal(await api.download(),false);
+ assert.deepEqual({...await api.check()},payload);
+ assert.equal(await api.download(),false);
+ payload={versionCode:6,versionName:'0.1.5',url:'https://example.com/untrusted.apk'};
+ assert.deepEqual({...await api.check()},{versionCode:6,versionName:'0.1.5'});
+ activation.isActive=false;
+ assert.equal(await api.download(),false);
+ assert.deepEqual(navigations,[]);
+ activation.isActive=true;
+ const launch=api.download();
+ assert.deepEqual(navigations,['/open-apk']);
+ assert.equal(await api.download(),false);
+ handlers.message({data:'apex-update:opened',isTrusted:false});
+ handlers.message({data:'apex-update:opened',isTrusted:true,source:root.window});
+ handlers.message({data:'apex-update:failed',isTrusted:true,source:null});
+ assert.equal(await launch,false);
+ const retry=api.download();
+ handlers.message({data:'apex-update:opened',isTrusted:true,source:null});
+ assert.equal(await retry,true);
+ ok=false;
+ await assert.rejects(api.check(),/Could not check/);
+ assert.equal(await api.download(),false);
+ ok=true;
+ for(payload of [{versionCode:'6',versionName:'0.1.5'},{versionCode:6,versionName:'<bad>'},{}]){
+  await assert.rejects(api.check(),/Invalid APK version/);
+ }
+ assert.deepEqual(navigations,['/open-apk','/open-apk']);
 });
 
 test('APK packs the web intro, homepage, race and room protocol alongside the native bridge',t=>{
@@ -89,7 +152,11 @@ test('APK packs the web intro, homepage, race and room protocol alongside the na
  const packed=file=>fs.readFileSync(path.join(out,file));
  const html=packed('index.html').toString();
  assert.match(html,/<html\b[^>]*data-android-app="true"/);
+ const gradle=read('build.gradle');
+ assert.equal(html.match(/<html\b[^>]*data-android-version="([^"]+)"/)[1],gradle.match(/versionName\s+'([^']+)'/)[1]);
+ assert.equal(html.match(/<html\b[^>]*data-android-code="(\d+)"/)[1],gradle.match(/versionCode\s+(\d+)/)[1]);
  assert.doesNotMatch(html,/rel="manifest"/);
+ for(const id of ['appDock','dockCheck','dockPlay','releasePanel'])assert.ok(html.includes('id="'+id+'"'));
  assert.match(html,/assets\/launch-art\.js[^]*assets\/launch-sound\.js[^]*assets\/launch\.js/);
  assert.match(html,/<script src="native\.js"/);
  assert.equal(packed('native.js').toString(),read('native.js'));

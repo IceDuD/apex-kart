@@ -8,14 +8,14 @@ const Sim = require('../assets/sim.js');
 const Tape = require('../assets/tape.js');
 const Portable = require('../assets/portable.js');
 
-function browser() {
-  const downloads = [], data = new Map();
+function browser(data = new Map(), navigator = {}) {
+  const downloads = [];
   class Element {
     constructor(tag) {
       this.tag = tag;
       this.children = [];
       this.dataset = {};
-      this.classList = {toggle(){}};
+      this.classList = {toggle(){},add(){}};
       this.selectedIndex = 0;
     }
     append(...items) { for (const item of items) { item.parent=this; this.children.push(item); } }
@@ -28,6 +28,14 @@ function browser() {
     focus() {}
     scrollIntoView() {}
     addEventListener() {}
+    querySelector(selector) {
+      return find(this,n=>n.className?.split(' ').includes(selector.slice(1)));
+    }
+    querySelectorAll(selector) {
+      const items=[];
+      find(this,n=>{if(n.className?.split(' ').includes(selector.slice(1)))items.push(n)});
+      return items;
+    }
     showModal() { this.open=true; }
     close() { this.open=false; }
     click() {
@@ -49,20 +57,21 @@ function browser() {
   for (const [,id] of html.matchAll(/id="(leaderboard|board[A-Z]\w*)"/g))
     body.append(Object.assign(new Element('div'),{id}));
   const context=vm.createContext({
-    Sim,KartTape:Tape,RaceTiming:{time:x=>String(x),best:()=>null},kartT:zh=>zh,
-    localStorage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)},
+    navigator,Sim,KartTape:Tape,RaceTiming:{time:x=>String(x),best:()=>null},kartT:zh=>zh,
+    TextEncoder,performance,requestAnimationFrame:fn=>setImmediate(fn),
+    localStorage:{get length(){return data.size},key:i=>Array.from(data.keys())[i],getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)},
     location:{protocol:'file:',hostname:''},document:{body,getElementById:byId,
       createElement:t=>new Element(t),createElementNS:(_,t)=>new Element(t)},
     Option:Element,Blob,URL:{createObjectURL:b=>b},setTimeout(){}
   });
   context.window=context;
-  for (const name of ['portable','friends','board']) {
+  for (const name of ['portable','friends','drivers','driver-race','driver-league','driver-grid','driver-board','board']) {
     const file=require.resolve('../assets/'+name+'.js');
     vm.runInContext(fs.readFileSync(file,'utf8'),context,{filename:file});
   }
   let playback,challenge;
   const board=context.KartBoard;
-  board.init([['Coast','','coast']],(sim,tape,row,resume)=>{playback={tape,row,resume};},
+  board.init(['Coast','Canyon','Alpine','City'].map(name=>[name,'',name.toLowerCase()]),(sim,tape,row,resume)=>{playback={tape,row,resume};},
     (sim,tape,row,resume)=>{challenge={target:Tape.rivalTarget(sim,tape,row),resume};});
   async function preview(file) {
     const input=byId('boardFile');
@@ -71,8 +80,322 @@ function browser() {
     assert.equal(byId('boardMsg').textContent,'');
     assert.ok(byId('boardConfirm'));
   }
-  return {board,downloads,byId,byClass,preview,playback:()=>playback,challenge:()=>challenge,data};
+  return {board,downloads,byId,byClass,preview,playback:()=>playback,challenge:()=>challenge,data,
+    button:label=>find(body,n=>n.tag==='button'&&n.textContent===label)};
 }
+
+test('the AI tab opens on Extreme vs Awakening and returns without posting a player score',async()=>{
+  const ui=browser();
+  await ui.board.show(Sim,'race');
+  assert.equal(ui.byId('driverWatch'),undefined);
+  await ui.button('AI 车手').click();
+  assert.equal(ui.byId('boardImport'),undefined);
+  assert.equal(ui.byClass('aiTable').querySelectorAll('.aiName').length,6);
+  await ui.byId('driverWatch').click();
+  assert.deepEqual([...ui.playback().row.driverNames],['极限','觉悟']);
+  assert.equal(ui.playback().tape.sample(1).cars.length,2);
+  assert.equal(ui.byId('leaderboard').open,false);
+  ui.playback().resume();
+  assert.equal(ui.byId('leaderboard').open,true);
+  await ui.byClass('aiSwap').click();
+  await ui.byId('driverWatch').click();
+  assert.deepEqual([...ui.playback().row.driverNames],['觉悟','极限']);
+  ui.playback().resume();
+  assert.equal(ui.data.size,0);
+  const pending=ui.byId('driverWatch').click();
+  await ui.button('计时榜').click();
+  await pending;
+  assert.ok(ui.byId('boardImport'));
+  assert.equal(ui.byId('leaderboard').open,true);
+});
+
+test('phones and tablets can watch, swap and inspect drivers without file or qualifying controls',async()=>{
+  for(const nav of [{userAgent:'iPhone Mobile'},{platform:'MacIntel',maxTouchPoints:5,userAgent:'Macintosh'},
+                    {userAgent:'Linux Android 15'},{userAgentData:{mobile:true}}]){
+    const ui=browser(new Map(),nav);
+    await ui.board.show(Sim,'race');
+    const file=ui.byId('boardFile');
+    file.files=[{name:'Test-AI.kartai.json'}];
+    await file.onchange();
+    assert.match(ui.byId('boardMsg').textContent,/电脑端/);
+    await ui.button('AI 车手').click();
+    for(const id of ['driverFile','driverImport','driverSpec','driverKit','boardImport'])
+      assert.equal(ui.byId(id),undefined);
+    assert.match(ui.byClass('aiDesktopHint').textContent,/电脑.*训练/);
+    await ui.button('比赛规则').click();
+    assert.equal(ui.byId('driverGuide').hidden,false);
+    assert.equal(ui.button('单独下载 tyro-AI 示例'),undefined);
+    const names=ui.byClass('aiTable').querySelectorAll('.aiName');
+    assert.equal(names.length,6);
+    await names.find(n=>n.title==='tyro-AI').click();
+    for(const label of ['重新评测','导出车手','移除','参加积分赛'])assert.equal(ui.button(label),undefined);
+    await ui.button('选为红车').click();
+    await ui.byClass('aiSwap').click();
+    await ui.byId('driverWatch').click();
+    const {row,tape,resume}=ui.playback();
+    assert.equal(row.watchOnly,true);
+    assert.deepEqual([...row.driverNames],['觉悟','tyro-AI']);
+    assert.ok(tape.state.cars.every(c=>c.lapTimes.length===3));
+    resume();
+    assert.equal(ui.data.size,0);
+    assert.equal(ui.downloads.length,0);
+    await ui.button('计时榜').click();
+    assert.ok(ui.byId('boardImport'));
+  }
+});
+
+test('desktop touchscreens keep the full driver garage',async()=>{
+  const ui=browser(new Map(),{userAgent:'Windows NT',maxTouchPoints:10});
+  await ui.board.show(Sim,'race');
+  await ui.button('AI 车手').click();
+  for(const id of ['driverImport','driverFile','driverSpec','driverKit'])assert.ok(ui.byId(id));
+  await ui.byId('driverWatch').click();
+  assert.equal(ui.playback().row.watchOnly,false);
+});
+
+test('mirror races work from both pickers, expose the rules and keep player and driver scores unchanged',async()=>{
+  const key='apex.aiDrivers.'+Sim.rules+'.score.0@bot4';
+  const previous=new Map([[key,JSON.stringify({wins:9,points:9,totalMs:58226,bestMs:18386})]]);
+  const ui=browser(new Map(previous));
+  await ui.board.show(Sim,'race');
+  await ui.button('AI 车手').click();
+  const getRate=()=>ui.byClass('aiTable').querySelectorAll('.aiRow')[1].children[3].textContent;
+  assert.equal(getRate(),'100%');
+  assert.equal(ui.byId('driverKit').download,'APEX-KART-Driver-Kit.zip');
+  assert.equal(ui.byId('driverSpec').download,'APEX-KART-Driver-v0.2.md');
+  assert.equal(ui.byId('driverGuide').hidden,true);
+  await ui.button('比赛规则').click();
+  assert.equal(ui.byId('driverGuide').hidden,false);
+  await ui.button('比赛规则').click();
+  for(const [key,name] of [['bot4','觉悟'],['tyro-AI#1','tyro-AI']]){
+    for(const id of ['redDriver','blueDriver']){
+      const select=ui.byId(id);
+      select.value=key;
+      select.onchange();
+    }
+    assert.match(ui.byClass('aiMirror').textContent,/不计入胜率/);
+    assert.equal(ui.byClass('aiSwap').disabled,true);
+    await ui.byId('driverWatch').click();
+    const {row,tape,resume}=ui.playback();
+    assert.deepEqual([...row.driverNames],[name+' · 红车',name+' · 蓝车']);
+    assert.ok(tape.state.cars.every(car=>car.finish>0));
+    resume();
+    assert.deepEqual(ui.data,previous);
+    assert.equal(getRate(),'100%');
+  }
+});
+
+test('driver filenames, imports, track selection, qualifying and removal stay on this device',async()=>{
+  const driver={...require('../docs/tyro-AI.kartai.json'),name:'Icedudu-GPT 6.3 Astra',author:'Icedudu',model:'GPT 6.3 Astra'};
+  driver.tracks=driver.tracks.slice(0,1);
+  let ui=browser();
+  const filename=driver.name+'.kartai.json';
+  async function load(name) {
+    const input=ui.byId('driverFile');
+    input.files=[Object.assign(new Blob([JSON.stringify(driver)]),{name})];
+    await input.onchange();
+  }
+  await ui.board.show(Sim.forTrack(2),'race');
+  await ui.button('AI 车手').click();
+  await load('other.json');
+  assert.equal(ui.data.size,0);
+  assert.ok(ui.byClass('aiStatus').textContent.includes(filename));
+  await load(filename);
+  assert.equal(ui.byId('redDriver').parent.querySelector('.aiSeatText').children[1].textContent,driver.name);
+  assert.equal(ui.byId('redDriver').parent.querySelector('.aiBrand').dataset.brand,'openai');
+  assert.equal(ui.byId('blueDriver').parent.querySelector('.aiBrand'),undefined);
+  const cancel=ui.button('参加积分赛').click();
+  await ui.button('取消').click();
+  await cancel;
+  assert.equal(ui.data.size,1);
+  await ui.button('参加积分赛').click();
+  const saved=Array.from(ui.data).find(([key])=>key.includes('score.0@'));
+  assert.equal(JSON.parse(saved[1]).totalMs,84873);
+  assert.ok([...ui.data.keys()].every(k=>k.startsWith('apex.aiDrivers.')));
+  await ui.byId('driverWatch').click();
+  assert.equal(ui.playback().row.driverNames[0],driver.name);
+  ui.playback().resume();
+  ui=browser(ui.data);
+  await ui.board.show(Sim,'trial');
+  await ui.button('AI 车手').click();
+  const custom=ui.byClass('aiTable').querySelectorAll('.aiName').find(el=>el.title===driver.name);
+  assert.ok(custom);
+  assert.equal(ui.button('参加积分赛'),undefined);
+  await custom.click();
+  await ui.button('导出车手').click();
+  assert.equal(ui.downloads[0].name,filename);
+  assert.deepEqual(JSON.parse(await ui.downloads[0].file.text()),driver);
+  await ui.button('移除').click();
+  await ui.button('确认移除').click();
+  assert.equal(ui.data.size,0);
+});
+
+function friendFile(author,revision=1,tracks=[0,1,2,3]){
+  const sample=require('../docs/tyro-AI.kartai.json');
+  const doc={...sample,author,name:author+'-AI',revision,tracks:tracks.map(i=>sample.tracks[i])};
+  return Object.assign(new Blob([JSON.stringify(doc)]),{name:doc.name+'.kartai.json'});
+}
+async function loadDrivers(ui,...files){
+  const input=ui.byId('driverFile');
+  assert.equal(input.multiple,true);
+  input.files=files;
+  await input.onchange();
+  assert.equal(input.value,'');
+}
+const driverNames=ui=>ui.byClass('aiTable').querySelectorAll('.aiName').map(n=>n.title);
+
+test('consecutive imports seat both friends, replay three laps, and retain their files after reload',async()=>{
+  let ui=browser();
+  await ui.board.show(Sim,'race');
+  await ui.button('AI 车手').click();
+  const first=friendFile('Cloud',1,[0,2]),second=friendFile('Sky',1,[2,3]);
+  await loadDrivers(ui,first);
+  await loadDrivers(ui,second);
+  assert.equal(ui.data.size,2);
+  assert.match(ui.byClass('aiStatus').textContent,/已选为蓝车/);
+  await ui.byId('driverWatch').click();
+  const {row,tape,resume}=ui.playback();
+  assert.deepEqual([...row.driverNames],['Cloud-AI','Sky-AI']);
+  assert.ok(tape.state.cars.every(c=>c.lapTimes.length===3));
+  resume();
+  assert.equal(ui.data.size,2);
+  ui=browser(ui.data);
+  await ui.board.show(Sim.forTrack(2),'race');
+  await ui.button('AI 车手').click();
+  assert.ok(driverNames(ui).includes('Cloud-AI'));
+  assert.ok(driverNames(ui).includes('Sky-AI'));
+  for(const [id,key] of [['redDriver','Sky-AI#1'],['blueDriver','Cloud-AI#1']]){
+    const select=ui.byId(id);
+    select.value=key;select.onchange();
+  }
+  await ui.byId('driverWatch').click();
+  assert.deepEqual([...ui.playback().row.driverNames],['Sky-AI','Cloud-AI']);
+});
+
+test('batch imports preserve distinct revisions, report bad files and still seat a compatible pair',async()=>{
+  const ui=browser();
+  await ui.board.show(Sim,'race');
+  await ui.button('AI 车手').click();
+  const one=friendFile('Ada',1,[1]),other=friendFile('Lin',1,[0]);
+  const two=friendFile('Ada',2,[1]);
+  const bad=Object.assign(new Blob(['{']),{name:'bad.json'});
+  await loadDrivers(ui,other,one,bad,one,friendFile('Ada',1,[0]),two);
+  assert.equal(ui.data.size,3);
+  assert.deepEqual(driverNames(ui).slice(-2),['Ada-AI · r1','Ada-AI · r2']);
+  const status=ui.byClass('aiStatus').textContent;
+  assert.match(status,/新增 3.*已有 1.*失败 2/);
+  assert.match(status,/bad.json/);
+  assert.match(status,/revision/);
+  assert.match(status,/Lin-AI \(01\)/);
+  await ui.byId('driverWatch').click();
+  assert.deepEqual([...ui.playback().row.driverNames],['Ada-AI · r1','Ada-AI · r2']);
+  ui.playback().resume();
+  const track=ui.byId('boardTrack');
+  track.value='0';track.onchange();
+  assert.deepEqual(driverNames(ui).slice(-1),['Lin-AI']);
+  assert.equal(driverNames(ui).length,7);
+});
+
+test('a second import after reload can pair across tracks, and incompatible imports say where to look',async()=>{
+  let ui=browser();
+  await ui.board.show(Sim,'race');
+  await ui.button('AI 车手').click();
+  await loadDrivers(ui,friendFile('Nova',1,[1]));
+  ui=browser(ui.data);
+  await ui.board.show(Sim,'race');
+  await ui.button('AI 车手').click();
+  await loadDrivers(ui,friendFile('Star',1,[1,2]));
+  await ui.byId('driverWatch').click();
+  assert.deepEqual([...ui.playback().row.driverNames].sort(),['Nova-AI','Star-AI']);
+  ui.playback().resume();
+  await loadDrivers(ui,friendFile('Blue',1,[3]));
+  assert.match(ui.byClass('aiStatus').textContent,/暂无共同赛道.*AI \(02/);
+  assert.ok(driverNames(ui).includes('Blue-AI'));
+});
+
+test('partial storage failure leaves both friends playable and retries only the unsaved file',async()=>{
+  const data=new Map(),write=data.set.bind(data);
+  const ui=browser(data);
+  await ui.board.show(Sim,'race');
+  await ui.button('AI 车手').click();
+  data.set=(key,value)=>{if(key.includes('River-AI'))throw Error('full');write(key,value)};
+  const first=friendFile('Peak'),second=friendFile('River');
+  await loadDrivers(ui,first,second);
+  assert.match(ui.byClass('aiStatus').textContent,/仅在本页有效.*River-AI/);
+  assert.equal(data.size,1);
+  await ui.byId('driverWatch').click();
+  assert.deepEqual([...ui.playback().row.driverNames],['Peak-AI','River-AI']);
+  ui.playback().resume();
+  data.set=write;
+  await loadDrivers(ui,second);
+  assert.equal(data.size,2);
+  assert.equal(driverNames(ui).length,8);
+});
+
+test('two open tabs cannot silently overwrite a friend’s revision',async()=>{
+  const data=new Map();
+  const a=browser(data),b=browser(data);
+  for(const ui of [a,b]){
+    await ui.board.show(Sim,'race');
+    await ui.button('AI 车手').click();
+  }
+  const doc=friendFile('Sol',1,[0]);
+  await loadDrivers(a,doc);
+  const saved=new Map(data);
+  await loadDrivers(b,friendFile('Sol',1,[1]));
+  assert.match(b.byClass('aiStatus').textContent,/revision/);
+  assert.deepEqual(data,saved);
+  await loadDrivers(b,doc);
+  assert.ok(driverNames(b).includes('Sol-AI'));
+});
+
+test('leaving the driver panel cancels an in-flight batch without replacing current content',async()=>{
+  const ui=browser();
+  await ui.board.show(Sim,'race');
+  await ui.button('AI 车手').click();
+  let release;
+  const file=friendFile('Slow'),text=await file.text();
+  file.text=()=>new Promise(resolve=>{release=resolve});
+  const pending=loadDrivers(ui,file,friendFile('Next'));
+  await ui.button('计时榜').click();
+  release(text);
+  await pending;
+  assert.equal(ui.data.size,0);
+  assert.ok(ui.byId('boardImport'));
+});
+
+test('driver imports ignore JSON key order but protect existing strategies, even at the size limit',async()=>{
+  const ui=browser();
+  await ui.board.show(Sim,'race');
+  const sample=require('../docs/tyro-AI.kartai.json');
+  const layer=(n,m)=>({w:Array.from({length:m},()=>Array(n).fill(-0.12345678901234567)),b:Array(m).fill(0)});
+  const layers=[layer(6,60),layer(60,60),layer(60,60),layer(60,6)];
+  const doc={...sample,author:'Test',name:'Test-AI',
+    plans:[0,1,2,3].map(i=>({when:i<3?[['track',i,i]]:[],layers}))};
+  const name=doc.name+'.kartai.json';
+  async function load(text,id='driverFile'){
+    const input=ui.byId(id);
+    input.files=[Object.assign(new Blob([text]),{name})];
+    await input.onchange();
+  }
+  const json=JSON.stringify(doc);
+  assert.ok(Buffer.byteLength(JSON.stringify(doc,null,2))>1024*1024);
+  await load(json,'boardFile');
+  assert.match(ui.byId('boardMsg').textContent,/AI 车手/);
+  await ui.button('AI 车手').click();
+  await load(json);
+  await load(JSON.stringify(doc,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?
+    Object.fromEntries(Object.entries(v).reverse()):v));
+  assert.match(ui.byClass('aiStatus').textContent,/已选为红车/);
+  await load(JSON.stringify({...doc,inputs:doc.inputs.slice().reverse()}));
+  assert.match(ui.byClass('aiStatus').textContent,/revision/);
+  await ui.byClass('aiTable').querySelectorAll('.aiName').find(el=>el.title===doc.name).click();
+  await ui.button('导出车手').click();
+  const exported=ui.downloads[0].file;
+  assert.ok(exported.size<=1024*1024);
+  await load(await exported.text());
+  assert.match(ui.byClass('aiStatus').textContent,/已选为红车/);
+});
 
 test('export a named race, import it on a second device, replay and reshare under the original name',async()=>{
   const first=browser(), second=browser();

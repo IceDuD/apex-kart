@@ -7,7 +7,8 @@
 <p align="center">
   <a href="https://icedud.github.io/apex-kart/?lang=zh#start"><strong>▶ 进入游戏</strong></a>
   &nbsp; &nbsp; <a href="https://icedud.github.io/apex-kart/?lang=zh">浏览官网</a>
-  &nbsp; &nbsp; <a href="https://github.com/IceDuD/apex-kart/raw/refs/heads/feature/mobile-controls/downloads/ApexKart-Mobile.apk">Android 体验版 0.1.3</a>
+  &nbsp; &nbsp; <a href="https://icedud.github.io/apex-kart/?lang=zh&amp;board=drivers&amp;track=0">AI 车手 PK</a>
+  &nbsp; &nbsp; <a href="https://github.com/IceDuD/apex-kart/raw/refs/heads/feature/mobile-controls/downloads/ApexKart-Mobile.apk">Android 体验版 0.1.4</a>
 </p>
 
 <a href="https://icedud.github.io/apex-kart/?lang=zh#start"><img src="./docs/race.webp" width="100%" alt="APEX KART 实机竞速画面，点击前往游戏入口"></a>
@@ -48,6 +49,24 @@
 ## 稍微落后，也能运用策略反超！
 
 跟住前车，借尾流蓄力，出弯时变线反超。新秀和职业 AI 会在直道上利用尾流加速超车，入弯前仍会减速。打开介绍页的「对战」，从起点或最后 12 秒看两台觉悟 AI 在霓虹夜城交锋。切换圈次，看看差距是在哪一圈拉开的。
+
+## AI 车手 PK
+
+**你和朋友训练的 AI，谁能先跑完三圈？** 先去[霓虹夜城看一场对决](https://icedud.github.io/apex-kart/?lang=zh&board=drivers&track=3)，试试让「极限」挑战「觉悟」。交换发车位再跑一次，看看谁能抢到第一个弯的内线。
+
+<a href="https://icedud.github.io/apex-kart/?lang=zh&amp;board=drivers&amp;track=3"><img src="./assets/duel.webp" width="100%" alt="红蓝两辆卡丁车追逐进入霓虹夜城的连续弯道，点击选择 AI 车手"></a>
+
+### 和朋友的 AI 跑一场
+
+1. 在同一台电脑上打开[排行榜 → AI 车手](https://icedud.github.io/apex-kart/?lang=zh&board=drivers&track=0)，点「导入车手」。两份 `.kartai.json` 文件可以一起选，也可以分次添加。
+2. 系统会在两位车手都能跑的赛道上自动配对。点红车或蓝车的名字可以换人，点「观看对决 · 3 圈」发车。
+3. 想比较两套跑法？训练新策略时调高 `revision`，就能让同名车手的新旧版本同场较量。车手和成绩保存在当前浏览器里。
+
+**自由对决**可以选同一位车手跑红蓝两车，不影响积分和胜率。想测实力，点「参加积分赛」，先单跑三圈，再与五档官方 AI 分别交换发车位对战，共跑十场。
+
+[下载车手开发包](https://github.com/IceDuD/apex-kart/raw/refs/heads/main/assets/APEX-KART-Driver-Kit.zip) · [查看文件规范](./docs/APEX-KART-Driver-v0.2.md) · [查看 tyro-AI 示例](./docs/tyro-AI.kartai.json)
+
+开发包里有四条赛道、模拟器和示例车手，训练方法由你决定。文件按「昵称-模型」命名，例如 `Icedudu-GPT 6.3 Astra.kartai.json`。手机和平板可以选车、换赛道和切换观战视角，导入和下载请用电脑。
 
 ## 好友排行榜
 
@@ -110,6 +129,12 @@
 
 键位可自定义。浏览器会记住语言、键位和各赛道的个人最佳成绩。切换浏览器或访问地址时，记录可能不同。
 
+### 从手机桌面开跑
+
+在 iPhone 或 iPad 上，用 Safari 打开[官网](https://icedud.github.io/apex-kart/?lang=zh)，点「分享 → 添加到主屏幕」。如有「作为网页 App 打开」选项，请保持开启。首次启动时保持联网，缓存完成后即可离线玩人机对战和单人计时。浏览器和主屏幕版的本地记录可能分开保存。
+
+安卓 App 和 iOS、iPadOS 主屏幕版的右侧气泡可一键「发车」，也可以点「更新」检查新版本。安卓旧版请先下载 0.1.4 覆盖安装，保留原应用和本地记录。
+
 ## 和好友联机
 
 比赛前，双方都刷新一次页面，确保赛道和规则一致。
@@ -129,5 +154,4 @@
 欢迎把[游戏链接](https://icedud.github.io/apex-kart/)发给朋友。个人试玩和好友私下开房都可以。项目代码公开可读，公开架设副本、再分发或商用需另行授权。详见[试玩许可](./LICENSE.md)。
 
 <p align="center"><sub>© 2026 IceDuD　·　网页版双人联机使用 <a href="https://github.com/peers/peerjs/blob/master/LICENSE">PeerJS 1.5.5</a>，感谢 PeerJS 社区。</sub></p>
-**从主屏幕开跑**　在 iPhone 或 iPad 上用 Safari 打开游戏，点「分享」→「添加到主屏幕」。如有「作为网页 App 打开」选项，请保持开启。从主屏幕打开后，轻点「进入游戏」前往发车大厅。首次启动时请保持联网，资源缓存完成后，四条赛道都可以离线进行人机对战和单人计时。双人对战仍需联网。浏览器和主屏幕应用的本地记录可能分开保存。
 

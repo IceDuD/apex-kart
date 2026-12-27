@@ -51,7 +51,7 @@ function mount(){
  const passive={passive:true,capture:true};
  document.addEventListener('touchstart',e=>{
   start=null;
-  if(e.touches.length!==1||busy()||e.target.closest('input,select,textarea,canvas,dialog,#race'))return;
+  if(e.touches.length!==1||busy()||e.target.closest('input,select,textarea,canvas,dialog,#race,#appDock'))return;
   const p=e.touches[0];
   start={x:p.clientX,y:p.clientY}
  },passive);

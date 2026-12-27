@@ -25,30 +25,32 @@ test('install metadata resolves under both the preview origin and a project subp
 });
 
 function simulate({standalone=false,app=false,query='',dialogOpen=false,complete=true,offline=false,enabled=true,intro,english=false,navType='navigate',
- userAgent='Safari',platform='MacIntel',maxTouchPoints=5,secure=true,apk=false,storage=new Map()}={}){
+ userAgent='Safari',platform='MacIntel',maxTouchPoints=5,secure=true,apk=false,storage=new Map(),fetch,build='current'}={}){
  const scope='https://example.test/track/',events={},els={};
  const element=(tag='')=>({
-  tag,dataset:{},classList:{add(){},toggle(){}},attributes:{},setAttribute(k,v){this.attributes[k]=v},children:[],
+  tag,dataset:{},classList:{add(){},toggle(){},contains:()=>false},attributes:{},setAttribute(k,v){this.attributes[k]=v},children:[],
   set textContent(v){this.children=[v]},
   get textContent(){return this.children.map(n=>typeof n==='string'?n:n.textContent).join('')},
   replaceChildren(){this.children=[]},append(...nodes){this.children.push(...nodes)},
-  showModal(){this.open=true},close(){this.open=false}
+  showModal(){this.open=true},close(){this.open=false;this.onclose?.()}
  });
  const $=sel=>els[sel]??=element();
- if(apk)$('html').dataset.androidApp='true';
+ if(apk)Object.assign($('html').dataset,{androidApp:'true',androidVersion:'0.1.4',androidCode:'5'});
  $('#race').hidden=true;
  $('#lobby').open=dialogOpen;
  let launches=0,workerChecks=0;
  const messages=[];
  $('#enter').click=()=>{launches++;$('#lobby').open=true};
- const worker={postMessage(msg,[port]){
+ $('meta[name="apex-build"]').content=build;
+ const worker={build,postMessage(msg,[port]){
   messages.push(msg.type);
   if(msg.type==='REPAIR_OFFLINE'&&navigator.onLine)complete=true;
-  port.postMessage({ready:complete})
+  port.postMessage({ready:complete,build:this.build})
  }};
  const reg={scope,active:worker,addEventListener(){},async update(){}};
  const navigator={standalone,platform,maxTouchPoints,userAgent,onLine:!offline};
- if(enabled)navigator.serviceWorker={getRegistration:async()=>{workerChecks++;return reg},ready:Promise.resolve(reg)};
+ if(enabled)navigator.serviceWorker={controller:worker,addEventListener:(k,fn)=>events[k]=fn,
+  getRegistration:async()=>{workerChecks++;return reg},ready:Promise.resolve(reg)};
  const localStorage={getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)};
  const addEventListener=(k,fn)=>events[k]=fn;
  const scrolls=[];
@@ -59,11 +61,12 @@ function simulate({standalone=false,app=false,query='',dialogOpen=false,complete
   querySelector:s=>s==='dialog[open]'?Object.values(els).find(el=>el.open)||null:$(s),
   addEventListener,documentElement:$('html'),createElement:element,
   createElementNS:(namespaceURI,tag)=>Object.assign(element(tag),{namespaceURI})
- },location:new URL(scope+query),URL,MessageChannel,navigator,setTimeout,clearTimeout,
+ },location:new URL(scope+query),URL,MessageChannel,navigator,setTimeout,clearTimeout,fetch,AbortController,
  matchMedia:q=>({matches:app&&q==='(display-mode: standalone)'})};
+ ctx.location.reload=()=>events.reload?.();
  vm.runInNewContext(code,ctx);
  events.DOMContentLoaded?.();
- return {events,$,messages,navigator,scrolls,window:ctx.window,get launches(){return launches},get workerChecks(){return workerChecks}}
+ return {events,$,messages,navigator,reg,location:ctx.location,scrolls,window:ctx.window,get launches(){return launches},get workerChecks(){return workerChecks}}
 }
 // The two MessageChannel replies may straddle a timer tick under load.
 async function settle($){
@@ -73,6 +76,26 @@ async function settle($){
   await new Promise(resolve=>setTimeout(resolve,5))
  }
 }
+test('a new release offers a refresh, never reloads a running race or interrupts playback',async()=>{
+ const {events,$,navigator}=simulate({standalone:true});
+ let reloads=0;events.reload=()=>reloads++;
+ await settle($);
+ assert.equal($('#homeUpdate').hidden,true);
+ const sw=navigator.serviceWorker;
+ $('#race').hidden=false;
+ sw.controller={...sw.controller,build:'next'};
+ events.controllerchange();
+ const deadline=Date.now()+2000;
+ while($('#homeUpdate').hidden&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,5));
+ assert.equal($('#boardUpdate').hidden,false);
+ assert.equal(reloads,0);
+ $('#boardUpdate').onclick();
+ assert.equal(reloads,0);
+ $('#race').hidden=true;
+ $('#homeUpdate').onclick();
+ assert.equal(reloads,1);
+});
+
 const atTop=[{left:0,top:0,behavior:'instant'}];
 test('fresh installed launches show the home hero and never open setup',()=>{
  for(const options of [{standalone:true},{app:true,query:'?launch=app'},{apk:true}]){
@@ -155,6 +178,131 @@ test('the installed homepage opens offline even without worker support and keeps
 const iphone={platform:'iPhone',userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) Mobile Safari'};
 const ipad={platform:'MacIntel',maxTouchPoints:5,userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) Safari'};
 const android={platform:'Linux armv8l',userAgent:'Mozilla/5.0 (Linux; Android 15) Chrome Mobile Safari'};
+const release=version=>({ok:true,text:async()=>html.replace(/name="apex-build" content="[^"]+"/,'name="apex-build" content="'+version+'"')});
+test('the dock is restricted to the native app and installed Apple devices and respects race/modal/intro state',()=>{
+ for(const mode of [iphone,ipad,android,{...iphone,query:'?launch=app'},{...android,app:true},{...ipad,maxTouchPoints:0,app:true}]){
+  assert.equal(simulate({...mode,enabled:false}).$('#appDock').hidden,true)
+ }
+ for(const mode of [{...iphone,standalone:true},{...ipad,app:true},{...android,apk:true}]){
+  const page=simulate({...mode,enabled:false}),{$}=page;
+  assert.equal($('#appDock').hidden,false);
+  $('html').classList.contains=()=>true;$('#dockPlay').onclick();
+  $('html').classList.contains=()=>false;
+  $('#race').hidden=false;$('#dockPlay').onclick();$('#dockCheck').onclick();
+  assert.ok(!$('#releasePanel').open);
+  $('#race').hidden=true;$('#appPanel').showModal();$('#dockPlay').onclick();
+  assert.equal(page.launches,0);
+  $('#appPanel').close();$('#dockPlay').onclick();$('#dockPlay').onclick();
+  assert.equal(page.launches,1);
+  assert.ok($('#lobby').open)
+ }
+});
+test('manual web check bypasses the shell, rejects offline and invalid pages and retries without a downgrade',async()=>{
+ let calls=0;
+ const {$,navigator}=simulate({...ipad,standalone:true,offline:true,build:'20261227.3',fetch:async(url,options)=>{
+  calls++;assert.match(url,/^https:\/\/example\.test\/track\/\?apex-check=\d+$/);
+  assert.equal(options.cache,'no-store');assert.equal(options.mode,'same-origin');
+  if(calls===1)return {ok:true,text:async()=>'<html>Login</html>'};
+  return release(calls===2?'20261227-drivers-2':'20261227.3')
+ }});
+ await settle($);
+ await $('#dockCheck').onclick();
+ assert.equal(calls,0);assert.equal($('#releaseAction').textContent,'重新检查');
+ navigator.onLine=true;
+ await $('#releaseAction').onclick();
+ assert.equal($('#releaseTitle').textContent,'暂时无法检查更新');
+ await $('#releaseAction').onclick();
+ assert.equal($('#releaseAction').textContent,'知道了');
+ $('#releaseAction').onclick();
+ await $('#dockCheck').onclick();
+ assert.equal(calls,3);assert.equal($('#releaseTitle').textContent,'已是最新版本');
+ assert.match($('#releaseText').textContent,/20261227\.3/)
+});
+test('an iOS update needs confirmation and a complete matching controller, even after a stale response',async()=>{
+ let reloads=0,updates=0;
+ const {$,events,reg,navigator}=simulate({...iphone,app:true,build:'20261227.3',fetch:async()=>release('20261227.4')});
+ events.reload=()=>reloads++;
+ await settle($);
+ reg.update=async()=>{updates++};
+ await $('#dockCheck').onclick();
+ assert.equal($('#releaseAction').textContent,'立即更新');
+ assert.equal(reloads+updates,0);
+ await $('#releaseAction').onclick();
+ assert.equal(reloads,0);assert.equal(updates,1);
+ assert.equal($('#releaseTitle').textContent,'更新未完成');
+ await $('#releaseAction').onclick();
+ reg.update=async()=>{
+  reg.installing={};
+  setTimeout(()=>{
+   reg.installing=null;
+   navigator.serviceWorker.controller=reg.active={...reg.active,build:'20261227.4'};
+   events.controllerchange()
+  },10)
+ };
+ await $('#releaseAction').onclick();
+ assert.equal(reloads,1)
+});
+test('an older CDN page cannot hide a newer release already verified for this installation',async()=>{
+ const {$,events,navigator,reg}=simulate({...ipad,app:true,build:'20261227.3',fetch:async()=>release('20261227.3')});
+ await settle($);
+ navigator.serviceWorker.controller=reg.active={...reg.active,build:'20261227.4'};
+ events.controllerchange();
+ const deadline=Date.now()+2000;
+ while($('#homeUpdate').hidden&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,5));
+ await $('#dockCheck').onclick();
+ assert.match($('#releaseText').textContent,/20261227\.4/);
+ assert.equal($('#releaseAction').textContent,'立即更新')
+});
+test('closing or starting a race during the upgrade prevents reload, and a ready release does not download twice',async()=>{
+ for(const interrupt of ['close','race','none']){
+  let reloads=0;
+  const {$,events,reg,navigator}=simulate({...ipad,standalone:true,fetch:async()=>release('next')});
+  events.reload=()=>reloads++;
+  await settle($);
+  reg.update=async()=>assert.fail('already active');
+  navigator.serviceWorker.controller=reg.active={...reg.active,build:'next'};
+  await $('#dockCheck').onclick();
+  const pending=$('#releaseAction').onclick();
+  if(interrupt==='close')$('#releasePanel').close();
+  if(interrupt==='race')$('#race').hidden=false;
+  await pending;
+  assert.equal(reloads,interrupt==='none'?1:0)
+ }
+});
+test('iOS check ignores earlier dialogs and preserves language without worker support',async()=>{
+ let resolve,calls=0,replaced;
+ const {$,location}=simulate({...iphone,standalone:true,query:'?lang=en#tracks',english:true,enabled:false,
+  fetch:()=>++calls===1?new Promise(r=>{resolve=r}):release('next')});
+ location.replace=url=>{replaced=new URL(url)};
+ const stale=$('#dockCheck').onclick();
+ $('#releasePanel').close();
+ await $('#dockCheck').onclick();
+ resolve(release('current'));await stale;
+ assert.equal($('#releaseAction').textContent,'Update now');
+ await $('#releaseAction').onclick();
+ assert.equal(replaced.searchParams.get('build'),'next');
+ assert.equal(replaced.searchParams.get('lang'),'en');
+ assert.equal(replaced.hash,'#tracks')
+});
+test('APK checks the native release and only hands off a higher version on a second tap',async()=>{
+ let downloads=0;
+ const {$,window}=simulate({...android,apk:true});
+ for(const versionCode of [4,5,6]){
+  window.apexAndroidUpdate={check:async()=>({versionCode,versionName:'0.1.'+(versionCode-1)}),
+   download:async()=>{downloads++;return true}};
+  await $('#dockCheck').onclick();
+  assert.equal(downloads,0);
+  const action=$('#releaseAction');
+  if(versionCode===6){
+   assert.equal(action.textContent,'下载新版 APK');
+   const pending=action.onclick();
+   assert.equal(downloads,1);
+   await pending;
+   assert.match($('#releaseText').textContent,/覆盖安装/)
+  }else assert.equal($('#releaseTitle').textContent,'已是最新版本');
+  action.onclick()
+ }
+});
 test('only secure, online iPhone and iPad browser tabs show the Home Screen invitation',()=>{
  for(const id of ['iosHint','iosHow','iosDismiss','iosDone'])assert.ok(html.includes('id="'+id+'"'));
  for(const device of [iphone,ipad,{platform:'iPad',userAgent:'iPad Mobile Safari'}]){

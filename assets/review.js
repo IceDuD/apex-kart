@@ -140,6 +140,7 @@
  const shots=Array.from(panel.querySelectorAll('[data-shot]'));
  const rates=[.25,.5,1,1.5,2],menu=$('rateMenu'),zoom=$('replayZoom');
  const sheet=$('filmSheet'),exportButton=$('replayExport'),save=$('filmDownload');
+ let watchOnly=false;
  const details=$('replayDetails'),stats=$('replayStats');
  const cars=Array.from(stats.querySelectorAll('.replayCar'),node=>({
   node,speed:node.querySelector('.carSpeed'),charge:node.querySelector('.carCharge'),
@@ -162,12 +163,18 @@
   const fromBoard=!!boardRow;
   cars.forEach(({node},index)=>{
    node.querySelector('.sharedResult')?.remove();
+   cars[index].liveTime=null;
    if(!fromBoard||one)return;
    const caption=document.createElement('div'),name=document.createElement('bdi');
    caption.className='sharedResult';
-   name.textContent=index===seat?boardRow.name:boardRow.source==='solo'?'AI':T('对手','Rival');
+   name.textContent=boardRow.driverNames?.[index]??(index===seat?boardRow.name:boardRow.source==='solo'?'AI':T('对手','Rival'));
+   name.title=name.textContent;
    const time=result.cars[index].finish;
-   caption.append(name,Number.isFinite(time)?RaceTiming.time(time):T('未完赛','DNF'));
+   caption.append(name);
+   if(boardRow.driverNames){
+    cars[index].liveTime=document.createElement('span');
+    caption.append(cars[index].liveTime)
+   }else caption.append(Number.isFinite(time)?RaceTiming.time(time):T('未完赛','DNF'));
    node.append(caption)
   });
   follow.hidden=dualShot.hidden=cars[1].node.hidden=one;
@@ -196,7 +203,7 @@
   }
  }
  function buttons(){
-  exportButton.hidden=!!recording;
+  exportButton.hidden=watchOnly||!!recording;
   const current=running();
   play.dataset.playing=String(current);
   play.title=current?T('暂停','Pause'):at>=tape.duration?T('从头回放','Replay from start'):T('播放','Play');
@@ -227,9 +234,17 @@
  }
  // Bind each readout to a car, never to camera focus or playback speed.
  function showStats(state){
-  cars.forEach(({speed,charge,bars},index)=>{
+  cars.forEach(({speed,charge,bars,liveTime},index)=>{
    const car=state.cars[index];
    if(!car)return;
+   if(liveTime){
+    const {finish,lapTimes}=result.cars[index];
+    let elapsed=0,lap=1;
+    for(const time of lapTimes)if(lap<3&&(elapsed+=time)<=at)lap++;
+    const text=finish!=null&&at>=finish?RaceTiming.time(finish):at>=tape.duration?
+     T('未完赛','DNF'):T('第 '+lap+' 圈','Lap '+lap);
+    if(liveTime.textContent!==text)liveTime.textContent=text
+   }
    const kmh=String(Math.round(Math.hypot(car.vx,car.vz)*3.6));
    if(speed.textContent!==kmh)speed.textContent=kmh;
    const value=Math.min(2,Math.max(0,car.charge));
@@ -266,9 +281,10 @@
   view.race(state,seat,dt,shot,null,zoom.valueAsNumber/100);
   const note=$('dualNote');
   const finished=exhibition && at>=exhibition.finish;
-  note.hidden=!finished&&(shot!==6||view.dualActive);
+  const intro=exhibition?.pair && at<3;
+  note.hidden=!intro&&!finished&&(shot!==6||view.dualActive);
   if(!note.hidden){
-   const text=finished?exhibition.label:T('两车相距较远，暂跟随 ','Gap too wide · Following ')+(seat?'02':'01');
+   const text=finished?exhibition.label:intro?exhibition.pair:T('两车相距较远，暂跟随 ','Gap too wide · Following ')+(seat?'02':'01');
    if(note.textContent!==text)note.textContent=text
   }
   if(running())sound.update(state,seat,dt);
@@ -481,7 +497,7 @@
   KartFilm.prepare()
  }
  exportButton.onclick=()=>{
-  if(!active()||recording||drag||!sheet.hidden)return;
+  if(watchOnly||!active()||recording||drag||!sheet.hidden)return;
   if(shareGhost)choices();else videoOptions()
  };
  $('filmBack').onclick=choices;
@@ -545,7 +561,7 @@
   cancelAnimationFrame(frame);
   recording?.encoder?.cancel();recording=pinch=null;releaseDownload();
   exportButton.hidden=menu.hidden=sheet.hidden=$('filmProgress').hidden=true;panel.removeAttribute('data-recording');
-  shareGhost=null;nameInput.value='';nameInput.removeAttribute('aria-invalid');
+  watchOnly=false;shareGhost=null;nameInput.value='';nameInput.removeAttribute('aria-invalid');
   $('filmDetails').textContent='';
   showLap(null);setDetails(false);
   drag=tape=view=result=backToResults=null;panel.hidden=true;sound.stop()
@@ -598,11 +614,20 @@
  else window.addEventListener('resize',redraw);
  function start(args){
   stop();
+  watchOnly=args.boardRow?.source==='drivers'&&!!args.boardRow.watchOnly;
   tape=args.tape;view=args.view;seat=args.player;result=args.state;muted=args.muted;backToResults=args.back;
   shareGhost=args.shareGhost?{...args.shareGhost}:null;
   exportButton.title=shareGhost?T('分享回放','Share replay'):videoLabel;
   exportButton.setAttribute('aria-label',exportButton.title);
   showLap(args.single,args.boardRow,args.fromPage);
+  if(args.boardRow?.driverNames){
+   const names=args.boardRow.driverNames;
+   const [red,blue]=result.cars.map(c=>c.finish==null?Infinity:Math.round(c.finish*1000));
+   const label=red===blue?(red===Infinity?T('双方未完赛','Both DNF'):T('并列冲线','Dead heat')):
+    names[red<blue?0:1]+T(' 率先冲线',' wins');
+   exhibition={pair:'01  '+names[0]+'   vs   02  '+names[1],touch:false,
+    finish:Math.min(tape.duration,Math.min(red,blue)/1000),label}
+  }
   if(args.fromPage && result.cars.length===2 && result.cars.every(c=>Number.isFinite(c.finish))){
    const [red,blue]=result.cars.map(c=>c.finish);
    const gap=Math.abs(Math.round(red*1000)-Math.round(blue*1000));
