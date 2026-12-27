@@ -1,4 +1,4 @@
-<p align="center"><strong>English</strong> &nbsp;·&nbsp; <a href="./README.zh-Hans.md">简体中文</a></p>
+<p align="center"><strong>English</strong> &nbsp;·&nbsp; <a href="./README.zh-Hans.md">简体中文</a> &nbsp;·&nbsp; <a href="./README.zh-Hant.md">繁體中文</a> &nbsp;·&nbsp; <a href="./README.ja.md">日本語</a> &nbsp;·&nbsp; <a href="./README.ko.md">한국어</a> &nbsp;·&nbsp; <a href="./README.es.md">Español</a> &nbsp;·&nbsp; <a href="./README.pt-BR.md">Português</a></p>
 
 <a href="https://icedud.github.io/apex-kart/"><img src="./docs/media/social-preview.jpg" width="100%" alt="APEX KART · Two karts chase each other along the coast"></a>
 
@@ -8,7 +8,7 @@
 
 <p align="center"><img src="./docs/media/stack.svg" width="341" alt="JavaScript · WebGL 2 · WebRTC · PWA"></p>
 
-<p align="center"><a href="./docs/play-guide.en.md">Player guide</a> &nbsp;·&nbsp; <a href="./docs/APEX-KART-Driver-v0.2.md">AI driver spec</a> &nbsp;·&nbsp; <a href="./DEPLOY.md">Deployment</a></p>
+<p align="center"><a href="./docs/play-guide.en.md">Player guide</a> &nbsp;·&nbsp; <a href="./docs/APEX-KART-Driver-v0.2.en.md">AI driver spec</a> &nbsp;·&nbsp; <a href="./DEPLOY.md">Deployment</a></p>
 
 ## Put your AI behind the wheel
 
@@ -29,6 +29,8 @@ Both karts follow the same physics. **Exhibitions** allow mirror matches and lea
 - [**Multiplayer**](https://icedud.github.io/apex-kart/?setup=online)　Share an invite link, race three laps and pick a new circuit in the same room.
 - [**Race AI**](https://icedud.github.io/apex-kart/?setup=solo)　Drift to charge nitro on four circuits. Boost on exit or save two charges for Super Nitro. Beat Extreme to unlock Awakening on that circuit.
 - [**Time trial**](https://icedud.github.io/apex-kart/?setup=trial)　Chase your best ghost or challenge a friend’s line from the leaderboard. After a head-to-head race, use race analysis to practice the sector where you lost the most time.
+
+Choose from seven languages with the globe icon. **Automatic** follows your device’s language preferences. Your friend can race in the same room in a different language.
 
 Switch between five replay cameras and slow down a close pass. Share a ghost file or export a video in supported browsers.
 
@@ -57,4 +59,4 @@ Enjoy the racing or building your own driver? A **Star** makes it easy to find y
 
 Feel free to share the game link. The source is public for personal, noncommercial playtesting and private races with friends. Modification, redistribution, public hosting and commercial use require separate permission. See the [playtest license](./LICENSE.md).
 
-<p align="center"><sub>© 2026 IceDuD &nbsp;·&nbsp; <a href="https://github.com/peers/peerjs/blob/master/LICENSE">PeerJS 1.5.5</a> &nbsp;·&nbsp; <a href="./LICENSE.md">Playtest License</a></sub></p>
+<p align="center"><sub>© 2026 IceDuD &nbsp;·&nbsp; <a href="https://github.com/peers/peerjs/blob/master/LICENSE">PeerJS 1.5.5</a> &nbsp;·&nbsp; <a href="./CONTRIBUTING.md">Contributing</a> &nbsp;·&nbsp; <a href="./LICENSE.md">Playtest License</a></sub></p>

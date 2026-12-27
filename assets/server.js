@@ -62,10 +62,10 @@ function invitations() {
 }
 // Only browser resources in the game distribution are public. Extra files in
 // the project or assets directory are never implicitly downloadable.
-const staticFiles = new Set(['index.html','manifest.webmanifest','sw.js','docs/APEX-KART-Driver-v0.2.md', ...[
+const staticFiles = new Set(['index.html','manifest.webmanifest','sw.js','docs/APEX-KART-Driver-v0.2.md','docs/APEX-KART-Driver-v0.2.en.md', ...[
   'drivers.js','driver-grid.js','driver-race.js','driver-league.js','driver-board.js','driver-board.css','driver-brands.css','APEX-KART-Driver-Kit.zip',
   'pwa.js','app-nav.js','pwa.css','launch.css','launch.js','launch-art.js','launch-sound.js','launch-flyby.wav','apple-touch-icon.png','icon-192.png','icon-512.png',
-  'mark.svg','style.css','story.css','story.js','sprint.webp','sprint-tall.webp','race.css','app.js','lang.js','peer.js','match.js','netplay.js','bindings.js','touch-layout.js','touch.js','touch.css','island.js',
+  'mark.svg','style.css','story.css','story.js','sprint.webp','sprint-tall.webp','race.css','app.js','locale.js','locale.css','i18n/site.js','i18n/race.js','i18n/boards.js','i18n/controls.js','lang.js','peer.js','match.js','netplay.js','bindings.js','touch-layout.js','touch.js','touch.css','island.js',
   'karts.js','render.js','rivals.js','road.js','sim.js','sound.js','timing.js','worlds.js',
   'tape.js','review.js','review.css','portable.js','friends.js','board.js','board.css',
   'alpine.webp','canyon.webp','circuit.webp','coast.webp','dusk.webp','neon.webp','sunset.webp',
@@ -173,8 +173,10 @@ function close(peer, code = 1000) {
     }
   }
 }
-function fail(peer, message) {
-  send(peer,{type:'error',message});
+function fail(peer, code) {
+  // Older rooms read only the message field. Keep it usable without sending
+  // the server's language or choosing a display language for either seat.
+  send(peer,{type:'error',code,message:code});
   close(peer,1008);
 }
 const decoder = new TextDecoder('utf-8',{fatal:true});
@@ -241,7 +243,7 @@ server.on('upgrade', (req,socket,head) => {
 function handle(peer, msg) {
   let room = peer.room;
   if (!room) {
-    if (msg.rules !== Sim.rules) return fail(peer,'游戏版本不一致，请刷新页面后重试。');
+    if (msg.rules !== Sim.rules) return fail(peer,'RULES_MISMATCH');
     if (msg.type === 'create') {
       let code;
       do { code = String(crypto.randomInt(100000,1000000)); } while (rooms.has(code));
@@ -251,9 +253,9 @@ function handle(peer, msg) {
     } else if (msg.type === 'join') {
       const code = typeof msg.code === 'string' || Number.isInteger(msg.code) ? String(msg.code).trim() : '';
       room = rooms.get(code);
-      if (!room) return fail(peer,'找不到房间，请核对六位房间号。');
-      if (room.players.length >= 2) return fail(peer,'房间已满，请加入其他房间。');
-    } else return fail(peer,'请先创建或加入房间。');
+      if (!room) return fail(peer,'ROOM_NOT_FOUND');
+      if (room.players.length >= 2) return fail(peer,'ROOM_FULL');
+    } else return fail(peer,'ROOM_REQUIRED');
     peer.room = room;
     peer.index = room.players.length;
     room.players.push(peer);

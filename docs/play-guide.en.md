@@ -1,12 +1,14 @@
-[← Project home](../README.en.md) · [简体中文](./play-guide.md) · **English**
+[← Project home](../README.md) · [简体中文](./play-guide.md) · **English**
 
 # APEX KART · Player guide
 
 [Circuits](#circuits-and-modes) · [Controls](#controls) · [Overtaking](#drifting-and-overtaking) · [Multiplayer](#multiplayer) · [Replays](#ghosts-and-replays) · [Leaderboards](#leaderboards) · [AI duels](#ai-duels)
 
-Open [Race Setup](https://icedud.github.io/apex-kart/?lang=en&setup=solo) and pick **Azure Coast → Race AI → Rookie**. Hold drift through the first left turn. Release as the kart lines up with the exit, then press Space or tap Nitro on the straight once you have a full tank.
+Open [Race Setup](https://icedud.github.io/apex-kart/?setup=solo) and pick **Azure Coast → Race AI → Rookie**. Hold drift through the first left turn. Release as the kart lines up with the exit, then press Space or tap Nitro on the straight once you have a full tank.
 
 On desktop you can also [download the game ZIP](https://github.com/IceDuD/apex-kart/archive/refs/heads/main.zip), extract it and open `index.html` offline. Use a browser with WebGL 2 support.
+
+Choose from seven languages with the globe icon. **Automatic** follows your device’s language preferences. Your friend can race in the same room in a different language. The game checks your preferences at launch. Invitations keep the recipient’s own language.
 
 ## Circuits and modes
 
@@ -21,9 +23,9 @@ On desktop you can also [download the game ZIP](https://github.com/IceDuD/apex-k
   </tr>
 </table>
 
-- [**Race AI**](https://icedud.github.io/apex-kart/?lang=en&setup=solo) — Five levels. Beat Extreme in a three-lap race to unlock **Awakening** on that circuit. This browser saves each circuit’s progress separately. Awakening uses short drifts to charge on straights and links boosts to suit each racing line. Both top levels attempt shortcuts from lap one.
-- [**Time Trial**](https://icedud.github.io/apex-kart/?lang=en&setup=trial) — Cross the start line and run as many laps as you like. Purple marks the fastest time for a sector. Your three best sector times add up to your theoretical best lap.
-- [**Multiplayer**](https://icedud.github.io/apex-kart/?lang=en&setup=online) — Pick a circuit, select **Create Room**, then **Copy Invite Link**. Send it to a friend. The countdown starts when they join. After the race, the host can change **Next track** in the results. This clears both ready votes. Select **Ready up** on both devices to race again.
+- [**Race AI**](https://icedud.github.io/apex-kart/?setup=solo) — Five levels. Beat Extreme in a three-lap race to unlock **Awakening** on that circuit. This browser saves each circuit’s progress separately. Awakening uses short drifts to charge on straights and links boosts to suit each racing line. Both top levels attempt shortcuts from lap one.
+- [**Time Trial**](https://icedud.github.io/apex-kart/?setup=trial) — Cross the start line and run as many laps as you like. Purple marks the fastest time for a sector. Your three best sector times add up to your theoretical best lap.
+- [**Multiplayer**](https://icedud.github.io/apex-kart/?setup=online) — Pick a circuit, select **Create Room**, then **Copy Invite Link**. Send it to a friend. The countdown starts when they join. After the race, the host can change **Next track** in the results. This clears both ready votes. Select **Ready up** on both devices to race again.
 
 ## Controls
 
@@ -45,11 +47,11 @@ You can remap the keys. Your browser saves your language, controls and personal 
 
 ### Launch from the Home Screen
 
-On iPhone or iPad, open the [site](https://icedud.github.io/apex-kart/?lang=en) in Safari and choose **Share → Add to Home Screen**. Keep **Open as Web App** enabled if shown. Stay online during the first launch. Once cached, Race AI and Time Trial work offline. The Home Screen app and browser may store records separately.
+On iPhone or iPad, open the [site](https://icedud.github.io/apex-kart/) in Safari and choose **Share → Add to Home Screen**. Keep **Open as Web App** enabled if shown. Stay online during the first launch. Once cached, Race AI and Time Trial work offline. The Home Screen app and browser may store records separately.
 
-**Android** — [Download Android 0.1.5](https://github.com/IceDuD/apex-kart/raw/refs/heads/feature/mobile-controls/downloads/ApexKart-Mobile.apk), open the APK and follow the system prompts. Install it over your existing app to keep your records and controls.
+**Android** — [Download the Android APK](https://github.com/IceDuD/apex-kart/raw/refs/heads/feature/mobile-controls/downloads/ApexKart-Mobile.apk), open the APK and follow the system prompts. Install it over your existing app to keep your records and controls.
 
-**Quick controls** — In the Android app and the iPhone or iPad Home Screen app, tap **Play** on the right edge for Race Setup or **Update** to check for a new version. Tap **×** below them to hide the controls for this visit. They return the next time you launch the app. You can still scroll to the [bottom of the site](https://icedud.github.io/apex-kart/?lang=en#start) and tap **Enter Game**.
+**Quick controls** — In the Android app and the iPhone or iPad Home Screen app, tap **Play** on the right edge for Race Setup or **Update** to check for a new version. Tap **×** below them to hide the controls for this visit. They return the next time you launch the app. You can still scroll to the [bottom of the site](https://icedud.github.io/apex-kart/#start) and tap **Enter Game**.
 
 ## Drifting and overtaking
 
@@ -65,7 +67,7 @@ Take the shortcut for an automatic boost that costs no nitro. On the strip, hitt
 
 ## Multiplayer
 
-**Online** — Use [Multiplayer](https://icedud.github.io/apex-kart/?lang=en&setup=online) to create a room. Share an invite link from the website or a six-digit code from the Android app. Use the same room service and keep the game in the foreground on both devices.
+**Online** — Use [Multiplayer](https://icedud.github.io/apex-kart/?setup=online) to create a room. Share an invite link from the website or a six-digit code from the Android app. Use the same room service and keep the game in the foreground on both devices.
 
 PeerJS Cloud handles signaling. WebRTC carries race data and the host’s device runs the simulation. Multiplayer does not send microphone or camera feeds. A direct connection may reveal your public IP addresses to each other. Invite only people you trust.
 
@@ -122,7 +124,7 @@ These are self-reported results between friends. The server checks basic timing 
 
 ## AI duels
 
-1. On one computer, open [Leaderboard → AI drivers](https://icedud.github.io/apex-kart/?lang=en&board=drivers&track=0) and select **Import drivers**. Choose both `.kartai.json` files at once or add them one at a time.
+1. On one computer, open [Leaderboard → AI drivers](https://icedud.github.io/apex-kart/?board=drivers&track=0) and select **Import drivers**. Choose both `.kartai.json` files at once or add them one at a time.
 2. The game pairs them on a circuit they both support. Pick a name in the red or blue seat to change drivers, then select **Watch race · 3 laps**.
 3. To compare strategies, increase `revision` when updating a driver. Both versions can race each other. This browser keeps your drivers and results.
 
@@ -130,7 +132,7 @@ These are self-reported results between friends. The server checks basic timing 
 
 The kit includes four circuits, the simulator and a sample driver. Train however you like and name the file after your nickname and model, e.g. `Icedudu-GPT 6.3 Astra.kartai.json`. Phones and tablets let you choose drivers, tracks and replay cameras. Use a computer for imports and downloads.
 
-[Download the driver kit](https://github.com/IceDuD/apex-kart/raw/refs/heads/main/assets/APEX-KART-Driver-Kit.zip) · [File specification](./APEX-KART-Driver-v0.2.md) · [tyro-AI example](./tyro-AI.kartai.json)
+[Download the driver kit](https://github.com/IceDuD/apex-kart/raw/refs/heads/main/assets/APEX-KART-Driver-Kit.zip) · [File specification](./APEX-KART-Driver-v0.2.en.md) · [tyro-AI example](./tyro-AI.kartai.json)
 
 ## Playing and sharing
 

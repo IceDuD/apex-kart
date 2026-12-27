@@ -9,6 +9,12 @@
   (window.matchMedia?.('(pointer: coarse)').matches&&!window.matchMedia?.('(any-pointer: fine)').matches&&!/Windows/i.test(nav.userAgent)));
  const labels=[T('新秀','Rookie'),T('职业','Pro'),T('专家','Expert'),T('极限','Extreme'),T('觉悟','Awakening')];
  const tag=doc=>doc.name+'#'+doc.revision;
+ function driverError(err){
+  const text=err.message;
+  if(text==='track')return T('该车手不支持此赛道','Unsupported circuit');
+  if(text==='driver'||text==='entrants'||text==='ticks')return T('无法生成对决，请重新选择车手。','Could not run the race. Choose the drivers again.');
+  return text
+ }
  // JSON exporters may reorder fields. Input columns and policy order still matter.
  const canonical=doc=>JSON.stringify(doc,(_,v)=>
   v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
@@ -172,8 +178,10 @@
   }else{
    const kit=resource('driverKit',T('开发资料','Driver kit'),'kitBox','assets/APEX-KART-Driver-Kit.zip','APEX-KART-Driver-Kit.zip');
    kit.title=T('下载开发包 · 四条赛道、模拟器、文件规范和示例','Download tracks, simulator, driver spec and example');
+   const chinese=!window.kartLang||window.kartLang.startsWith('zh');
    tools.append(resource('driverSpec',T('下载规范','Driver spec'),'saveBoard',
-    'docs/APEX-KART-Driver-v0.2.md','APEX-KART-Driver-v0.2.md'),kit)
+    chinese?'docs/APEX-KART-Driver-v0.2.md':'docs/APEX-KART-Driver-v0.2.en.md',
+    chinese?'APEX-KART-Driver-v0.2.md':'APEX-KART-Driver-v0.2.en.md'),kit)
   }
   help.append(
    make('strong','',T('自由对决','Exhibitions')),
@@ -201,7 +209,7 @@
    card.dataset.seat=i;
    const car=i?T('蓝车','Blue'):T('红车','Red');
    const choice=make('select');choice.id=i?'blueDriver':'redDriver';
-   choice.setAttribute('aria-label',car+T('车手',' driver'));
+   choice.setAttribute('aria-label',i?T('蓝车车手','Blue driver'):T('红车车手','Red driver'));
    for(const entry of entries)choice.add(new Option(entry.name+' · '+entry.kind,entry.key,false,entry===item));
    choice.onchange=()=>{choose(i,choice.value);say('');pair();document.getElementById(choice.id)?.focus({preventScroll:true})};
    const name=make('strong','',item.name);name.title=item.label;
@@ -277,7 +285,7 @@
     if(expanded!==key)continue;
     const detail=make('div','aiEntry');
     detail.append(make('bdi','',item.label));
-    if(score)detail.append(make('span','aiWins',T('对其他车手 '+score.games+' 场 '+score.wins+' 胜',score.wins+' wins in '+score.games+' non-mirror races')));
+    if(score)detail.append(make('span','aiWins',T('对其他车手 {games} 场 {wins} 胜','Wins against other drivers · {wins}/{games}',{wins:score.wins,games:score.games})));
     const actions=make('div','aiActions');
     for(const side of [0,1])actions.append(button('',side?T('选为蓝车','Set blue'):T('选为红车','Set red'),()=>{
      choose(side,key);expanded=null;render();say('');stage.scrollIntoView({block:'nearest'})
@@ -333,7 +341,7 @@
     let job=series?.next(),i=0,output;
     do{
      const race=item?job.value:DriverRace.create(sim,picks.map(p=>p.driver));
-     caption.textContent=item?T('正在评测 ','Testing ')+item.label+'  ·  '+(i+1)+' / '+count:T('正在生成双车回放…','Preparing replay…');
+     caption.textContent=item?T('正在评测 {driver}','Testing {driver}',{driver:item.label})+'  ·  '+(i+1)+' / '+count:T('正在生成双车回放…','Preparing replay…');
      do{
       meter.value=(i+race.time/240)/count;
       await frame();
@@ -351,7 +359,7 @@
      scores.set(id,job.value);expanded=null;
      render();
      const saved=save('score.'+id,job.value);
-     say(item.label+T(' · 评测完成，',' · Finished, ')+job.value.points+T(' 分',' pts')+
+     say(T('{driver} · 评测完成，{pts} 分','{driver} · Finished, {pts} pts',{driver:item.label,pts:job.value.points})+
        (saved?'':T('。成绩仅在本页有效。',' · Session only.')),!saved)
     }else{
      last={track:sim.id,keys:selection.slice(),results:output.results,winner:output.winner};
@@ -359,7 +367,7 @@
      watch(output,names,()=>stage.querySelector('.aiPlay')?.focus({preventScroll:true}))
     }
    }catch(err){
-    if(active()&&(!task||task===token)){task=null;lock(false);pair();say(err.message,true)}
+    if(active()&&(!task||task===token)){task=null;lock(false);pair();say(driverError(err),true)}
    }
   }
   function announce(){
@@ -377,14 +385,14 @@
     for(const file of files){
      try{
       if(file.size>D.fileLimit)throw Error(T('车手文件不能超过 1 MiB。','Driver file exceeds 1 MiB.'));
-      const raw=await file.text();
+      const raw=await file.text().catch(()=>{throw Error(T('无法读取文件，请重新选择。','Could not read this file. Select it again.'))});
       if(!active()||task!==token)return;
       const driver=D.parse(raw,file.name),id=tag(driver);
       if(retain(driver))added++;
       accepted.set(id,driver)
      }catch(err){
       if(!active()||task!==token)return;
-      errors.push(file.name+' · '+err.message)
+      errors.push(file.name+' · '+driverError(err))
      }
     }
     if(!accepted.size){say(errors.join('\n'),true);return}
@@ -392,13 +400,18 @@
     expanded=null;
     if(files.length===1){
      const [id,driver]=accepted.entries().next().value;
-     const seat=id===selection[0]?T('已选为红车。','selected in red.'):T('已选为蓝车。','selected in blue.');
-     messages.push(driver.name+' '+(added?T('已导入，','imported, '):'')+seat)
+     const red=id===selection[0],values={driver:driver.name};
+     if(added)messages.push(red?
+       T('{driver} 已导入，已选为红车。','{driver} imported and selected in red.',values):
+       T('{driver} 已导入，已选为蓝车。','{driver} imported and selected in blue.',values));
+     else messages.push(red?
+       T('{driver} 已选为红车。','{driver} selected in red.',values):
+       T('{driver} 已选为蓝车。','{driver} selected in blue.',values))
     }else{
      const skipped=files.length-errors.length-added;
-     messages.push(T('新增 '+added+' 位车手',added+' added')+
-      (skipped?T(' · 已有 '+skipped+' 份',' · '+skipped+' already imported'):'')+
-      (errors.length?T(' · 失败 '+errors.length+' 份',' · '+errors.length+' failed'):''))
+     messages.push(T('新增 {n} 位车手','{n} added',{n:added})+
+      (skipped?T(' · 已有 {n} 份',' · {n} already imported',{n:skipped}):'')+
+      (errors.length?T(' · 失败 {n} 份',' · {n} failed',{n:errors.length}):''))
     }
     const pending=[...accepted.keys()].filter(id=>unsaved.has(id));
     if(pending.length)messages.push(T('存储不足，仅在本页有效 · ','Session only, storage unavailable · ')+pending.join('、'));

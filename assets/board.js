@@ -319,7 +319,7 @@ async function profile(name){
   const player=localOnly?await friends.profile(name):await api('/api/player?name='+encodeURIComponent(name));
   if(!visible(id))return;
   heading.firstChild.textContent=player.name;
-  heading.append(make('small','',T(player.records.length+' 项最佳成绩',player.records.length+' personal bests')));
+  heading.append(make('small','',T('个人最佳成绩 · {n}','Personal bests · {n}',{n:player.records.length})));
   if(!player.records.length)body.append(make('p','boardLoading',T('还没有上传记录。','No results posted yet.')));
   for(const row of player.records){
    body.append(driverRow(row,null,true));
@@ -459,8 +459,8 @@ async function previewImport(rows){
   }
   const count=rows.filter(r=>r.ghost).length;
   const card=make('div','importCard');
-  card.append(make('strong','',single?first.name:T(rows.length+' 条成绩',rows.length+' results')),
-   make('span','',T(count+' 段回放',count+' replays')));
+  card.append(make('strong','',single?first.name:T('{n} 条成绩','Results · {n}',{n:rows.length})),
+   make('span','',T('{n} 段回放','Replays · {n}',{n:count})));
   const changes=make('div','importChanges');
   for(const [value,label] of [[plan.added,T('新增','New')],[plan.improved,T('刷新','Faster')],
     [plan.attached,T('补回放','Replays')],[plan.skipped,T('跳过','Skipped')]]){
@@ -602,7 +602,7 @@ function splits(times){
  const strip=make('div','raceSplits');
  times.forEach((time,i)=>{
   const cell=make('div',time===Math.min(...times)?'quickest':'');
-  cell.append(make('small','',T('第 '+(i+1)+' 圈','Lap '+(i+1))),make('strong','',clock(time)));
+  cell.append(make('small','',T('第 {n} 圈','Lap {n}',{n:i+1})),make('strong','',clock(time)));
   strip.append(cell)
  });
  return strip
@@ -622,7 +622,7 @@ function upload(options){
  const select=make('select');select.id='boardLap';select.hidden=options.length===1;
  select.setAttribute('aria-label',T('选择单圈','Choose a lap'));
  for(const [i,lap] of options.entries()){
-  const label=lap.index==null?T('本机最佳','Local best'):T('第 '+(lap.index+1)+' 圈','Lap '+(lap.index+1));
+  const label=lap.index==null?T('本机最佳','Local best'):T('第 {n} 圈','Lap {n}',{n:lap.index+1});
   select.add(new Option(label+'  ·  '+clock(lap.timeMs)+(i===0&&lap.index!=null?T('　个人最快圈','　Session best'):''),i))
  }
  const line=make('label','shareGhost');
@@ -701,7 +701,7 @@ function upload(options){
    if(!visible(token))return;
    const done=make('div','boardDone');done.id='boardSuccess';
    const title=status==='slower'?T('已保留榜上最佳','Best result kept'):status==='attached'?T('已补上回放','Replay added'):localOnly?T('已保存到本机榜','Saved locally'):T('成绩已上传','Result posted');
-   done.append(icon('trophy'),make('h4','',title),make('p','',record.name+'  ·  '+T('第 '+record.rank+' 名','Rank '+record.rank)),
+   done.append(icon('trophy'),make('h4','',title),make('p','',record.name+'  ·  '+T('第 {n} 名','Rank {n}',{n:record.rank})),
     make('strong','',clock(record.timeMs)),make('p','',courses[track][0]+' · '+sourceName(record.source)+' · '+(record.hasGhost?T('含回放','Replay available'):T('仅成绩','Time only'))));
    const end=button('boardSubmit',fromList?T('查看榜单','View board'):T('完成','Done'),fromList?()=>{page=0;list()}:dismiss);
    done.append(end);body.replaceChildren(done);scrollBox.scrollTop=0;end.focus({preventScroll:true})

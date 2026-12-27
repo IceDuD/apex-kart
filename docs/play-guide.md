@@ -4,9 +4,11 @@
 
 [赛道与模式](#赛道与模式) · [驾驶与按键](#驾驶与按键) · [漂移与超车](#漂移与超车) · [好友联机](#好友联机) · [影子与复盘](#影子与复盘) · [好友排行榜](#好友排行榜) · [AI 车手](#ai-车手)
 
-打开[发车大厅](https://icedud.github.io/apex-kart/?lang=zh&setup=solo)，先选 **蔚蓝海岸 → 人机对战 → 新秀**。第一个左弯按住漂移，等车头对准出口再松开。攒满一格氮气后，在直道上按空格或点氮气键加速。
+打开[发车大厅](https://icedud.github.io/apex-kart/?setup=solo)，先选 **蔚蓝海岸 → 人机对战 → 新秀**。第一个左弯按住漂移，等车头对准出口再松开。攒满一格氮气后，在直道上按空格或点氮气键加速。
 
 电脑也可以[下载游戏 ZIP](https://github.com/IceDuD/apex-kart/archive/refs/heads/main.zip)，解压后打开 `index.html` 离线游玩。需要支持 WebGL 2 的浏览器。
+
+在首页或发车大厅点地球图标，可以选择七种语言。手动选择会保存在这台设备上。「跟随系统」会在下次启动时重新匹配语言，邀请链接也会保留接收方的语言偏好。
 
 ## 赛道与模式
 
@@ -21,9 +23,9 @@
   </tr>
 </table>
 
-- [**人机对战**](https://icedud.github.io/apex-kart/?lang=zh&setup=solo)　共五档。在三圈比赛中战胜极限 AI，解锁当前赛道的**觉悟**。其他赛道需要分别挑战。进度保存在当前浏览器中。觉悟 AI会在直道小幅摆车蓄气，并根据赛道选择走线和续喷时机。极限与觉悟在困难赛道从第一圈就会尝试近道。
-- [**单人计时**](https://icedud.github.io/apex-kart/?lang=zh&setup=trial)　过起点开始计时，不限圈数。紫色表示最快分段，把三段最佳成绩相加，就能看到自己的理论最快圈。
-- [**双人联机**](https://icedud.github.io/apex-kart/?lang=zh&setup=online)　房主选好赛道，点击「创建双人房间」并分享邀请链接。好友打开链接加入，倒计时后发车。赛后房主可以在「下一局赛道」换图。换图会清除双方的准备状态，两人都点「准备再战」后发车。
+- [**人机对战**](https://icedud.github.io/apex-kart/?setup=solo)　共五档。在三圈比赛中战胜极限 AI，解锁当前赛道的**觉悟**。其他赛道需要分别挑战。进度保存在当前浏览器中。觉悟 AI会在直道小幅摆车蓄气，并根据赛道选择走线和续喷时机。极限与觉悟在困难赛道从第一圈就会尝试近道。
+- [**单人计时**](https://icedud.github.io/apex-kart/?setup=trial)　过起点开始计时，不限圈数。紫色表示最快分段，把三段最佳成绩相加，就能看到自己的理论最快圈。
+- [**双人联机**](https://icedud.github.io/apex-kart/?setup=online)　房主选好赛道，点击「创建双人房间」并分享邀请链接。好友打开链接加入，倒计时后发车。赛后房主可以在「下一局赛道」换图。换图会清除双方的准备状态，两人都点「准备再战」后发车。
 
 ## 驾驶与按键
 
@@ -45,11 +47,11 @@
 
 ### 从手机桌面开跑
 
-在 iPhone 或 iPad 上，用 Safari 打开[官网](https://icedud.github.io/apex-kart/?lang=zh)，点「分享 → 添加到主屏幕」。如有「作为网页 App 打开」选项，请保持开启。首次启动时保持联网，缓存完成后即可离线玩人机对战和单人计时。浏览器和主屏幕版的本地记录可能分开保存。
+在 iPhone 或 iPad 上，用 Safari 打开[官网](https://icedud.github.io/apex-kart/)，点「分享 → 添加到主屏幕」。如有「作为网页 App 打开」选项，请保持开启。首次启动时保持联网，缓存完成后即可离线玩人机对战和单人计时。浏览器和主屏幕版的本地记录可能分开保存。
 
-**安卓**　[下载 Android 0.1.5](https://github.com/IceDuD/apex-kart/raw/refs/heads/feature/mobile-controls/downloads/ApexKart-Mobile.apk)，打开 APK 并按系统提示安装。已有旧版时直接覆盖安装，保留本地成绩和键位。
+**安卓**　[下载 Android APK](https://github.com/IceDuD/apex-kart/raw/refs/heads/feature/mobile-controls/downloads/ApexKart-Mobile.apk)，打开 APK 并按系统提示安装。已有旧版时直接覆盖安装，保留本地成绩和键位。
 
-**快捷气泡**　在安卓 App 和 iPhone、iPad 主屏幕版，点右侧「发车」直达大厅，点「更新」检查新版本。点下方的 × 会隐藏气泡，下次重新启动应用时恢复。隐藏后仍可滑到[介绍页底部](https://icedud.github.io/apex-kart/?lang=zh#start)，点「进入游戏」。
+**快捷气泡**　在安卓 App 和 iPhone、iPad 主屏幕版，点右侧「发车」直达大厅，点「更新」检查新版本。点下方的 × 会隐藏气泡，下次重新启动应用时恢复。隐藏后仍可滑到[介绍页底部](https://icedud.github.io/apex-kart/#start)，点「进入游戏」。
 
 ## 漂移与超车
 
@@ -65,7 +67,7 @@
 
 ## 好友联机
 
-**网页版**　房主用[双人联机](https://icedud.github.io/apex-kart/?lang=zh&setup=online)创建房间。网页版可分享邀请链接，安卓 App 可分享六位房间号。双方选择同一联机方式并保持游戏在前台。
+**网页版**　房主用[双人联机](https://icedud.github.io/apex-kart/?setup=online)创建房间。网页版可分享邀请链接，安卓 App 可分享六位房间号。双方选择同一联机方式并保持游戏在前台。
 
 PeerJS Cloud 负责交换连接信息，随后双方通过 WebRTC 传输比赛数据。房主的设备负责模拟比赛。联机不会传输麦克风或摄像头画面，但直连时双方可能获知彼此的公网 IP。请只邀请信任的好友。
 
@@ -122,7 +124,7 @@ PeerJS Cloud 负责交换连接信息，随后双方通过 WebRTC 传输比赛�
 
 ## AI 车手
 
-1. 在同一台电脑上打开[排行榜 → AI 车手](https://icedud.github.io/apex-kart/?lang=zh&board=drivers&track=0)，点「导入车手」。两份 `.kartai.json` 文件可以一起选，也可以分次添加。
+1. 在同一台电脑上打开[排行榜 → AI 车手](https://icedud.github.io/apex-kart/?board=drivers&track=0)，点「导入车手」。两份 `.kartai.json` 文件可以一起选，也可以分次添加。
 2. 系统会在两位车手都能跑的赛道上自动配对。点红车或蓝车的名字可以换人，点「观看对决 · 3 圈」发车。
 3. 想比较两套跑法？训练新策略时调高 `revision`，就能让同名车手的新旧版本同场较量。车手和成绩保存在当前浏览器里。
 

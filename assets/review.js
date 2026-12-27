@@ -242,7 +242,7 @@
     let elapsed=0,lap=1;
     for(const time of lapTimes)if(lap<3&&(elapsed+=time)<=at)lap++;
     const text=finish!=null&&at>=finish?RaceTiming.time(finish):at>=tape.duration?
-     T('未完赛','DNF'):T('第 '+lap+' 圈','Lap '+lap);
+     T('未完赛','DNF'):T('第 {n} 圈','Lap {n}',{n:lap});
     if(liveTime.textContent!==text)liveTime.textContent=text
    }
    const kmh=String(Math.round(Math.hypot(car.vx,car.vz)*3.6));

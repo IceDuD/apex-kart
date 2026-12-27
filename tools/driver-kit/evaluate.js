@@ -8,12 +8,12 @@ const Race = require('./assets/driver-race.js');
 const sample=path.join(__dirname,'docs/tyro-AI.kartai.json');
 
 function read(file){
-  if (fs.statSync(file).size>Drivers.fileLimit) throw Error('车手文件不能超过 1 MiB');
+  if (fs.statSync(file).size>Drivers.fileLimit) throw Error('Driver files cannot exceed 1 MiB. / 车手文件不能超过 1 MiB');
   return Drivers.parse(fs.readFileSync(file,'utf8'),path.basename(file));
 }
 
 function evaluate(sim,driver,mode) {
-  if (!Drivers.supports(driver,sim)) throw Error('车手不支持赛道 '+sim.id);
+  if (!Drivers.supports(driver,sim)) throw Error('Unsupported circuit / 车手不支持赛道 '+sim.id);
   if (mode==='check') return {valid:true};
   if (mode==='solo') return Race.create(sim,[driver],false).advance(14400).results[0];
   if (mode==='vs') {
@@ -24,14 +24,14 @@ function evaluate(sim,driver,mode) {
       return {seat,winner,results};
     })};
   }
-  throw Error('可选模式为 solo、check 或 vs');
+  throw Error('Choose solo, check or vs. / 可选模式为 solo、check 或 vs');
 }
 
 function main([file=sample,track,mode='solo',...extra]) {
-  if (extra.length) throw Error('用法：node evaluate.js "车手文件" [赛道] [评测模式]');
+  if (extra.length) throw Error('Usage: node evaluate.js "driver file" [track] [mode] / 用法：node evaluate.js "车手文件" [赛道] [评测模式]');
   const driver=read(file);
   if (track===undefined) track=String(driver.tracks[0].id);
-  if (!/^(all|[0-3])$/.test(track)) throw Error('赛道编号可选 0 至 3，或 all');
+  if (!/^(all|[0-3])$/.test(track)) throw Error('Choose 0 through 3 or all. / 赛道编号可选 0 至 3，或 all');
   const ids=track==='all' ? driver.tracks.map(t=>t.id) : [Number(track)];
   for (const id of ids) {
     const sim=Sim.forTrack(id);
@@ -41,4 +41,4 @@ function main([file=sample,track,mode='solo',...extra]) {
 }
 
 try { main(process.argv.slice(2)); }
-catch (err) { console.error(err.message); process.exitCode=1; }
+catch (err) { console.error(err.englishMessage ? err.englishMessage+' / '+err.message : err.message); process.exitCode=1; }

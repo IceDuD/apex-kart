@@ -151,13 +151,15 @@ test('offline launch, language switches and every local script, style and circui
     assert.equal(sw.fetched.length,new Set(sw.fetched).size);
     assert.ok(!sw.fetched.some(url=>/board-store|server\.js|\/info|\/api\/|login|callback/.test(url)));
     sw.disableNetwork();
-    for(const route of ['','?launch=app','index.html?lang=zh&setup=solo','?setup=trial&lang=en']){
+    assert.equal(sw.request('?lang=unknown','navigate'),undefined);
+    const locales=['zh-Hans','zh-Hant','en','ja','ko','es','pt-BR','auto'];
+    for(const route of ['',...locales.map(tag=>'?launch=app&lang='+tag),'?launch=app','index.html?lang=zh&setup=solo','?setup=trial&lang=en']){
       const response=await sw.request(route,'navigate');
       assert.equal(await response.text(),page)
     }
     const urls=[...page.matchAll(/(?:href|src)="(?:\.\/)?(assets\/[^"]+)"/g)].map(m=>m[1]);
     for(const url of new Set([...urls,'assets/canyon.webp','assets/alpine.webp','assets/neon.webp',
-      'docs/APEX-KART-Driver-v0.2.md','assets/APEX-KART-Driver-Kit.zip','assets/apple-touch-icon.png','assets/icon-192.png','assets/icon-512.png','manifest.webmanifest'])){
+      'docs/APEX-KART-Driver-v0.2.md','docs/APEX-KART-Driver-v0.2.en.md','assets/APEX-KART-Driver-Kit.zip','assets/apple-touch-icon.png','assets/icon-192.png','assets/icon-512.png','manifest.webmanifest'])){
       const response=await sw.request(url);
       assert.equal(response?.status,200,url);
       assert.deepEqual(Buffer.from(await response.arrayBuffer()),fs.readFileSync(path.join(root,url.split('?')[0])))

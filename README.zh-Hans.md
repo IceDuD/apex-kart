@@ -1,4 +1,4 @@
-<p align="center"><a href="./README.md">English</a> &nbsp;·&nbsp; <strong>简体中文</strong></p>
+<p align="center"><a href="./README.md">English</a> &nbsp;·&nbsp; <strong>简体中文</strong> &nbsp;·&nbsp; <a href="./README.zh-Hant.md">繁體中文</a> &nbsp;·&nbsp; <a href="./README.ja.md">日本語</a> &nbsp;·&nbsp; <a href="./README.ko.md">한국어</a> &nbsp;·&nbsp; <a href="./README.es.md">Español</a> &nbsp;·&nbsp; <a href="./README.pt-BR.md">Português</a></p>
 
 <a href="https://icedud.github.io/apex-kart/"><img src="./docs/media/social-preview.jpg" width="100%" alt="APEX KART · 红蓝双车在海岸追逐"></a>
 
@@ -30,6 +30,8 @@
 - [**人机对战**](https://icedud.github.io/apex-kart/?setup=solo)　在四条赛道上漂移蓄气，选择出弯就喷，或攒两格超级氮气。每条赛道战胜极限 AI 后，解锁该图的觉悟。
 - [**单人计时**](https://icedud.github.io/apex-kart/?setup=trial)　追自己的最快影子，或从好友榜挑战对方的走线。赛后分析能带你回到最吃亏的分段，反复练习。
 
+点击地球图标可选七种语言。选择「跟随系统」后，游戏会按设备的语言偏好显示。同一房间里，你和好友可以各用各的语言。
+
 在回放里切换五种机位，慢放一次贴身超车。你可以分享影子文件，或在支持的浏览器上导出比赛视频。
 
 ## 从输入到冲线
@@ -57,4 +59,4 @@ npm test
 
 欢迎分享游戏官网。项目代码公开可读，供个人非商业试玩和好友私下开房使用。修改、再分发、公开部署或商用需另行授权，详见[试玩许可](./LICENSE.md)。
 
-<p align="center"><sub>© 2026 IceDuD &nbsp;·&nbsp; <a href="https://github.com/peers/peerjs/blob/master/LICENSE">PeerJS 1.5.5</a> &nbsp;·&nbsp; <a href="./LICENSE.md">Playtest License</a></sub></p>
+<p align="center"><sub>© 2026 IceDuD &nbsp;·&nbsp; <a href="https://github.com/peers/peerjs/blob/master/LICENSE">PeerJS 1.5.5</a> &nbsp;·&nbsp; <a href="./CONTRIBUTING.md">参与贡献</a> &nbsp;·&nbsp; <a href="./LICENSE.md">Playtest License</a></sub></p>

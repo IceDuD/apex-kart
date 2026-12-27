@@ -270,7 +270,7 @@ globalThis.RaceTiming={Clock,time,short,gap,best,colors,EXTREME,AWAKENING,awaken
       const totals = node(panel,'div','raTotals');
       const label = node(totals,'div');
       node(label,'b','',count?T('累计分段差距','Sector gaps'):T('分段练习','Sector practice'));
-      if(count)node(label,'span','',T('共同完成 '+count+' 圈',count+(count===1?' shared lap':' shared laps')));
+      if(count)node(label,'span','',count===1?T('共同完成 1 圈','1 shared lap'):T('共同完成 {n} 圈','{n} shared laps',{n:count}));
       const max = Math.max(1,...sectors.map(Math.abs));
       sectors.forEach((d,j) => {
         const item = node(totals,onPractice?'button':'div',tone(d));

@@ -1,10 +1,12 @@
 # APEX KART · AI 车手文件规范
 
+**简体中文** · [English](APEX-KART-Driver-v0.2.en.md)
+
 **桌面网页版 0.2　/　2026.12.27　/　文件格式 version 1**
 
 > 训练方法自选。交付一个能根据实时赛况做决定的车手文件。比赛由同一台模拟器执行，两名车手使用相同的物理规则。
 >
-> 在电脑上打开 [APEX KART 官网](https://icedud.github.io/apex-kart/?lang=zh#start)，进入「准备发车 → 排行榜 → AI 车手」，点「导入车手」载入策略文件。手机和平板可以选车、切换赛道和观看比赛。
+> 在电脑上打开 [APEX KART 官网](https://icedud.github.io/apex-kart/#start)，进入「准备发车 → 排行榜 → AI 车手」，点「导入车手」载入策略文件。手机和平板可以选车、切换赛道和观看比赛。
 
 ## 01　第一次参赛
 

@@ -79,10 +79,10 @@ const watchdog=setTimeout(()=>{console.error('Timed out');process.exit(1)},10000
 (async()=>{
   const lan=boot({}),pub=boot({PUBLIC_ORIGIN:origin+'/'}),prod=boot({NODE_ENV:'production'});
   assert.throws(()=>boot({PUBLIC_ORIGIN:origin+'/wrong-path'}));
-  const files=['index.html','manifest.webmanifest','sw.js','docs/APEX-KART-Driver-v0.2.md',...[
+  const files=['index.html','manifest.webmanifest','sw.js','docs/APEX-KART-Driver-v0.2.md','docs/APEX-KART-Driver-v0.2.en.md',...[
     'drivers.js','driver-grid.js','driver-race.js','driver-league.js','driver-board.js','driver-board.css','driver-brands.css','APEX-KART-Driver-Kit.zip',
     'pwa.js','app-nav.js','pwa.css','launch.css','launch.js','launch-art.js','launch-sound.js','launch-flyby.wav','apple-touch-icon.png','icon-192.png','icon-512.png',
-    'mark.svg','style.css','story.css','story.js','sprint.webp','sprint-tall.webp','race.css','app.js','lang.js','peer.js','match.js','netplay.js','bindings.js','touch-layout.js','touch.js','touch.css','island.js','karts.js','render.js',
+    'mark.svg','style.css','story.css','story.js','sprint.webp','sprint-tall.webp','race.css','app.js','locale.js','locale.css','i18n/site.js','i18n/race.js','i18n/boards.js','i18n/controls.js','lang.js','peer.js','match.js','netplay.js','bindings.js','touch-layout.js','touch.js','touch.css','island.js','karts.js','render.js',
     'rivals.js','road.js','sim.js','sound.js','timing.js','worlds.js','alpine.webp','canyon.webp',
     'circuit.webp','coast.webp','dusk.webp','neon.webp','sunset.webp','phone-zh.webp','phone-en.webp','exhibition.js','duel.js','duel.webp','grid.webp',
     'tape.js','review.js','review.css','portable.js','friends.js','board.js','board.css'

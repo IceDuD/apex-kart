@@ -1,0 +1,77 @@
+/* Keep the underlying scene visible. Labels appear together in the chosen language. */
+html.language-pending body > :not(#kartLaunch){visibility:hidden}
+#languages{
+ width:min(380px,92vw);max-height:calc(100dvh - 34px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+ border:1px solid #ffffff97;border-radius:26px;color:#141722;background:#f9fafc;
+ padding:16px 14px 14px;box-shadow:0 30px 95px #030e2a45;overflow:auto;overscroll-behavior:contain
+}
+#languages[open]{animation:languageOpen .26s cubic-bezier(.2,.78,.24,1) both}
+@keyframes languageOpen{from{opacity:0;transform:translateY(10px) scale(.975)}to{opacity:1;transform:none}}
+#languages h2{font:600 20px/36px system-ui,sans-serif;text-align:start;margin:0 50px 12px 12px;letter-spacing:-.02em}
+#languages .close{top:14px;right:16px}
+.localeList{display:grid;gap:3px}
+#languages .localeList button{
+ display:flex;align-items:center;gap:8px;border-radius:14px;text-align:start;
+ min-width:0;min-height:46px;padding:8px 14px;color:inherit;font-size:16px;font-weight:500
+}
+.localeList small{font-size:12px;opacity:.74}
+#languages button[data-locale=auto]{grid-column:1/-1;border-bottom:1px solid #1420440c}
+#languages .localeList button[aria-pressed=true]{background:#e1eeff;color:#065dbb}
+#languages [aria-pressed=true]:after{
+ content:"";margin-left:auto;flex:none;width:14px;height:8px;margin-top:-4px;transform:rotate(-45deg);
+ border-left:2px solid currentColor;border-bottom:2px solid currentColor
+}
+@media(hover:hover){#languages .localeList button:hover{background:#eaf0f9}}
+@media(max-height:550px) and (min-width:510px){
+ #languages{width:min(520px,92vw);padding:10px 13px}
+ #languages .localeList{grid-template-columns:1fr 1fr}
+ #languages .localeList button{min-height:40px;font-size:15px}
+ #languages h2{margin-bottom:5px}
+ #languages .close{top:9px}
+}
+@media(prefers-reduced-motion:reduce){#languages[open]{animation:none}}
+@media(max-width:760px),(max-height:560px){
+ .nav .langToggle .ico,#lobby .langToggle .ico{display:block;width:19px;height:19px}
+ .langToggle span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .nav .langToggle,#lobby .langToggle{min-width:36px}
+}
+html:lang(ko){word-break:keep-all;overflow-wrap:anywhere}
+html:lang(ja) :is(.levels button,.routePicker button,.modes button){line-break:strict;white-space:normal}
+html:not(:lang(zh)) :is(.levels button,.routePicker button,.modes button){overflow-wrap:anywhere;min-width:0;line-height:1.14}
+html:is(:lang(es),:lang(pt),:lang(ja),:lang(ko)) .levels{grid-template-columns:repeat(5,minmax(0,1fr))}
+html:is(:lang(es),:lang(pt)) .levels{grid-template-columns:.95fr .62fr 1.25fr 1fr 1.18fr}
+@media(max-width:880px),(max-height:540px){
+ html:not(:lang(zh)) #lobby :is(.levels button,.routePicker button,.modes button){font-size:clamp(10px,1.56vw,12px);padding-inline:2px}
+ html:not(:lang(zh)) #lobby .levels button{white-space:normal}
+ html:not(:lang(zh)) #lobby .action{font-size:15px}
+}
+@media(max-width:520px){
+ html:not(:lang(zh)) #lobby .modes button{font-size:12px}
+ html:not(:lang(zh)) #lobby .levels button{font-size:clamp(10px,2.7vw,12px)}
+}
+
+/* Local system fonts only. Use the script's preferred glyph shapes. */
+:lang(zh-Hans) body,button:lang(zh-Hans){--locale-font:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC"}
+:lang(zh-Hant) body,button:lang(zh-Hant){--locale-font:"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC"}
+:lang(ja) body,button:lang(ja){--locale-font:"Hiragino Sans","Yu Gothic UI","Meiryo","Noto Sans CJK JP"}
+:lang(ko) body,button:lang(ko){--locale-font:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans CJK KR"}
+body,#languages .localeList button,#languages h2{
+ font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",var(--locale-font,system-ui),sans-serif
+}
+html:is(:lang(ja),:lang(ko)) main h2{line-height:1.18;letter-spacing:-.035em}
+html:is(:lang(es),:lang(pt)) #appDock button{font-size:10px;min-width:52px}
+html:is(:lang(es),:lang(pt)) main h2{line-height:1.09;text-wrap:balance}
+html:is(:lang(es),:lang(pt)) .nav .launch{white-space:nowrap}
+html:is(:lang(es),:lang(pt)) .nav nav{gap:clamp(11px,1.6vw,27px)}
+@media(max-height:540px) and (orientation:landscape){
+ html:is(:lang(es),:lang(pt),:lang(ja),:lang(ko)){--title:clamp(24px,min(4.2vw,8.2svh),39px);--type:clamp(12px,min(1.8vw,3.85svh),16px)}
+}
+
+html:is(:lang(ja),:lang(ko),:lang(es),:lang(pt)) .kartPad button[data-key] span{
+ font-family:system-ui,var(--locale-font,sans-serif),sans-serif;
+ font-size:clamp(9px,calc(var(--pad-d)*.163),17px)
+}
+html:lang(es) .kartPad button[data-key=drift] span{font-size:clamp(9px,calc(var(--pad-d)*.15),16px)}
+html:lang(es) .phoneKeys{grid-template-columns:1fr 1.22fr .88fr 1fr 1fr}
+html:is(:lang(es),:lang(pt)) .phoneKeys button{white-space:nowrap}
+@media(max-width:620px){html:is(:lang(es),:lang(pt)) .phoneKeys button{font-size:11px}}

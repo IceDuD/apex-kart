@@ -8,6 +8,18 @@ globalThis.kartT = s=>s;
 let now = 0;
 globalThis.performance = {now(){return now}};
 require('../assets/peer');
+test('local WebRTC failures and a full room use the same locale-neutral error format as LAN',async()=>{
+ for(const code of ['WEBRTC_REQUIRED','ROOM_FULL','DIRECT_FAILED']){
+  const peer=new KartPeer(),link=new EventEmitter(),received=[];
+  peer.onmessage=e=>received.push(JSON.parse(e.data));
+  await Promise.resolve();
+  if(code==='WEBRTC_REQUIRED')await peer.init({type:'join',code:'123456'});
+  else if(code==='DIRECT_FAILED')peer.listen(null);
+  else{peer.listen(link);link.emit('data',JSON.stringify({type:'full'}))}
+  assert.deepEqual(received,[{type:'error',code,message:code}]);
+  assert.equal(peer.readyState,3)
+ }
+});
 let match;
 globalThis.KartMatch = class {
   constructor(track,emit){this.emit=emit;this.track=track;this.packets=[];match=this}

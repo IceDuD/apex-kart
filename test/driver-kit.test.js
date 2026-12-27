@@ -14,8 +14,8 @@ test('the driver ZIP has the four current road tables, one sample and no officia
   const zip=fs.readFileSync(destination);
   const expected=contents();
   assert.deepEqual([...expected.keys()].sort(),[
-    'LICENSE.md','README.md','assets/driver-race.js','assets/drivers.js','assets/sim.js','assets/tape.js',
-    'docs/APEX-KART-Driver-v0.2.md','docs/tyro-AI.kartai.json','evaluate.js',
+    'LICENSE.md','README.en.md','README.md','assets/driver-race.js','assets/drivers.js','assets/sim.js','assets/tape.js',
+    'docs/APEX-KART-Driver-v0.2.en.md','docs/APEX-KART-Driver-v0.2.md','docs/tyro-AI.kartai.json','evaluate.js',
     'tracks/0.json','tracks/1.json','tracks/2.json','tracks/3.json'
   ]);
   const end=zip.length-22;
@@ -55,6 +55,33 @@ test('the driver ZIP has the four current road tables, one sample and no officia
   }
   assert.equal(offset,end);
   assert.equal(expected.size,0);
+});
+
+test('both kit languages link to the matching spec and document the same driver and rules',()=>{
+  const files=contents(),sample=JSON.parse(files.get('docs/tyro-AI.kartai.json'));
+  for(const suffix of ['','.en']){
+    const other=suffix?'':'.en';
+    const readme='README'+suffix+'.md',spec='docs/APEX-KART-Driver-v0.2'+suffix+'.md';
+    const guide=files.get(readme),rules=files.get(spec);
+    assert.ok(guide.includes('](README'+other+'.md)'));
+    assert.ok(guide.includes(']('+spec+')'));
+    assert.ok(rules.includes('](APEX-KART-Driver-v0.2'+other+'.md)'));
+    for(const file of [readme,spec]){
+      const md=files.get(file);
+      assert.ok(md.includes('](https://icedud.github.io/apex-kart/#start)'));
+      assert.doesNotMatch(md,/[?&]lang=/);
+      for(const [,href] of md.matchAll(/\]\(([^)]+)\)/g)){
+        if(href.startsWith('https://')) continue;
+        assert.ok(files.has(path.posix.join(path.posix.dirname(file),href)),file+' → '+href);
+      }
+    }
+    assert.deepEqual(JSON.parse(rules.split('```json')[1].split('```')[0]),sample);
+    assert.ok(rules.includes('`'+Sim.rules+'`'));
+    for(const {id,recordId} of sample.tracks){
+      assert.ok(guide.includes('](tracks/'+id+'.json)'));
+      assert.ok(rules.includes('| '+id+' | `"'+recordId+'"` |'));
+    }
+  }
 });
 
 test('the offline kit validates, times and races a supplied driver without modifying its strategy',t=>{

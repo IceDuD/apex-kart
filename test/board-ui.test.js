@@ -57,15 +57,15 @@ function browser(data = new Map(), navigator = {}) {
   for (const [,id] of html.matchAll(/id="(leaderboard|board[A-Z]\w*)"/g))
     body.append(Object.assign(new Element('div'),{id}));
   const context=vm.createContext({
-    navigator,Sim,KartTape:Tape,RaceTiming:{time:x=>String(x),best:()=>null},kartT:zh=>zh,
+    navigator:{language:'zh-CN',...navigator},Sim,KartTape:Tape,RaceTiming:{time:x=>String(x),best:()=>null},
     TextEncoder,performance,requestAnimationFrame:fn=>setImmediate(fn),
     localStorage:{get length(){return data.size},key:i=>Array.from(data.keys())[i],getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)},
-    location:{protocol:'file:',hostname:''},document:{body,getElementById:byId,
+    location:{protocol:'file:',hostname:'',href:'file:///index.html'},document:{body,documentElement:{},getElementById:byId,
       createElement:t=>new Element(t),createElementNS:(_,t)=>new Element(t)},
-    Option:Element,Blob,URL:{createObjectURL:b=>b},setTimeout(){}
+    Option:Element,Blob,URL:class extends URL { static createObjectURL(b){return b} },setTimeout(){}
   });
   context.window=context;
-  for (const name of ['portable','friends','drivers','driver-race','driver-league','driver-grid','driver-board','board']) {
+  for (const name of ['locale','i18n/boards','portable','friends','drivers','driver-race','driver-league','driver-grid','driver-board','board']) {
     const file=require.resolve('../assets/'+name+'.js');
     vm.runInContext(fs.readFileSync(file,'utf8'),context,{filename:file});
   }
@@ -182,6 +182,28 @@ test('mirror races work from both pickers, expose the rules and keep player and 
     resume();
     assert.deepEqual(ui.data,previous);
     assert.equal(getRate(),'100%');
+  }
+});
+
+test('driver import errors localize the kit diagnostics and preserve names and field paths',async()=>{
+  const driver={...require('../docs/tyro-AI.kartai.json'),name:'雪-GPT 6.3 Astra',author:'雪',model:'GPT 6.3 Astra'};
+  const name=driver.name+'.kartai.json';
+  for(const [language,tab] of [['zh-TW','AI 車手'],['ja','AI ドライバー'],['ko','AI 드라이버'],['es','Pilotos IA'],['pt-BR','Pilotos IA']]){
+    const ui=browser(new Map(),{language});
+    await ui.board.show(Sim,'race');
+    await ui.button(tab).click();
+    const spec=language.startsWith('zh')?'APEX-KART-Driver-v0.2.md':'APEX-KART-Driver-v0.2.en.md';
+    assert.equal(ui.byId('driverSpec').download,spec);
+    assert.equal(ui.byId('driverSpec').href,'docs/'+spec);
+    const input=ui.byId('driverFile');
+    input.files=[['other.json',driver],[name,{...driver,name:'wrong'}],[name,{...driver,tracks:[]}]]
+      .map(([file,doc])=>Object.assign(new Blob([JSON.stringify(doc)]),{name:file}));
+    await input.onchange();
+    const errors=ui.byClass('aiStatus').textContent;
+    assert.doesNotMatch(errors,/Expected |Name the file |请将文件命名|车手名应为|应有 |\{\w+\}/);
+    assert.ok(errors.split('\n').some(line=>line.includes('other.json')&&line.includes(name)));
+    assert.match(errors,/name · .*雪-GPT 6\.3 Astra/);
+    assert.match(errors,/tracks · .*1–4.*0/);
   }
 });
 

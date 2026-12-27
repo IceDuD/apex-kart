@@ -24,16 +24,15 @@
   if(!button)return;
   if(!Context||!window.kartIgnitionSound){button.hidden=true;return}
   const key='apex.introMuted';
-  let ctx,buffer,voice,pass,clip,ticket=0,muted=false,language=navigator.language;
+  let ctx,buffer,voice,pass,clip,ticket=0,muted=false;
   try{
    muted=localStorage.getItem(key)==='1';
-   language=localStorage.getItem('apex.lang')||language
   }catch{}
   function reflect(){
    button.querySelector('use').setAttribute('href',voice?'#sound':'#silent');
    button.setAttribute('aria-pressed',String(!!voice));
-   button.setAttribute('aria-label',/^zh/i.test(language)?
-    (voice?'关闭开屏音效':'开启开屏音效'):(voice?'Mute intro':'Unmute intro'))
+   const t=window.kartT||((zh,en)=>/^zh/i.test(navigator.language)?zh:en);
+   button.setAttribute('aria-label',voice?t('关闭开屏音效','Mute intro'):t('开启开屏音效','Unmute intro'))
   }
   // Start the intro immediately. Schedule the recording on the same audio
   // clock even if decoding completes late or the viewer unmutes mid-pass.

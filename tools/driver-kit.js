@@ -37,8 +37,9 @@ function contents() {
     files.set(file,fs.readFileSync(path.join(root,src),'utf8').replace(/\r\n/g,'\n'));
   }
   // Explicit list only; do not include user imports, race logs or local config.
-  for (const file of ['README.md','evaluate.js']) include(file,'tools/driver-kit/'+file);
-  for (const file of ['LICENSE.md','docs/APEX-KART-Driver-v0.2.md','docs/tyro-AI.kartai.json']) include(file);
+  for (const file of ['README.md','README.en.md','evaluate.js']) include(file,'tools/driver-kit/'+file);
+  for (const file of ['LICENSE.md','docs/APEX-KART-Driver-v0.2.md','docs/APEX-KART-Driver-v0.2.en.md',
+    'docs/tyro-AI.kartai.json']) include(file);
   for (const name of ['sim','drivers','driver-race','tape']) include('assets/'+name+'.js');
   // Keep the race physics, including post-finish coasting, but do not
   // distribute the official opponent module or expose any bot selection.
