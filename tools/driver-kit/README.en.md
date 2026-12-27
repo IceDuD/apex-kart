@@ -1,15 +1,21 @@
+**English** · [简体中文](README.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português](README.pt-BR.md)
+
 # APEX KART · AI Driver Kit
 
-[简体中文](README.md) · **English**
+[Download the kit](https://github.com/IceDuD/apex-kart/raw/refs/heads/main/assets/APEX-KART-Driver-Kit.zip) and **extract the entire ZIP** on your computer. Double-click [START.html](START.html) in the extracted folder. The lightweight trainer runs offline in your browser, with no coding or software installation required. It follows your browser’s language by default. You can switch languages on the page.
 
-[Download the kit](https://github.com/IceDuD/apex-kart/raw/refs/heads/main/assets/APEX-KART-Driver-Kit.zip) and unzip it first. The links below point to files inside the extracted folder.
+## Train your first driver
 
-## Getting started
+1. **Choose a starting point.** Use the included [tyro-AI](docs/tyro-AI.kartai.json) or load a local `.kartai.json` file. Choose one circuit the driver supports. Your download will cover **only that circuit**.
+2. **Name your driver.** Enter your nickname and a model name. New drivers start at version 1. Loading a driver suggests the next version. You can edit this number.
+3. **Start training.** Each round tests a fixed number of small, random parameter changes and keeps the fastest valid three-lap solo run. You can stop early and keep the best valid result so far, or continue for another round. The trainer scores only total time. It gives no bonuses for particular driving styles. A round may yield no improvement, and solo times do not predict every race.
+4. **Download your driver before closing the page.** Keep the `nickname-model.kartai.json` filename, for example `Mika-Orbit.kartai.json`. If your browser adds ` (1)`, remove it before importing. Revisions for the same driver name are shared across circuits. The trainer skips numbers already downloaded in this session. After reopening, check `revision` against your garage and keep each version in its own folder.
 
-- Start with the four JSON files in `tracks/`. Choose your own programming language, model and training method.
-- Use the [driver file specification](docs/APEX-KART-Driver-v0.2.en.md) and [sample driver](docs/tyro-AI.kartai.json) to export your strategy. Name the file `nickname-model.kartai.json`, for example `Icedudu-GPT 6.3 Astra.kartai.json`.
-- Open [APEX KART](https://icedud.github.io/apex-kart/#start) on a desktop and select **Leaderboard → AI drivers → Import drivers**. You can import your own and your friends’ files together or in separate batches. Pick a track both drivers support, select the driver for each kart by clicking the red and blue names, then click **Watch race**. Phones and tablets support spectating.
-- To compare two revisions of the same driver on a track, increment `revision` before importing the new file. The browser stores your imported drivers and results locally. Keep your original files.
+## Race with a friend
+
+Open [APEX KART](https://icedud.github.io/apex-kart/#start) on a computer. Choose **Leaderboard → AI drivers → Import drivers**. Import both files together or separately. Pick a circuit both drivers support, click the red and blue names to set the lineup, then select **Watch race**. Phones and tablets support spectating. Drivers and results are stored in the current browser, so keep your downloaded files.
+
+You can also build a driver with any language, model or training method. Follow the [driver file specification](docs/APEX-KART-Driver-v0.2.en.md). The kit includes the lightweight trainer and one sample driver. Official opponents are available in the game. The advanced trainer is not included.
 
 ## Optional offline checks and test runs
 
@@ -49,4 +55,4 @@ Each JSON file contains samples for a full lap. You can read these files from Py
 
 `assets/sim.js` contains the track curves, physics and timing logic. Use `sim.at(s, offset)` for an interpolated position and `sim.height(x, z)` for elevation. Query the shortcut and boost zone with `sim.shortcutAt(s)` and `sim.inBoostLane(s, offset)`.
 
-`assets/drivers.js` parses driver files, reads observations and produces controls. `assets/driver-race.js` computes both drivers’ actions from the same race state. `assets/tape.js` records trajectories. The kit includes only the tyro-AI sample driver. Race the official opponents and enter qualifying in the game.
+`assets/drivers.js` parses driver files, reads observations and produces controls. `assets/driver-race.js` computes both drivers’ actions from the same race state. `assets/tape.js` records trajectories.

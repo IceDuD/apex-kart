@@ -1,6 +1,6 @@
 # APEX KART · Android 体验版
 
-[下载 ApexKart-Mobile.apk](https://github.com/IceDuD/apex-kart/raw/refs/heads/feature/mobile-controls/downloads/ApexKart-Mobile.apk) · 0.2.1 · Android 8.0 及以上
+[下载 ApexKart-Mobile.apk](https://github.com/IceDuD/apex-kart/raw/refs/heads/feature/mobile-controls/downloads/ApexKart-Mobile.apk) · 0.2.2 · Android 8.0 及以上
 
 点击首页或发车大厅的地球图标，可切换七种语言。选择「跟随系统」后，下次启动将自动匹配设备偏好。
 
@@ -10,7 +10,7 @@
 
 在赛后分析中选择分段反复练习，或从排行榜挑战好友的单圈、三圈影子。双方更新后，联机房主可以直接在成绩页换图再战。
 
-在「对战榜」或「计时榜」点「导入文件」，可同时选择多份榜单和影子文件，预览后确认导入。同一玩家在同一赛道和模式下的成绩用 `#01`、`#02` 等序号区分。点昵称即可单独导出或删除一条成绩及其回放。
+在「对战榜」或「计时榜」点「导入文件」，可同时选择多份榜单和影子文件，预览后确认导入。同一玩家在同一赛道和模式下的成绩用 `#01`、`#02` 等序号区分。点昵称即可单独导出或删除一条成绩及其回放。战胜觉悟 AI 的新成绩以淡紫色显示。0811 在蔚蓝海岸的首胜纪录附有奖杯，可以回放和挑战，也是唯一不能删除的成绩。
 
 冷启动时，五盏起跑灯依次亮起，引擎声和赛车掠过的音效随动画播放。轻点画面可跳过动画，点扬声器图标可切换静音。开屏结束后停在横屏首页顶部，点「进入游戏」打开发车大厅。
 
@@ -28,11 +28,11 @@ The app's edge shortcut opens the race lobby. The update button compares its emb
 
 Use JDK 17, Gradle 9.4.1, Android SDK 36 with Build Tools 36.0.0 and Node.js 22.6+. From the repository root run `gradle -p android assembleRelease`. The Gradle task bundles the web assets before packaging and writes the unsigned build to `android/build/outputs/apk/release/`.
 
-For in-place updates, keep the application ID and signing certificate unchanged and increment `versionCode` (8 for 0.2.1). Sign with the original external keystore using the SDK's `apksigner sign`. Run `apksigner verify --verbose --print-certs` on the signed APK and compare the certificate fingerprint below before distribution. Keep all keys and credentials outside this repository.
+For in-place updates, keep the application ID and signing certificate unchanged and increment `versionCode` (9 for 0.2.2). Sign with the original external keystore using the SDK's `apksigner sign`. Run `apksigner verify --verbose --print-certs` on the signed APK and compare the certificate fingerprint below before distribution. Keep all keys and credentials outside this repository.
 
 Run `node --test test/android.test.js` to check the web bundle and Android integration without the Android SDK. Run `node --test` and `node tools/verify.js` for the project checks.
 
-## 0.2.1 verification
+## 0.2.2 verification
 
-- APK SHA-256 `4d75eccd18cb903ff652fc38c9dd2a93e7265df46a9043557421039c45f87d8a`
+- APK SHA-256 `d50211a327091610d1c6fed79644ec296a996178a267805f417a160656135bbb`
 - Signing certificate SHA-256 `f5e27ef9e0fe9399cd678ad7101227a6796d19e01b7714c737da310d7fc72bc1`

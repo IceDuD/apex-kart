@@ -5,16 +5,18 @@ const fs=require('node:fs');
 const os=require('node:os');
 const path=require('node:path');
 const {spawnSync}=require('node:child_process');
+const vm=require('node:vm');
 const {crc32,inflateRawSync}=require('node:zlib');
 const {contents,destination}=require('../tools/driver-kit.js');
 const Sim=require('../assets/sim.js');
 
 // Verify the checked-in download, not an archive regenerated just for the test.
-test('the driver ZIP has the four current road tables, one sample and no official models or training tools',()=>{
+test('the driver ZIP contains four current road tables, the light trainer, one sample and no official opponents',()=>{
   const zip=fs.readFileSync(destination);
   const expected=contents();
   assert.deepEqual([...expected.keys()].sort(),[
-    'LICENSE.md','README.en.md','README.md','assets/driver-race.js','assets/drivers.js','assets/sim.js','assets/tape.js',
+    'LICENSE.md','README.en.md','README.es.md','README.ja.md','README.ko.md','README.md','README.pt-BR.md','README.zh-Hant.md',
+    'START.html','assets/driver-race.js','assets/drivers.js','assets/sim.js','assets/tape.js',
     'docs/APEX-KART-Driver-v0.2.en.md','docs/APEX-KART-Driver-v0.2.md','docs/tyro-AI.kartai.json','evaluate.js',
     'tracks/0.json','tracks/1.json','tracks/2.json','tracks/3.json'
   ]);
@@ -57,13 +59,28 @@ test('the driver ZIP has the four current road tables, one sample and no officia
   assert.equal(expected.size,0);
 });
 
-test('both kit languages link to the matching spec and document the same driver and rules',()=>{
+test('the seven localized guides and trainer use the same resources and link to the two driver specifications',()=>{
   const files=contents(),sample=JSON.parse(files.get('docs/tyro-AI.kartai.json'));
-  for(const suffix of ['','.en']){
-    const other=suffix?'':'.en';
-    const readme='README'+suffix+'.md',spec='docs/APEX-KART-Driver-v0.2'+suffix+'.md';
+  const html=files.get('START.html');
+  assert.doesNotMatch(html,/<script[^>]+src=|fetch\(|XMLHttpRequest|WebSocket|Astra|evolve\.cjs/i);
+  const resources=JSON.parse(html.match(/<script id="data"[^>]*>([\s\S]*?)<\/script>/)[1]);
+  assert.deepEqual(resources.sample,sample);
+  const locales=['en','zh-Hans','zh-Hant','ja','ko','es','pt-BR'];
+  const readmeFor=code=>code==='zh-Hans'?'README.md':'README.'+code+'.md';
+  for(const code of locales){
+    const suffix=code.startsWith('zh-')?'':'.en',other=suffix?'':'.en';
+    const readme=readmeFor(code),spec='docs/APEX-KART-Driver-v0.2'+suffix+'.md';
     const guide=files.get(readme),rules=files.get(spec);
-    assert.ok(guide.includes('](README'+other+'.md)'));
+    assert.ok(guide.includes('](START.html)'));
+    for (const alt of locales) if (alt!==code) assert.ok(guide.includes(']('+readmeFor(alt)+')'));
+    const dict=resources.strings[code];
+    assert.deepEqual(Object.keys(dict).sort(),Object.keys(resources.strings.en).sort());
+    assert.equal(dict.tracks.length,4);
+    for(const [key,v] of Object.entries(dict)){
+      if (key==='tracks') continue;
+      assert.ok(v.trim().length>0);
+      assert.deepEqual(v.match(/\{\w+\}/g),resources.strings.en[key].match(/\{\w+\}/g));
+    }
     assert.ok(guide.includes(']('+spec+')'));
     assert.ok(rules.includes('](APEX-KART-Driver-v0.2'+other+'.md)'));
     for(const file of [readme,spec]){
@@ -82,6 +99,30 @@ test('both kit languages link to the matching spec and document the same driver 
       assert.ok(rules.includes('| '+id+' | `"'+recordId+'"` |'));
     }
   }
+});
+
+test('the bundled trainer keeps the fastest valid solo finish and exports a game-compatible driver',()=>{
+  const files=contents(), html=files.get('START.html');
+  const runtime=html.match(/<script id="runtime">([\s\S]*?)<\/script>/)[1];
+  const scope={structuredClone,TextEncoder};
+  vm.runInNewContext(runtime,scope);
+  assert.equal(scope.Sim.bot,undefined);
+  const D=require('../assets/drivers.js'),Race=require('../assets/driver-race.js');
+  const input=JSON.parse(files.get('docs/tyro-AI.kartai.json'));
+  input.tracks=input.tracks.slice(0,1);
+  const before=JSON.stringify(input);
+  let seed=1234, last, best;
+  scope.KartLite.run(input,data=>{
+    if (data.driver) best=data.driver;
+    if (last) assert.ok(data.ms<=last.ms);
+    last=data;
+  },()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296));
+  assert.equal(last.index,scope.KartLite.attempts);
+  assert.equal(JSON.stringify(input),before);
+  assert.ok(last.ms>0&&last.ms<84873);
+  const saved=D.parse(JSON.stringify(best),D.filename(best));
+  assert.equal(Race.create(Sim.forTrack(0),[saved],false).advance(14400).results[0].totalMs,last.ms);
+  assert.equal(D.supports(saved,Sim.forTrack(1)),false);
 });
 
 test('the offline kit validates, times and races a supplied driver without modifying its strategy',t=>{

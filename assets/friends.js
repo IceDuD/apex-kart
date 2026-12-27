@@ -10,6 +10,21 @@
   // without a schema migration or a rewrite of the film store.
   const id = r => Portable.group(r)+'/'+r.timeMs+(r.seq>1?'/'+r.seq:'');
   const watermark='!retired';
+  // This exhibition belongs to the game, never to a local account. Merge it
+  // before sorting/pagination without reserving a player's #01 or disk quota.
+  const firstId='!0811-first-win';
+  let featured;
+  function firstWin() {
+    const win=globalThis.KartFirstWin;
+    if (!win) return;
+    if (!featured) {
+      try {
+        const [row]=Portable.read(win.text,win.name);
+        featured={...metadata(row),id:firstId,seq:0};
+      } catch { return; } // Ignore an incompatible recording after a rules change.
+    }
+    return featured;
+  }
   const fail = code => { throw Error(code); };
   const writes = action => action==='commit'||action==='remove';
   function changes({added,improved,attached,skipped,record,rows}) {
@@ -35,6 +50,7 @@
   function metadata(row) {
     const {name,track,mode,source,timeMs} = row;
     const out = {id:id(row),name,track,mode,source,timeMs,seq:row.seq??1,bytes:row.ghost?.length || 0};
+    if (row.awakeningWin) out.awakeningWin=true;
     if (mode === 'race') out.lapsMs = row.lapsMs;
     return out;
   }
@@ -199,18 +215,43 @@
         return {...row,rank,hasGhost:bytes>0};
       });
   }
-  async function plan(incoming) {
-    return access('plan',incoming);
+  const matches=(row,win)=>row.bytes===win.bytes && Portable.resultKey(row)===Portable.resultKey(win);
+  async function isCopy(row,win) {
+    return matches(row,win) && await access('replay',row.id)===globalThis.KartFirstWin.text;
   }
-  async function commit(incoming) {
-    return access('commit',incoming);
+  async function scoresWithWin() {
+    const scores=await access('scores'), win=firstWin();
+    if (!win) return scores;
+    // The original, or an earlier export, might already be on the device.
+    // A tie and even identical splits do not prove it is the same recording.
+    for (let i=scores.length-1;i>=0;i--) {
+      if (matches(scores[i],win) && await isCopy(scores[i],win)) scores.splice(i,1);
+    }
+    return [...scores,win];
   }
+  async function merge(action,incoming) {
+    const win=firstWin();
+    if (!win) return access(action,incoming);
+    const rows=incoming.filter(row=>row.ghost!==globalThis.KartFirstWin.text ||
+      Portable.resultKey(row)!==Portable.resultKey(win));
+    const result=rows.length?await access(action,rows):{added:0,improved:0,attached:0,skipped:0};
+    result.skipped+=incoming.length-rows.length;
+    if (incoming.length===1 && incoming[0].track===win.track && incoming[0].mode===win.mode) {
+      const board=ranks(await scoresWithWin(),win.track,win.mode);
+      const record=board.find(r=>r.id===(result.record?.id??firstId));
+      return Object.defineProperty({...result},'record',{value:record??result.record});
+    }
+    return result;
+  }
+  const plan=incoming=>merge('plan',incoming);
+  const commit=incoming=>merge('commit',incoming);
   async function list(track,mode,offset=0,limit=50) {
-    const rows = ranks(await access('scores'),track,mode);
+    const scores=track===0 && mode==='race'?await scoresWithWin():await access('scores');
+    const rows = ranks(scores,track,mode);
     return {rows:rows.slice(offset,offset+limit),total:rows.length,leaderMs:rows[0]?.timeMs??null};
   }
   async function profile(name) {
-    const scores = await access('scores');
+    const scores = await scoresWithWin();
     const who = Portable.fold(name);
     const records=[];
     for(let track=0;track<4;track++) for(const mode of ['race','trial']){
@@ -220,6 +261,7 @@
     return {name:records[0].name,records};
   }
   async function replay(id) {
+    if (id===firstId && firstWin()) return globalThis.KartFirstWin.text;
     const text = await access('replay',id);
     if (!text) fail('missing');
     return text;
@@ -227,7 +269,16 @@
   async function exportAll() {
     return Portable.encode(await access('export'));
   }
-  const api = {plan,commit,list,profile,replay,exportAll,remove:id=>access('remove',id)};
+  async function remove(id) {
+    if (id===firstId) fail('missing');
+    const win=firstWin();
+    if (win && typeof id==='string' && id.startsWith(Portable.group(win)+'/')) {
+      const row=(await access('scores')).find(r=>r.id===id);
+      if (row && await isCopy(row,win)) fail('missing');
+    }
+    return access('remove',id);
+  }
+  const api = {plan,commit,list,profile,replay,exportAll,remove};
   if (node) module.exports = api;
   else globalThis.KartFriends = api;
 })();

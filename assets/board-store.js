@@ -8,7 +8,7 @@ const {pipeline} = require('node:stream/promises');
 const {createHash, randomBytes, randomUUID} = require('node:crypto');
 const Sim = require('./sim.js');
 const Tape = require('./tape.js');
-const {rowLimit,replayLimit} = require('./portable.js');
+const {rowLimit,replayLimit,read:readPortable,wonFilm} = require('./portable.js');
 
 class RequestError extends Error {
   constructor(status, code) { super(code); this.status = status; }
@@ -47,6 +47,7 @@ function replayText(sim, record, ghost) {
   if (race) {
     // Playback may continue well after the uploader crossed the line.
     const driver = film.state.cars[film.player];
+    if (!wonFilm(film)) delete record.awakeningWin;
     if (!Number.isFinite(driver?.finish) || millis(driver.finish) !== record.timeMs ||
         !sameLaps(record.lapsMs,driver.lapTimes.map(millis))) reject(400,'ghost');
   } else if (film.mode !== 'trial' || millis(film.duration) !== record.timeMs) reject(400,'ghost');
@@ -65,6 +66,7 @@ function entryData(body) {
   const validTime = ms => Number.isInteger(ms) && ms >= minimum && ms <= 86400000;
   if (!validTime(timeMs)) reject(400);
   const record = {rules,track,mode,source,timeMs};
+  if (source==='solo' && body.awakeningWin===true) record.awakeningWin=true;
   if (mode === 'race') {
     // Round each lap and the finish independently. Three rounded laps
     // can differ from the rounded finish by a single millisecond.
@@ -72,7 +74,8 @@ function entryData(body) {
         Math.abs(lapsMs.reduce((sum,t)=>sum+t,0)-timeMs) > 1) reject(400);
     record.lapsMs = lapsMs;
   }
-  return {...record,text:ghost == null ? null : replayText(sim,record,ghost)};
+  const text=ghost == null ? null : replayText(sim,record,ghost);
+  return {...record,text};
 }
 
 // Keep the public shape explicit. Equal milliseconds share a place.
@@ -80,10 +83,11 @@ function ranked(laps,track,mode) {
   let previous, rank;
   return laps.filter(row => active(row) && row.track === track && row.mode === mode)
     .sort((a,b) => a.timeMs - b.timeMs)
-    .map(({id,name,seq,timeMs,source,bytes,lapsMs},i) => {
+    .map(({id,name,seq,timeMs,source,bytes,lapsMs,awakeningWin},i) => {
       if (timeMs !== previous) rank = i + 1;
       previous = timeMs;
       const result = {id,name,seq,timeMs,source,hasGhost:bytes > 0,rank,track,mode};
+      if (awakeningWin) result.awakeningWin=true;
       if (mode === 'race') result.lapsMs = lapsMs;
       return result;
     });
@@ -100,10 +104,24 @@ async function replaceFile(file, data) {
   }
 }
 
-function createStore(directory, root) {
+function createStore(directory, root, firstWin) {
   const dir = path.resolve(directory || path.join(os.homedir(),'.apex-kart'));
   const file = path.join(dir,'board-v1.json');
   const replay = id => path.join(dir,'lap-' + id + '.json');
+  // This virtual entry participates in ranking but owns no account, serial,
+  // disk space or archive slot. Only the host can supply the original film.
+  const [film] = firstWin ? readPortable(firstWin.text,firstWin.name) : [];
+  const first = film && {...film,id:'!0811-first-win',seq:0,rules:Sim.rules,
+    bytes:Buffer.byteLength(film.ghost),filmHash:digest(film.ghost)};
+  const matchesScore = r => first && r.name === first.name && r.track === first.track &&
+    r.mode === first.mode && r.source === first.source && r.timeMs === first.timeMs &&
+    sameLaps(r.lapsMs,first.lapsMs);
+  const isCopy = r => first && r.filmHash === first.filmHash && active(r) && matchesScore(r);
+  function standings(laps,track,mode) {
+    if (first && track === first.track && mode === first.mode)
+      laps = [first,...laps.filter(r=>!isCopy(r))];
+    return ranked(laps,track,mode);
+  }
   // Exports hold references to immutable replay files, not their contents.
   // A new PB can replace an entry while a slow download is still in flight.
   const pinned = new Map();
@@ -136,6 +154,14 @@ function createStore(directory, root) {
         const seqs = owner.seqs ??= {}, scope = group(row);
         row.seq ??= (seqs[scope] ?? 0) + 1;
         seqs[scope] = Math.max(seqs[scope] ?? 0,row.seq);
+        // Older boards stored canonical films without a digest. Do not infer
+        // identity from a tied time or a missing file.
+        if (!row.filmHash && matchesScore(row) && row.bytes === first.bytes) {
+          const text = await fs.readFile(replay(row.id),'utf8').catch(err=>{
+            if (err.code !== 'ENOENT') throw err;
+          });
+          if (text === first.ghost) row.filmHash = first.filmHash;
+        }
       }
       cache = data;
     } catch (err) {
@@ -176,9 +202,10 @@ function createStore(directory, root) {
       const player = data.players.find(p => p.key === key);
       if (!player) reject(401,'auth');
       if (typeof id !== 'string' || !id) reject(400);
+      if (id === first?.id) reject(403,'auth');
       const row = data.laps.find(r => active(r) && r.id === id);
       if (!row) reject(404,'missing');
-      if (row.name !== player.name) reject(403,'auth');
+      if (row.name !== player.name || isCopy(row)) reject(403,'auth');
       await commit({...data,laps:data.laps.filter(r => r !== row)});
       await retire(row);
       return {ok:true};
@@ -193,9 +220,10 @@ function createStore(directory, root) {
       if (typeof keepAll !== 'boolean') reject(400);
       const {text,...lap} = entryData(body);
       const {track,mode,timeMs} = lap;
-      const own = data.laps.filter(r => active(r) && r.name === name && r.track === track && r.mode === mode);
+      const result = (status,row) => ({status,record:standings(cache.laps,track,mode).find(r => r.id === row.id)});
+      if (matchesScore({...lap,name}) && text === first.ghost) return result('skipped',first);
+      const own = data.laps.filter(r => active(r) && r.name === name && r.track === track && r.mode === mode && !isCopy(r));
       const previous = own.reduce((best,r) => !best || r.timeMs < best.timeMs ? r : best,null);
-      const result = (status,row) => ({status,record:ranked(cache.laps,track,mode).find(r => r.id === row.id)});
       const matching = own.filter(r => r.timeMs === timeMs && r.source === lap.source &&
         (mode === 'trial' || sameLaps(r.lapsMs,lap.lapsMs)));
       const attach = text && matching.find(r => !r.bytes);
@@ -245,7 +273,7 @@ function createStore(directory, root) {
   async function archive(res) {
     await load();
     if (downloads >= 4) reject(429,'limit');
-    const rows = cache.laps.filter(active);
+    const rows = cache.laps.filter(r=>active(r) && !isCopy(r));
     downloads++;
     for (const row of rows) if (row.bytes) {
       const pin = pinned.get(row.id) || {count:0,retired:false};
@@ -259,6 +287,7 @@ function createStore(directory, root) {
       for (const [i,row] of rows.entries()) {
         const {name,seq,track,mode,source,timeMs} = row;
         const record = {name,seq,track,mode,source,timeMs};
+        if (row.awakeningWin) record.awakeningWin=true;
         if (mode === 'race') record.lapsMs = row.lapsMs;
         if (row.bytes) {
           record.ghost = await fs.readFile(replay(row.id),'utf8');
@@ -289,21 +318,23 @@ function createStore(directory, root) {
       const limit = Number(params.get('limit') ?? 50), offset = Number(params.get('offset') ?? 0);
       if (!/^[0-3]$/.test(id) || !modeOK(mode) || !Number.isInteger(limit) || limit < 1 ||
           limit > 100 || !Number.isSafeInteger(offset) || offset < 0) reject(400);
-      const rows = ranked(laps,Number(id),mode);
+      const rows = standings(laps,Number(id),mode);
       return {rows:rows.slice(offset,offset+limit),total:rows.length,leaderMs:rows[0]?.timeMs??null};
     }
     if (route === '/api/player') {
       const wanted = fold(nickname(params.get('name')));
-      const player = players.find(p => fold(p.name) === wanted);
+      const player = players.find(p => fold(p.name) === wanted) ||
+        (first && fold(first.name) === wanted && first);
       if (!player) reject(404,'missing');
       const name = player.name;
       // Rank each track and mode once, even for a player with many results.
       const records = [];
       for (const track of [0,1,2,3]) for (const mode of ['race','trial'])
-        for (const row of ranked(laps,track,mode)) if (row.name === name) records.push(row);
+        for (const row of standings(laps,track,mode)) if (row.name === name) records.push(row);
       return {name,records};
     }
     const id = params.get('id');
+    if (first && id === first.id) return {ghost:first.ghost};
     const row = laps.find(r => active(r) && r.id === id && r.bytes > 0);
     if (!row) reject(404,'missing');
     try { return {ghost:await fs.readFile(replay(row.id),'utf8')}; }
@@ -332,8 +363,8 @@ async function parseBody(req, max) {
   return body;
 }
 
-module.exports = function createBoard({directory, root, allowedOrigin}) {
-  const store = createStore(directory,root);
+module.exports = function createBoard({directory, root, allowedOrigin, firstWin}) {
+  const store = createStore(directory,root,firstWin);
   const clients = new Map();
   function quota(ip, type) {
     const now = Date.now();

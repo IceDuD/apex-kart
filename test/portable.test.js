@@ -33,6 +33,18 @@ function duel() {
 const trial = timeTrial(), race = duel();
 const withoutReplay = ({ghost,...score}) => score;
 
+test('Awakening colour survives a solo win export, never a loss, multiplayer race, trial or fake protected ID',()=>{
+  const victory={...race,source:'solo',awakeningWin:true};
+  assert.deepEqual(Portable.read(Portable.encode([{...victory,id:'!0811-first-win'}])),[victory]);
+  assert.deepEqual(Portable.read(Portable.ghostFile(victory)),[victory]);
+  for(const entry of [race,trial])
+    assert.deepEqual(Portable.row({...entry,awakeningWin:true}),entry);
+  const loss={...JSON.parse(race.ghost),nickname:'Driver',source:'solo',player:0,awakeningWin:true};
+  const [row]=Portable.read(JSON.stringify(loss));
+  assert.equal(row.awakeningWin,undefined);
+  assert.equal(Portable.row({...row,awakeningWin:true}).awakeningWin,undefined);
+});
+
 test('a named trial file still opens in the original ghost reader', () => {
   const text = Portable.ghostFile(trial);
   assert.ok(/^[\x00-\x7f]+$/.test(text));

@@ -16,9 +16,11 @@ Só falta uma curva. Seu piloto vai defender o lado de dentro ou pegar o vácuo 
 
 <a href="https://icedud.github.io/apex-kart/?board=drivers&amp;track=3"><img src="./assets/duel.webp" width="100%" alt="Corrida na Cidade Neon · Escolha dois pilotos de IA"></a>
 
-1. **Estabeleça uma referência.** [Baixe o kit](https://github.com/IceDuD/apex-kart/raw/refs/heads/main/assets/APEX-KART-Driver-Kit.zip) e teste o [tyro-AI](./docs/tyro-AI.kartai.json) nas quatro pistas. O kit inclui os dados das pistas, o simulador, um validador e uma ferramenta para executar testes. Use suas próprias ferramentas de treinamento.
-2. **Treine seu piloto.** Defina regras, otimize parâmetros ou experimente o aprendizado por reforço. Exporte a política de pilotagem como `nickname-model.kartai.json` usando ramificações condicionais, controladores lineares ou pequenas redes neurais totalmente conectadas.
+1. **Abra o treinador.** [Baixe o kit](https://github.com/IceDuD/apex-kart/raw/refs/heads/main/assets/APEX-KART-Driver-Kit.zip) no computador, extraia todo o conteúdo do ZIP e clique duas vezes em `START.html`. O treinador funciona offline no navegador e está disponível em sete idiomas. Não é preciso programar nem instalar nada.
+2. **Treine seu piloto.** Escolha o [tyro-AI](./docs/tyro-AI.kartai.json) ou seu próprio piloto. Digite seu apelido e o nome do modelo, escolha uma pista e inicie o treino. O treinador compara apenas o tempo total de três voltas sem adversários. O arquivo `apelido-modelo.kartai.json` exportado vale só para a pista escolhida.
 3. **Enfrente a IA de um amigo.** Em um único computador, abra [Ranking → Pilotos IA](https://icedud.github.io/apex-kart/?board=drivers&track=3). Importe os dois arquivos juntos ou separadamente. O jogo procura uma pista em comum. Aumente o valor de `revision` para colocar duas versões do seu piloto frente a frente.
+
+Você também pode usar suas próprias ferramentas de treino. O kit inclui os dados das quatro pistas, o simulador e um script opcional em Node.js para validar arquivos e fazer testes.
 
 A física é a mesma para os dois karts. As **Exibições** permitem duelos espelho sem alterar os pontos nem a taxa de vitórias. Ao selecionar **Classificar**, seu piloto faz três voltas sozinho e depois disputa dez corridas contra os cinco níveis oficiais de IA, uma de cada posição de largada por nível. Os duelos espelho nunca entram no cálculo da taxa de vitórias.
 

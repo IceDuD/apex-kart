@@ -16,9 +16,11 @@
 
 <a href="https://icedud.github.io/apex-kart/?board=drivers&amp;track=3"><img src="./assets/duel.webp" width="100%" alt="霓虹夜城实机画面 · 点击选择两位 AI 车手"></a>
 
-1. **试跑**　[下载开发包](https://github.com/IceDuD/apex-kart/raw/refs/heads/main/assets/APEX-KART-Driver-Kit.zip)，用 [tyro-AI](./docs/tyro-AI.kartai.json) 熟悉四条赛道、模拟器和计时规则。包内提供校验和试跑脚本，训练工具由你选择。
-2. **训练**　手写规则、搜索参数或用强化学习都可以。把策略导出为 `昵称-模型.kartai.json`，支持条件分支、线性控制器和小型全连接网络。
+1. **打开训练器**　在电脑上[下载开发包](https://github.com/IceDuD/apex-kart/raw/refs/heads/main/assets/APEX-KART-Driver-Kit.zip)，完整解压后双击 `START.html`。训练器支持七种语言，在浏览器里离线运行，无需安装或写代码。
+2. **训练车手**　用 [tyro-AI](./docs/tyro-AI.kartai.json) 或自己的车手起步。填好昵称和模型名，选一条赛道开始训练。训练器只比较单跑三圈的总用时。导出的 `昵称-模型.kartai.json` 仅适用于所选赛道。
 3. **对决**　在同一台电脑的[排行榜 → AI 车手](https://icedud.github.io/apex-kart/?board=drivers&track=3)导入你和好友的文件。可以分次导入，系统会找出两人都能跑的赛道。提高 `revision`，就能比较新旧跑法。
+
+也可以使用自己的训练工具。开发包提供四条赛道的数据、模拟器和可选的 Node.js 校验与试跑脚本。
 
 两车使用相同的物理规则。**自由对决**允许同一车手分饰红蓝两方，不影响积分和胜率。**积分赛**先单跑三圈，再与五档官方 AI 交换发车位，共跑十场对战。同车手对战不计胜率。
 

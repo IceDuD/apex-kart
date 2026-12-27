@@ -130,7 +130,7 @@ PeerJS Cloud 负责交换连接信息，随后双方通过 WebRTC 传输比赛�
 
 **自由对决**可以选同一位车手跑红蓝两车，不影响积分和胜率。想测实力，点「参加积分赛」，先单跑三圈，再与五档官方 AI 分别交换发车位对战，共跑十场。
 
-开发包里有四条赛道、模拟器和示例车手，训练方法由你决定。文件按「昵称-模型」命名，例如 `Icedudu-GPT 6.3 Astra.kartai.json`。手机和平板可以选车、换赛道和切换观战视角，导入和下载请用电脑。
+在电脑上解压开发包，双击 `START.html`，选一条赛道即可离线训练并下载车手。也可以自选训练工具。文件按「昵称-模型」命名，例如 `Icedudu-GPT 6.3 Astra.kartai.json`。手机和平板可以选车、换赛道和切换观战视角，导入和下载请用电脑。
 
 [下载车手开发包](https://github.com/IceDuD/apex-kart/raw/refs/heads/main/assets/APEX-KART-Driver-Kit.zip) · [查看文件规范](./APEX-KART-Driver-v0.2.md) · [查看 tyro-AI 示例](./tyro-AI.kartai.json)
 

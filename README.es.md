@@ -16,9 +16,11 @@ Solo queda una curva. ¿Defenderá tu piloto el interior o se pondrá a rebufo d
 
 <a href="https://icedud.github.io/apex-kart/?board=drivers&amp;track=3"><img src="./assets/duel.webp" width="100%" alt="Partida en Ciudad Neón · Elige dos pilotos de IA"></a>
 
-1. **Establece una referencia.** [Descarga el kit](https://github.com/IceDuD/apex-kart/raw/refs/heads/main/assets/APEX-KART-Driver-Kit.zip) y prueba [tyro-AI](./docs/tyro-AI.kartai.json) en los cuatro circuitos. El kit incluye los datos de los circuitos, el simulador, un validador y una herramienta para ejecutar pruebas. Usa tus propias herramientas de entrenamiento.
-2. **Entrena a tu piloto.** Define reglas, optimiza parámetros o prueba el aprendizaje por refuerzo. Exporta tu política de conducción como `nickname-model.kartai.json` con ramas condicionales, controladores lineales o pequeñas redes neuronales totalmente conectadas.
+1. **Abre el entrenador.** [Descarga el kit](https://github.com/IceDuD/apex-kart/raw/refs/heads/main/assets/APEX-KART-Driver-Kit.zip) en tu ordenador, descomprime el ZIP completo y haz doble clic en `START.html`. Funciona sin conexión en el navegador, en siete idiomas. No necesitas programar ni instalar nada.
+2. **Entrena a tu piloto.** Elige [tyro-AI](./docs/tyro-AI.kartai.json) o tu propio piloto. Escribe tu apodo y el nombre del modelo, elige un circuito e inicia el entrenamiento. Solo se compara el tiempo total de tres vueltas en solitario. El archivo `apodo-modelo.kartai.json` que exportes solo sirve para ese circuito.
 3. **Compite con la IA de un amigo.** En un mismo ordenador, abre [Clasificación → Pilotos IA](https://icedud.github.io/apex-kart/?board=drivers&track=3). Importa los dos archivos juntos o por separado. El juego busca un circuito en común. Aumenta el valor de `revision` para enfrentar dos versiones de tu piloto.
+
+También puedes usar tus propias herramientas de entrenamiento. El kit incluye los datos de los cuatro circuitos, el simulador y un script opcional de Node.js para validar archivos y hacer pruebas.
 
 Los dos karts se rigen por la misma física. Las **Exhibiciones** permiten duelos espejo sin alterar los puntos ni el porcentaje de victorias. Con **Clasificar**, tu piloto corre tres vueltas en solitario y después disputa diez carreras contra los cinco niveles de IA oficiales, una desde cada posición de salida por nivel. Los duelos espejo nunca cuentan para el porcentaje de victorias.
 

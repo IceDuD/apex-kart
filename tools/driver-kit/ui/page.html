@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; worker-src blob:; img-src data:; base-uri 'none'; form-action 'none'">
+<title>APEX KART</title>
+<style>/* STYLE */</style>
+</head>
+<body hidden>
+<svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+  <symbol id="upload" viewBox="0 0 24 24"><path d="M5 15v5h14v-5M12 15V3m-5 5 5-5 5 5"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M4 16v5h16v-5M12 3v12m-5-5 5 5 5-5"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></symbol>
+  <symbol id="cross" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+</svg>
+<header><nav>
+  <div class="brand"><span class="stripes"></span>APEX KART</div>
+  <button id="help"><svg aria-hidden="true"><use href="#book"/></svg><span data-i="help"></span></button>
+  <label class="language"><svg aria-hidden="true"><use href="#globe"/></svg><span id="langName" aria-hidden="true"></span><svg class="chevron" aria-hidden="true"><use href="#down"/></svg><select id="language"></select></label>
+</nav></header>
+<main>
+  <div class="heading"><h1 data-i="title"></h1><p data-i="intro"></p></div>
+  <div class="studio">
+    <section class="setup">
+      <h2 data-i="setup"></h2>
+      <div class="fields">
+        <label class="wide"><span data-i="author"></span><input id="author" autocomplete="off" spellcheck="false" dir="auto"></label>
+        <label><span data-i="model"></span><input id="model" value="AI" autocomplete="off" spellcheck="false" dir="auto"></label>
+        <label><span data-i="revision"></span><input id="revision" inputmode="numeric" value="1" autocomplete="off"></label>
+        <div class="wide"><div class="row"><span data-i="source"></span><button id="reset" class="link" data-i="sample" hidden></button></div>
+          <div class="source"><bdi id="name"></bdi><button id="open" class="link"><svg aria-hidden="true"><use href="#upload"/></svg><span data-i="import"></span></button></div>
+          <input type="file" id="file" accept=".json,.kartai.json,application/json" hidden>
+        </div>
+        <label class="wide"><span data-i="circuit"></span>
+          <span class="select"><select id="track"></select><svg class="chevron" aria-hidden="true"><use href="#down"/></svg></span>
+        </label>
+      </div>
+      <p id="problem" role="alert" hidden></p>
+      <button id="go" class="major"><i aria-hidden="true"></i><span id="action"></span></button>
+    </section>
+    <section class="results">
+      <div class="circuit">
+        <div class="row"><div class="badge"><i></i><span id="state" role="status"></span></div><span id="distance"></span></div>
+        <svg class="map" viewBox="0 0 400 200" aria-hidden="true">
+          <g fill="none" stroke-linejoin="round" stroke-linecap="round">
+            <path id="base" stroke="#000831" stroke-width="12" transform="translate(0 5)" opacity=".55"/>
+            <path id="line" stroke="white" stroke-width="7"/>
+            <path id="trace" stroke="var(--accent)" stroke-width="7" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+          </g>
+          <circle id="pin" r="7" fill="var(--accent)" stroke="#122052" stroke-width="3"/>
+        </svg>
+        <div class="row"><h2 id="trackName"></h2><span data-i="laps"></span></div>
+      </div>
+      <div class="timing">
+        <div class="times">
+          <div><div data-i="initial"></div><strong id="initial"></strong></div>
+          <div><div data-i="best"></div><strong id="best"></strong></div>
+        </div>
+        <div class="row attempts"><label data-i="progress" for="bar"></label><span id="count"></span></div>
+        <progress id="bar" value="0"></progress>
+        <div class="note" id="note" role="status"></div>
+        <button class="major" id="save" disabled><svg aria-hidden="true"><use href="#download"/></svg><span data-i="save"></span></button>
+      </div>
+    </section>
+  </div>
+  <div id="after" hidden><div><strong role="status" data-i="saved"></strong><p data-i="next"></p></div><a class="link" id="game" target="_blank" rel="noopener noreferrer"><span data-i="game"></span><svg aria-hidden="true"><use href="#arrow"/></svg></a></div>
+  <footer><svg aria-hidden="true"><use href="#lock"/></svg><span data-i="local"></span></footer>
+</main>
+<dialog id="guide" aria-labelledby="guideTitle">
+  <div class="row"><h2 id="guideTitle" data-i="help"></h2><button id="close" autofocus><svg aria-hidden="true"><use href="#cross"/></svg></button></div>
+  <ol><li data-i="guide1"></li><li data-i="guide2"></li><li data-i="guide3"></li></ol>
+  <p data-i="guide4"></p>
+</dialog>
+<script id="runtime">/* SIMULATOR */</script>
+<script id="data" type="application/json">/* RESOURCES */</script>
+<script>/* UI */</script>
+</body>
+</html>

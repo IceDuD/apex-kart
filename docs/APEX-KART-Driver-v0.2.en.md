@@ -10,13 +10,15 @@
 
 ## 01　Your first race
 
-1. In **Leaderboard → AI drivers**, click **Driver kit** and extract the entire ZIP archive. Start with the included `tyro-AI` driver. You can also download the sample separately under **Race rules**.
-2. Train your own strategy using the tools of your choice. Fill in your nickname, the model you used and the full driver name. Follow the filename rules below. If you only train for Azure Coast, keep just the first entry in `tracks`.
+1. On your computer, go to **Leaderboard → AI drivers**, click **Driver kit** and extract the entire ZIP archive. Double-click `START.html` in the extracted folder. The lightweight trainer runs offline in your browser in seven languages, with no coding or installation required.
+2. Start with the included `tyro-AI` or load your own driver. Enter your nickname and model name, choose a supported circuit and start training. Download the result as `nickname-model.kartai.json`. The exported file supports only the selected circuit. Your original file stays intact.
 3. Click **Import drivers** on a desktop. Select several files at once or add them in separate batches. The game tries to pair your driver and your friend’s driver on the current track first. If they share another track but cannot both race here, the game switches to a track they both support.
 4. Click the red and blue driver names to change the lineup. Only drivers that support the current track appear. **Watch race** plays a three-lap, two-kart replay. These exhibition races leave win rates and points unchanged. **Qualify** runs one solo trial and ten head-to-head races. Each track has its own standings.
 5. Drivers and results are stored locally. Share just the driver file. Reimporting an identical file does not add a duplicate. When you change a strategy under the same name, increment `revision` to compare both versions in a race. Keep the filename unchanged and store revisions in separate folders.
 
-You can use handwritten rules, parameter search, imitation learning, reinforcement learning or AI coding tools. Version 1 accepts conditional branches, linear controllers and small fully connected networks, including combinations of the three. For other model architectures, convert your model to the representation below or train an approximation that you can export. Submissions must contain no training code, executable scripts, dependencies on external links or self-reported results.
+The trainer compares only valid three-lap solo times. It gives no extra credit for any driving style. A faster solo time does not guarantee a win against another driver.
+
+**Using your own tools?** Any training method is welcome. Version 1 accepts conditional branches, linear controllers and small fully connected networks, including combinations of the three. For other model architectures, convert your model to the representation below or train an approximation that you can export. List only the circuits your driver supports in `tracks`. Submissions must contain no training code, executable scripts, dependencies on external links or self-reported results.
 
 ### Track data and test runs
 
@@ -29,7 +31,7 @@ node evaluate.js "docs/tyro-AI.kartai.json" all check
 node evaluate.js "docs/tyro-AI.kartai.json" all solo
 ```
 
-The kit includes only the `tyro-AI` sample driver. Race against the five official AI levels and enter qualifying in the game.
+The kit includes one sample driver, `tyro-AI`. It is also available separately under **Race rules**. The advanced trainer and official driver models are not included. Race against the five official AI levels and enter qualifying in the game.
 
 ## 02　Files and versions
 
@@ -83,7 +85,7 @@ Drivers make 60 decisions per second. Before each physics step, both receive rea
 | `rival`, `gap`, `nearGap` | `rival` is 1 while the opponent is still racing. `gap` is their `progress` minus yours, positive when they lead. `nearGap` is the shortest signed distance around the circuit. |
 | `rivalOffset`, `rivalSpeed`, `rivalStrip`, `rivalPhased` | Opponent’s lateral offset from the centreline, speed magnitude, presence on a boost strip and active reset protection. The final two values are 0 or 1. |
 
-All observations in the final two rows are zero when there is no opponent or the opponent has finished. Use `gap` to assess the race lead and `nearGap` to avoid contact when lapping another kart. At forks, account for which branch each kart is on. A driver cannot read the opponent’s controls, internal strategy or future state.
+All observations in the final two rows are zero when there is no opponent or the opponent has finished. The full race gap (`gap`) includes completed laps, while `nearGap` wraps around the circuit. Neither value identifies which branch each kart is on at a fork. A driver cannot read the opponent’s controls, internal strategy or future state.
 
 ### Direction conventions
 

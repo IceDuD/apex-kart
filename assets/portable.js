@@ -40,6 +40,8 @@
     const valid = t => Number.isInteger(t) && t >= ms(sim.length/100) && t <= 86400000;
     if (!valid(timeMs)) fail();
     const result = {name:name(input.name),track,mode,source,timeMs};
+    // Cosmetic, self-reported difficulty. It never grants a protected ID.
+    if (source==='solo' && input.awakeningWin===true) result.awakeningWin=true;
     // Earlier files omit the number. Allocate it only in the destination
     // board, where we know which numbers are already in use.
     if (validSeq(input.seq)) result.seq = input.seq;
@@ -50,6 +52,11 @@
       result.lapsMs = lapsMs.slice();
     }
     return result;
+  }
+  function wonFilm(film) {
+    const driver=film.state.cars[film.player], rival=film.state.cars[1-film.player];
+    return Number.isFinite(driver.finish) && (rival.finish===null ||
+      driver.finish<rival.finish || (driver.finish===rival.finish && film.player===0));
   }
   function replay(sim,mode,text) {
     const race = mode === 'race';
@@ -67,7 +74,7 @@
     // The losing opponent can finish later or time out. Only the designated
     // driver's finish belongs on the board, never the ending timestamp.
     const driver = film.state.cars[film.player];
-    return {timeMs:ms(driver.finish),lapsMs:driver.lapTimes.map(ms),ghost:film.text};
+    return {timeMs:ms(driver.finish),lapsMs:driver.lapTimes.map(ms),ghost:film.text,won:wonFilm(film)};
   }
   function row(input) {
     const clean = score(input);
@@ -78,6 +85,7 @@
       // Large boards can contain hundreds of MiB of already canonical text.
       // Share the existing string after validation rather than retaining two.
       clean.ghost = clip.ghost === input.ghost ? input.ghost : clip.ghost;
+      if (!clip.won) delete clean.awakeningWin;
     }
     return clean;
   }
@@ -85,7 +93,7 @@
   function ghostFile(input) {
     const clean = row(input);
     if (!clean.ghost) fail('ghost');
-    const metadata = ascii(JSON.stringify({nickname:clean.name,source:clean.source,seq:clean.seq}));
+    const metadata = ascii(JSON.stringify({nickname:clean.name,source:clean.source,seq:clean.seq,awakeningWin:clean.awakeningWin}));
     const text = clean.ghost.slice(0,-1) + ',' + metadata.slice(1);
     if (text.length > (clean.mode === 'race' ? Tape.raceFileLimit : Tape.ghostFileLimit)) fail('limit');
     return text;
@@ -150,7 +158,7 @@
     const source = file.source === undefined ? (race ? 'solo' : 'trial') : file.source;
     const clip = replay(circuit(track),mode,ascii(text));
     const nick = file.nickname === undefined ? fallbackName : file.nickname;
-    return [{...score({name:nick,track,mode,source,seq:file.seq,...clip}),ghost:clip.ghost}];
+    return [{...score({name:nick,track,mode,source,seq:file.seq,...clip,awakeningWin:clip.won && file.awakeningWin}),ghost:clip.ghost}];
   }
 
   // Both arrays are already validated. Keep the first spelling of each
@@ -172,6 +180,8 @@
         if (!same.first.ghost) {
           record=same.first;
           record.ghost=r.ghost;
+          if (r.awakeningWin) record.awakeningWin=true;
+          else delete record.awakeningWin;
           same.clips.set(r.ghost,record);
           bytes+=r.ghost.length;
           return 'attached';
@@ -209,7 +219,7 @@
     if (incoming.length===1) Object.defineProperty(result,'record',{value:record});
     return result;
   }
-  const api = {name,fold,group,resultKey,row,read,encode,ghostFile,fileName,merge,fileLimit,replayLimit,rowLimit};
+  const api = {name,fold,group,resultKey,row,read,encode,ghostFile,fileName,merge,fileLimit,replayLimit,rowLimit,wonFilm};
   if (node) module.exports = api;
   else globalThis.KartPortable = api;
 })();

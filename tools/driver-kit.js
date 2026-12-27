@@ -8,6 +8,23 @@ const Sim = require('../assets/sim.js');
 const root = path.resolve(__dirname,'..');
 const destination = path.join(root,'assets/APEX-KART-Driver-Kit.zip');
 const names = ['蔚蓝海岸','赤岩峡谷','雪峰环线','霓虹夜城'];
+const locales = ['en','zh-Hans','zh-Hant','ja','ko','es','pt-BR'];
+const read = file => fs.readFileSync(path.join(root,file),'utf8').replace(/\r\n/g,'\n');
+
+// Inline only the same public runtime that ships in this archive. Opening
+// START.html from disk must not require a server or fetch local resources.
+function trainer(files) {
+  const ui = name => read('tools/driver-kit/ui/'+name);
+  const strings = Object.fromEntries(locales.map(code=>[code,JSON.parse(ui(code+'.json'))]));
+  const sample = JSON.parse(files.get('docs/tyro-AI.kartai.json'));
+  const scripts = ['sim','drivers','driver-race'].map(name=>files.get('assets/'+name+'.js'));
+  const runtime = [...scripts,ui('search.js')].join('\n');
+  const resources = JSON.stringify({sample,strings}).replaceAll('<','\\u003c');
+  return ui('page.html').replace('/* STYLE */',()=>ui('style.css'))
+    .replace('/* SIMULATOR */',()=>runtime)
+    .replace('/* RESOURCES */',()=>resources)
+    .replace('/* UI */',()=>ui('app.js'));
+}
 
 // Export every knot in the simulator's own road table. Each sample gives
 // the main carriageway and, within a fork, the extra channel and dividers.
@@ -34,10 +51,14 @@ function circuit(sim) {
 function contents() {
   const files = new Map();
   function include(file,src=file) {
-    files.set(file,fs.readFileSync(path.join(root,src),'utf8').replace(/\r\n/g,'\n'));
+    files.set(file,read(src));
   }
   // Explicit list only; do not include user imports, race logs or local config.
-  for (const file of ['README.md','README.en.md','evaluate.js']) include(file,'tools/driver-kit/'+file);
+  for (const code of locales) {
+    const file=code==='zh-Hans'?'README.md':'README.'+code+'.md';
+    include(file,'tools/driver-kit/'+file);
+  }
+  include('evaluate.js','tools/driver-kit/evaluate.js');
   for (const file of ['LICENSE.md','docs/APEX-KART-Driver-v0.2.md','docs/APEX-KART-Driver-v0.2.en.md',
     'docs/tyro-AI.kartai.json']) include(file);
   for (const name of ['sim','drivers','driver-race','tape']) include('assets/'+name+'.js');
@@ -53,6 +74,7 @@ function contents() {
     throw Error('Review simulator dependencies before distributing the kit.');
   files.set('assets/sim.js',physics);
   files.set('assets/driver-race.js',race);
+  files.set('START.html', trainer(files));
   for (const id of names.keys()) files.set('tracks/'+id+'.json',JSON.stringify(circuit(Sim.forTrack(id)))+'\n');
   return files;
 }
