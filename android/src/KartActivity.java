@@ -1,6 +1,7 @@
 package io.github.icedud.apexkart.mobile;
 
 import android.app.Activity;
+import android.content.ClipData;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -19,6 +20,7 @@ import java.io.InputStream;
 import java.net.URL;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import javax.net.ssl.HttpsURLConnection;
 
 // One local, secure WebView origin. No file:// URLs or JavaScript interfaces.
@@ -31,6 +33,7 @@ public final class KartActivity extends Activity {
     private static final int PICK = 101, SAVE = 102;
     private WebView game;
     private ValueCallback<Uri[]> picker;
+    private boolean pickerMultiple;
     private GameExport exports;
     private boolean pageReady;
     private String cutout = "apex-insets:0,0,0,0";
@@ -92,13 +95,16 @@ public final class KartActivity extends Activity {
         game.setWebViewClient(new LocalClient());
         game.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> cb, FileChooserParams params) {
-                if (picker != null || !isGame(Uri.parse(view.getUrl()))) return false;
+                String current = view.getUrl();
+                if (picker != null || current == null || !isGame(Uri.parse(current))) return false;
+                pickerMultiple = params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE;
                 picker = cb;
                 Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, pickerMultiple)
                     .setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES,
                         new String[]{"application/json", "text/plain", "application/octet-stream"});
                 try { startActivityForResult(pick, PICK); }
-                catch (RuntimeException e) { picker = null; cb.onReceiveValue(null); }
+                catch (RuntimeException e) { picker = null; pickerMultiple = false; cb.onReceiveValue(null); }
                 return true;
             }
         });
@@ -108,6 +114,32 @@ public final class KartActivity extends Activity {
     private static boolean isGame(Uri uri) {
         return "https".equals(uri.getScheme()) && HOST.equals(uri.getAuthority())
             && "/index.html".equals(uri.getPath());
+    }
+
+    private static boolean contentUri(Uri uri) {
+        return uri != null && "content".equals(uri.getScheme()) && uri.getAuthority() != null
+            && !uri.getAuthority().isEmpty();
+    }
+
+    private static Uri[] selectedFiles(Intent data, boolean multiple) {
+        // Some providers return the first item both in data and in ClipData.
+        // Reject a malformed batch instead of importing only part of it.
+        LinkedHashSet<Uri> files = new LinkedHashSet<>();
+        ClipData clip = data.getClipData();
+        if (clip != null) {
+            for (int i = 0; i < clip.getItemCount(); ++i) {
+                Uri uri = clip.getItemAt(i).getUri();
+                if (!contentUri(uri)) return null;
+                files.add(uri);
+            }
+        }
+        Uri single = data.getData();
+        if (single != null) {
+            if (!contentUri(single)) return null;
+            files.add(single);
+        }
+        if (files.isEmpty() || (!multiple && files.size() != 1)) return null;
+        return files.toArray(new Uri[0]);
     }
 
     private void sendInsets() {
@@ -237,12 +269,19 @@ public final class KartActivity extends Activity {
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
-        if (uri != null && !"content".equals(uri.getScheme())) uri = null;
+        boolean accepted = result == RESULT_OK && data != null;
         if (request == PICK && picker != null) {
-            picker.onReceiveValue(uri == null ? null : new Uri[]{uri});
+            ValueCallback<Uri[]> callback = picker;
+            boolean multiple = pickerMultiple;
             picker = null;
-        } else if (request == SAVE && exports != null) exports.picked(uri);
+            pickerMultiple = false;
+            String current = game.getUrl();
+            callback.onReceiveValue(accepted && current != null && isGame(Uri.parse(current))
+                ? selectedFiles(data, multiple) : null);
+        } else if (request == SAVE && exports != null) {
+            Uri uri = accepted ? data.getData() : null;
+            exports.picked(contentUri(uri) ? uri : null);
+        }
     }
     @Override public void onBackPressed() {
         game.evaluateJavascript("window.apexBack?.() === true", result -> {

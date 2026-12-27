@@ -109,7 +109,7 @@ Choose **Leaderboard** on the lobby’s circuit photo. Races rank three-lap tota
 
 - Save a result after a race or while paused in a time trial. On the local board, **Export all** bundles every circuit, both categories and any saved replays.
 - For a single race, open the replay and select the share icon next to the sound button. Export a ghost to share both karts (`.race.json`) or a single time trial lap (`.ghost.json`). The file name includes the driver’s nickname.
-- Choose **Import**, check the preview and confirm. Enter a name for older unsigned ghosts. The fastest result per driver, circuit and category wins. A tie can add a missing replay. Imports go to the local board only, leaving personal bests and shared rankings untouched. Export before clearing browser data.
+- Choose **Import**, check the preview and confirm. Enter a name for older unsigned ghosts. Each driver can keep multiple results per circuit and category, numbered #01, #02 and so on in submission order. Duplicates are skipped. A matching result can gain a missing replay. Select the driver’s name to export or delete individual results. Imports go to the local board only, leaving personal bests and shared rankings untouched. Export before clearing browser data.
 
 ### Share on a local network
 
@@ -117,7 +117,7 @@ One host starts the game server. Select **Copy link** on the shared board or sen
 
 1. **Races** ranks three-lap race times per circuit. Finish all three laps and select **Post race**. **Time trial** ranks single laps. Pause to **Post lap** and choose a valid lap. Both boards also let you post a local best.
 2. Claim a permanent nickname on the first post. Names are unique per server, case insensitive and 2–16 letters, digits, underscores or hyphens. The account key lives in this browser at this address. Clearing site data loses access. Other devices or addresses do not sign in automatically.
-3. You can include both karts’ paths and times from the start to the end of the race, including an unfinished run by a rival. The rival’s name and account stay private. Time trials can include a solo ghost. Each board keeps your best time. You can attach a replay to a matching result. A faster time replaces the previous result and replay.
+3. You can include both karts’ paths and times from the start to the end of the race, including an unfinished run by a rival. The rival’s name and account stay private. Time trials can include a solo ghost. You can keep multiple runs, each with its own replay. Select a driver’s name to export a single result. On a shared board you can only delete results you posted.
 4. Select a name or search for an exact nickname to see that driver's ranks and lap times. Watch replays with camera, speed and seek controls, then return to the same list.
 
 These are self-reported results between friends. The server checks basic timing bounds, rule versions and submitted trajectories. It cannot verify all driving inputs. Use a trusted host. See [DEPLOY.md](../DEPLOY.md) for storage and deployment.

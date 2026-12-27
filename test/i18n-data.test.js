@@ -112,6 +112,9 @@ test('an Alpine trial, friend ghost, nickname and touch layout survive a languag
   const file=first.KartPortable.ghostFile({name:nick,track:sim.id,mode:'trial',source:'trial',timeMs:ms,ghost});
   const rows=first.KartPortable.read(file);
   assert.equal((await first.KartFriends.commit(rows)).added,1);
+  const numbered=first.KartPortable.ghostFile({...rows[0],seq:1});
+  const slower={name:nick,track:sim.id,mode:'trial',source:'trial',timeMs:ms+1000};
+  assert.equal((await first.KartFriends.commit([slower])).record.seq,2);
   const board=await first.KartFriends.exportAll();
   const layout={auto:false,controls:{drift:{scale:112,angle:-15,x:0.81,y:0.74}}};
   assert.ok(first.TouchLayout.save(first.localStorage,layout));
@@ -120,14 +123,21 @@ test('an Alpine trial, friend ghost, nickname and touch layout survive a languag
     const {KartFriends:friends,KartPortable:portable,KartTape:tape}=page;
     assert.equal(JSON.stringify(page.RaceTiming.best(track.id)),JSON.stringify(pb),code);
     assert.equal(tape.exportGhost(track),ghost,code);
-    const {records:[row]}=await friends.profile(nick);
+    const {records}=await friends.profile(nick);
+    assert.deepEqual(Array.from(records,r=>[r.name,r.seq,r.timeMs,r.rank,r.hasGhost]),
+      [[nick,1,ms,1,true],[nick,2,ms+1000,2,false]],code);
+    const [row]=records;
     assert.equal(row.name,nick);
     assert.equal(row.timeMs,ms);
     assert.equal(row.rank,1);
     const replay=await friends.replay(row.id);
     assert.equal(Math.round(tape.readGhost(track,replay).duration*1000),ms);
-    assert.equal(portable.ghostFile(portable.read(board)[0]),file,code);
+    assert.equal(replay,rows[0].ghost,code);
+    const restored=portable.read(board);
+    assert.equal(portable.ghostFile(restored[0]),numbered,code);
+    assert.deepEqual({...restored[1]},{...slower,seq:2},code);
     assert.equal((await friends.commit(portable.read(file))).skipped,1);
+    assert.equal((await friends.commit(portable.read(numbered))).skipped,1);
     assert.equal(await friends.exportAll(),board,code);
     assert.deepEqual(JSON.parse(JSON.stringify(page.TouchLayout.load(page.localStorage))),layout);
   }

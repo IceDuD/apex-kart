@@ -307,7 +307,7 @@ html:lang(zh) #duelTitle em{white-space:nowrap}
 }
 .duelScoreTop,.duelRow,.duelDiff{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .duelScoreTop strong{font-size:clamp(18px,1.8vw,30px);letter-spacing:-.04em}
-.duelScoreTop span,.duelDiff{font-size:var(--small);color:#595e69}
+.duelScoreTop>span,.duelDiff{font-size:var(--small);color:#595e69}
 .duelLaps,.phoneKeys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#14182d0d;border-radius:34px;padding:4px}
 .duelLaps{margin:var(--space) 0 6px}
 .duelLaps button,.phoneKeys button{border-radius:26px;min-height:40px;font-size:var(--small);font-weight:550;color:#525667;line-height:1.23}
@@ -569,7 +569,7 @@ footer .githubStar:focus-visible{outline:2px solid white;outline-offset:4px}
  .duelRow{font-size:11px;gap:5px}
  .duelRow b{font-size:17px}
  .duelScoreTop strong{font-size:14px}
- .duelScoreTop span,.duelDiff{font-size:11px}
+ .duelScoreTop>span,.duelDiff{font-size:11px}
  .duelLaps,.phoneKeys{padding:2px}
  .duelLaps button,.phoneKeys button{font-size:11px}
  .duelScore,#timing .instrument{padding:12px}
@@ -602,3 +602,12 @@ footer .githubStar:focus-visible{outline:2px solid white;outline-offset:4px}
 @media(prefers-reduced-motion:reduce){
  html,html.appNav{scroll-behavior:auto}
 }
+
+#duelScoreTitle,#firstWinPlay{display:inline-flex;align-items:center;gap:.45em}
+#duelScoreTitle .ico{width:1.08em;height:1.08em;color:#b27313}
+#firstWinPlay{padding:.6em 1em;min-height:36px;background:#14151b;color:#fff;font-size:inherit;font-weight:600;border-radius:40px;transition:background .2s ease}
+#firstWinPlay .ico{width:.85em;height:.85em;flex:none}
+#firstWinPlay:hover{background:#343744}
+#firstWinStatus:not(:empty){margin-top:6px;font-size:12px;color:#535964}
+#duelGap{text-align:end}
+@media(max-height:440px) and (orientation:landscape){#firstWinPlay{min-height:30px;padding:.45em .8em}}

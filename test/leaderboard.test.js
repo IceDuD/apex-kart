@@ -110,7 +110,7 @@ test('fixed names are normalised and claimed atomically, not trusted from lap pa
   assert.equal(profile.body.records.length,1);
   assert.deepEqual(Object.keys(profile.body).sort(),['name','records']);
   assert.deepEqual(Object.keys(profile.body.records[0]).sort(),
-    ['hasGhost','id','lapsMs','mode','name','rank','source','timeMs','track']);
+    ['hasGhost','id','lapsMs','mode','name','rank','seq','source','timeMs','track']);
   assert.equal((await request('/api/player?name=Other')).status,404);
 });
 
@@ -144,7 +144,7 @@ test('one archive contains every track and mode, without account, server or reco
         {track,mode:'trial',source:'trial',timeMs:36000}
       ]) {
         assert.equal((await publish(token,data)).status,200);
-        records.push({name,...data});
+        records.push({name,seq:1,...data});
       }
     }
   }
@@ -176,6 +176,110 @@ test('lobbies share PBs, race and trial stay separate, tied times share ranks, a
   ]);
   assert.deepEqual(records[0].lapsMs,[23000,21000,20500]);
   assert.ok(!Object.hasOwn(records[1],'lapsMs'));
+});
+
+test('opted-in results have separate serials, shared ranks and authenticated single-row deletion', async t=>{
+  const dir = scratch(t), {request,register,publish} = host(dir);
+  const {token} = (await register('Runner')).body;
+  const other = (await register('Rival')).body.token;
+  const post = changes => publish(token,{keepAll:true,...changes});
+  assert.equal((await post({keepAll:'true'})).status,400);
+  const pair = await Promise.all([post({seq:32}),post({seq:42})]);
+  assert.deepEqual(pair.map(r=>r.body.status).sort(),['posted','skipped']);
+  const first = pair[0].body.record;
+  assert.deepEqual(first,pair[1].body.record);
+  assert.equal(first.seq,1);
+  assert.equal((await post({source:'online'})).body.record.seq,2);
+  assert.equal((await post(raceTimes(23000,21000,22000))).body.record.seq,3);
+  const slower = (await post(raceTimes(25000,22000,22000))).body.record;
+  assert.equal(slower.seq,4);
+  assert.equal((await publish(token,raceTimes(26000,22000,22000))).body.record.id,first.id);
+  assert.equal((await post({track:1,...raceTimes(30000,30000,30000)})).body.record.seq,1);
+  assert.equal((await post({mode:'trial',source:'trial',timeMs:22333})).body.record.seq,1);
+  assert.equal((await publish(other,{keepAll:true,...raceTimes(24500,21500,21500)})).body.record.seq,1);
+  const board = '/api/board?track=0&mode=race';
+  const {rows} = (await request(board)).body;
+  assert.deepEqual(rows.map(r=>[r.seq,r.rank]),[[1,1],[2,1],[3,1],[1,4],[4,5]]);
+  const {records} = (await request('/api/player?name=Runner')).body;
+  assert.deepEqual(records.map(r=>r.seq),[1,2,3,4,1,1]);
+  const archive = (await request('/api/board-export')).body;
+  assert.deepEqual(archive.records.map(r=>r.seq),[1,2,3,4,1,1,1]);
+  assert.deepEqual(Portable.read(JSON.stringify(archive)),archive.records);
+  const remove = '/api/remove', target = {id:slower.id};
+  assert.equal((await request(remove,target)).status,401);
+  assert.equal((await request(remove,target,'x'.repeat(43))).status,401);
+  assert.equal((await request(remove,target,other)).status,403);
+  assert.equal((await request(remove,{},token)).status,400);
+  assert.deepEqual((await request(remove,target,token)).body,{ok:true});
+  assert.equal((await request(remove,target,token)).status,404);
+  assert.deepEqual((await request(board)).body.rows,rows.slice(0,4));
+  for (const row of rows.slice(0,3)) await request(remove,{id:row.id},token);
+  const restarted = host(dir);
+  assert.equal((await restarted.request(board)).body.total,1);
+  assert.equal((await restarted.publish(token,{keepAll:true})).body.record.seq,5);
+  // An older client may improve again without removing explicitly retained rows.
+  assert.equal((await restarted.publish(token,raceTimes(23000,21000,21000))).body.status,'improved');
+  assert.equal((await restarted.request(board)).body.total,3);
+});
+
+test('reposting a legacy best in history mode protects it from later best-only uploads', async t=>{
+  const dir=scratch(t),first=host(dir);
+  const {token}=(await first.register('Ari')).body;
+  const before=(await first.publish(token,{})).body.record;
+  const retried=(await first.publish(token,{keepAll:true})).body;
+  assert.deepEqual(retried,{status:'skipped',record:before});
+  const legacy=host(dir);
+  const after=(await legacy.publish(token,raceTimes(22000,21000,21000))).body.record;
+  const {records}=(await legacy.request('/api/player?name=Ari')).body;
+  assert.deepEqual(records,[after,{...before,rank:2}]);
+});
+
+test('late attachment to a slower run and canonical replay retries preserve the same id and serial', async t=>{
+  const dir = scratch(t), {request,register,publish} = host(dir);
+  const {token} = (await register('Pilot')).body;
+  const state = Sim.create('trial'), tape = new Tape.Trial(Sim);
+  while (!state.cars[0].lapTimes.length && state.time < 100) {
+    Sim.step(state,[Sim.bot(state,0)]);
+    tape.record(state);
+  }
+  const ghost = tape.lastGhost(), timeMs = Math.round(state.cars[0].lapTimes[0]*1000);
+  const data = {mode:'trial',source:'trial',timeMs,keepAll:true};
+  const first = (await publish(token,data)).body.record;
+  await publish(token,{...data,timeMs:timeMs-1});
+  const {body} = await publish(token,{...data,ghost});
+  assert.equal(body.status,'attached');
+  assert.deepEqual(body.record,{...first,hasGhost:true,rank:2});
+  const clip = JSON.parse(ghost);
+  clip.notes = 'not part of the replay';
+  const retry = (await publish(token,{...data,ghost:JSON.stringify(clip)})).body;
+  assert.deepEqual(retry,{status:'skipped',record:body.record});
+  clip.frames[2][3] += 1; // A different heading, in milliradians.
+  const next = (await publish(token,{...data,ghost:JSON.stringify(clip)})).body;
+  assert.equal(next.status,'posted');
+  assert.equal(next.record.seq,3);
+  assert.notEqual(next.record.id,first.id);
+  assert.deepEqual((await request('/api/remove',{id:first.id},token)).body,{ok:true});
+  assert.equal((await request('/api/replay?id='+first.id)).status,404);
+  assert.ok(!fs.existsSync(path.join(dir,'lap-'+first.id+'.json')));
+  assert.equal((await request('/api/replay?id='+next.record.id)).status,200);
+  assert.deepEqual((await request('/api/board-export')).body.records.map(r=>r.seq),[2,3]);
+});
+
+test('a full board still permits retries and reclaiming space without recycling serials', async t=>{
+  const dir = scratch(t), first = host(dir);
+  const {token} = (await first.register('Runner')).body;
+  await first.publish(token,{keepAll:true});
+  const file = path.join(dir,'board-v1.json'), data = JSON.parse(fs.readFileSync(file,'utf8'));
+  data.laps = Array.from({length:Portable.rowLimit},(_,i)=>({
+    ...data.laps[0],id:'run-'+i,seq:i+1,...raceTimes(24000+i,21000,21000)
+  }));
+  fs.writeFileSync(file,JSON.stringify(data));
+  const {request,publish} = host(dir);
+  const add = () => publish(token,{keepAll:true,...raceTimes(23000,20000,20000)});
+  assert.equal((await add()).status,429);
+  assert.equal((await publish(token,{keepAll:true})).body.status,'skipped');
+  assert.equal((await request('/api/remove',{id:data.laps.at(-1).id},token)).status,200);
+  assert.equal((await add()).body.record.seq,Portable.rowLimit+1);
 });
 
 test('replays match their lap and circuit, can be attached later, and expire on a new PB', async t=>{
@@ -257,12 +361,12 @@ test('concurrent downloads keep their old snapshot without blocking a new person
     assert.ok(fs.existsSync(file));
     assert.equal((await request('/api/replay?id='+id)).status,404);
     const fresh = (await request('/api/board-export')).body.records;
-    assert.deepEqual(fresh,[{name:'Runner',track:0,...better}]);
+    assert.deepEqual(fresh,[{name:'Runner',seq:2,track:0,...better}]);
   } finally {
     resume.resolve();
   }
   for (const response of await Promise.all([one,two]))
-    assert.deepEqual(response.body.records,[{name:'Runner',track:0,...old}]);
+    assert.deepEqual(response.body.records,[{name:'Runner',seq:1,track:0,...old}]);
   await removed.promise;
   assert.ok(!fs.existsSync(file));
 });
@@ -304,7 +408,7 @@ test('the blue driver posts a full two-kart race, including the later finish of 
   const file = (await host(dir).request('/api/replay?id='+rows[0].id)).body.ghost;
   assert.ok(!file.includes('private-room-data'));
   const archive = await request('/api/board-export');
-  assert.deepEqual(archive.body.records,[{name:'Blue',track:0,mode:'race',...entry,ghost:file}]);
+  assert.deepEqual(archive.body.records,[{name:'Blue',seq:1,track:0,mode:'race',...entry,ghost:file}]);
   assert.deepEqual(Portable.read(JSON.stringify(archive.body)),archive.body.records);
   const film = Tape.readRaceFilm(Sim,file);
   assert.equal(film.player,1);
@@ -347,6 +451,10 @@ test('pre-upgrade trial records, replays and account keys survive but single-lap
   const trial = (await old.publish(token,data)).body.record;
   const index = path.join(dir,'board-v1.json');
   const saved = JSON.parse(fs.readFileSync(index,'utf8'));
+  delete saved.players[0].seqs;
+  delete saved.laps[0].seq;
+  delete saved.laps[0].filmHash;
+  delete saved.laps[0].keepAll;
   saved.laps[0].rules = 'awakening-v3';
   saved.laps.push({...saved.laps[0],id:'legacy',mode:'race',source:'online'});
   fs.writeFileSync(path.join(dir,'lap-legacy.json'),ghost);
@@ -358,10 +466,12 @@ test('pre-upgrade trial records, replays and account keys survive but single-lap
   assert.deepEqual((await request('/api/board?track=0&mode=trial')).body.rows,[trial]);
   assert.ok((await request('/api/replay?id='+trial.id)).body.ghost);
   const archive = (await request('/api/board-export')).body;
-  assert.deepEqual(archive.records,[{name:'Vintage',track:0,...data}]);
+  assert.deepEqual(archive.records,[{name:'Vintage',seq:1,track:0,...data}]);
   assert.deepEqual(Portable.read(JSON.stringify(archive)),archive.records);
   assert.equal(archive.rules,Sim.rules);
   assert.equal((await publish(token,data)).body.status,'slower');
+  assert.equal((await publish(token,{...data,keepAll:true})).body.status,'skipped');
+  assert.equal((await publish(token,{...data,ghost:null,timeMs:timeMs+1,keepAll:true})).body.record.seq,2);
   assert.equal((await publish(token)).body.status,'improved');
   assert.equal((await request('/api/board?track=0&mode=race')).body.total,1);
   assert.equal((await request('/api/replay?id=legacy')).status,404);

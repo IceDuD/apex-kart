@@ -270,3 +270,18 @@
  .boardFiles+.boardTools{margin-top:6px}
  .boardFiles button,#boardScope,.boardFiles>strong{min-height:32px;font-size:13px}
 }
+
+.boardSource,.recordTools,.recordTools button{display:flex;align-items:center}
+.boardSource{gap:5px;flex-wrap:wrap;max-width:100%}
+.boardSource small{min-width:0;overflow-wrap:anywhere}
+.boardSeq{display:inline-block;max-width:min(8ch,100%);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 5px;border-radius:5px;background:rgba(64,87,121,.08);color:#546179;font-size:11px;font-weight:650;letter-spacing:.015em;font-variant-numeric:tabular-nums}
+.recordTools{gap:8px;flex-wrap:wrap;justify-content:flex-end;padding:6px 0 12px;font-size:13px}
+.recordTools span{flex:1 1 120px;color:#4a505b;line-height:1.45}
+.recordTools button{gap:4px;padding:6px 12px;min-height:36px;border-radius:20px;font-weight:600;justify-content:center}
+.recordTools .ico{width:15px;height:15px}
+.recordTools .recordSave,.recordTools .recordCancel{background:#eff5fd;color:#105cae}
+.recordTools .recordDelete{color:#b92738}
+.recordTools .recordDelete:hover{background:#fff0f1}
+.recordTools .recordConfirm{background:#bd2639;color:white}
+@media(pointer:coarse){.recordTools button{min-height:44px}}
+@media(max-width:540px){.recordTools span{flex-basis:100%}.recordTools{font-size:12px}}

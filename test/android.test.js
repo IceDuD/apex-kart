@@ -71,10 +71,34 @@ test('APK manifest limits permissions, uses hardware rendering and landscape',()
  assert.match(manifest,/usesCleartextTraffic="false"/)
 });
 
+test('Android imports the whole board selection and keeps single-file and export pickers separate',()=>{
+ const activity=read('src/KartActivity.java');
+ const board=read('../assets/board.js');
+ assert.match(board,/input\.id='boardFile';input\.multiple=true/);
+ assert.match(activity,/pickerMultiple = params\.getMode\(\) == FileChooserParams\.MODE_OPEN_MULTIPLE;/);
+ assert.match(activity,/Intent\.ACTION_OPEN_DOCUMENT[^]*Intent\.EXTRA_ALLOW_MULTIPLE, pickerMultiple/);
+ assert.match(activity,/Intent\.EXTRA_MIME_TYPES[^]*"application\/json"/);
+ assert.match(activity,/setAllowFileAccess\(false\)/);
+ assert.match(activity,/setAllowContentAccess\(false\)/);
+ assert.match(activity,/"content"\.equals\(uri\.getScheme\(\)\)/);
+ const parser=activity.slice(activity.indexOf('private static Uri[] selectedFiles'),activity.indexOf('private void sendInsets'));
+ assert.match(parser,/LinkedHashSet<Uri> files/);
+ assert.match(parser,/data\.getClipData\(\)[^]*i < clip\.getItemCount\(\)[^]*clip\.getItemAt\(i\)\.getUri\(\)[^]*!contentUri\(uri\)[^]*files\.add\(uri\)/);
+ assert.match(parser,/data\.getData\(\)[^]*!contentUri\(single\)[^]*files\.add\(single\)/);
+ assert.match(parser,/files\.isEmpty\(\) \|\| \(!multiple && files\.size\(\) != 1\)\) return null/);
+ assert.match(parser,/return files\.toArray\(new Uri\[0\]\)/);
+ const result=activity.slice(activity.indexOf('protected void onActivityResult'));
+ assert.match(result,/result == RESULT_OK && data != null/);
+ assert.match(result,/request == PICK[^]*picker = null;[^]*pickerMultiple = false;[^]*callback\.onReceiveValue\(accepted && [^]*isGame\(Uri\.parse\(current\)\)[^]*selectedFiles\(data, multiple\) : null\)/);
+ assert.match(result,/request == SAVE[^]*exports\.picked\(contentUri\(uri\) \? uri : null\)/);
+});
+
 test('APK upgrades the previous mobile build and allows the intro to start with sound',()=>{
  const gradle=read('build.gradle'),activity=read('src/KartActivity.java');
  assert.match(gradle,/applicationId\s+'io\.github\.icedud\.apexkart\.mobile'/);
- assert.ok(Number(gradle.match(/versionCode\s+(\d+)/)?.[1])>6,'upgrade from 0.1.5');
+ assert.ok(Number(gradle.match(/versionCode\s+(\d+)/)?.[1])>7,'upgrade from 0.2.0');
+ const version=gradle.match(/versionName\s+'([^']+)'/)[1];
+ assert.ok(read('README.md').includes('## '+version+' verification'));
  assert.match(gradle,/inputs\.files\(.+'build.gradle'/);
  assert.match(activity,/loadUrl\(ORIGIN\s*\+\s*"\/index\.html\?launch=app"\)/);
  assert.match(activity,/setMediaPlaybackRequiresUserGesture\(false\)/);

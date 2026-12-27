@@ -80,7 +80,7 @@ test('a whole board round trips all circuits and categories with public fields o
   assert.throws(()=>Portable.read(JSON.stringify({...JSON.parse(empty),records:[trial,{}]})));
 });
 
-test('normalization and merging retain one fastest time and add only matching replays', () => {
+test('normalization and merging retain all results and add only matching replays', () => {
   const noFilm = withoutReplay(race);
   const input = [
     {...race,name:' ＩＣＥＤＵＤ ',source:'solo'},
@@ -91,19 +91,43 @@ test('normalization and merging retain one fastest time and add only matching re
   ];
   const before = [noFilm];
   const result = Portable.merge(before,Portable.read(Portable.encode(input)));
-  assert.deepEqual(result,{rows:[race,{...trial,name:'IceDuD'}],added:1,attached:1,improved:0,skipped:3});
+  assert.deepEqual(result,{rows:[
+    {...race,seq:1},{...race,source:'solo',seq:2},
+    {...noFilm,lapsMs:[...race.lapsMs].reverse(),seq:3},{...trial,name:'IceDuD',seq:1}
+  ],added:3,attached:1,improved:0,skipped:1});
   assert.equal(before[0].ghost,undefined);
   const faster = {...noFilm,lapsMs:[...noFilm.lapsMs],timeMs:noFilm.timeMs-50};
   faster.lapsMs[0]-=50;
   assert.deepEqual(Portable.merge([race],[faster,race]),
-    {rows:[faster],added:0,improved:1,skipped:1,attached:0});
+    {rows:[{...race,seq:1},{...faster,seq:2}],added:0,improved:1,skipped:1,attached:0});
   const other = {...faster,track:1};
-  assert.deepEqual(Portable.merge([faster],[other]).rows,[faster,other]);
+  assert.deepEqual(Portable.merge([faster],[other]).rows,[{...faster,seq:1},{...other,seq:1}]);
   assert.equal(Portable.fold(' ＡＢＣＤ '),'abcd');
   for (const n of ['X','x'.repeat(17),'../abc','<b>','a b','a\u200db',null]) {
     assert.throws(()=>Portable.name(n),/name/);
     assert.throws(()=>Portable.fileName({...trial,name:n}),/name/);
   }
+});
+
+test('sequences survive standalone and full exports without affecting duplicate identity',()=>{
+  for (const r of [trial,race]){
+    const numbered={...r,seq:12};
+    assert.match(Portable.fileName(numbered),/-#12\.(?:ghost|race)\.json$/);
+    assert.match(Portable.fileName({...r,seq:1}),/-#01\.(?:ghost|race)\.json$/);
+    assert.ok(!Portable.fileName(r).includes('#'));
+    assert.deepEqual(Portable.read(Portable.ghostFile(numbered)),[numbered]);
+    assert.deepEqual(Portable.read(Portable.encode([numbered])),[numbered]);
+    assert.equal(Portable.merge([numbered],[{...r,seq:1}]).skipped,1);
+    for(const seq of [0,-1,1.5,'1',Number.MAX_SAFE_INTEGER+1]){
+      assert.equal(Portable.row({...r,seq}).seq,undefined);
+    }
+  }
+  const row=withoutReplay(trial);
+  const incoming=[{...row,timeMs:row.timeMs+1,seq:1},{...row,timeMs:row.timeMs+2,seq:2}];
+  const {rows}=Portable.merge([row],incoming);
+  assert.deepEqual(rows.map(r=>r.seq),[1,3,2]);
+  assert.equal(Portable.merge(rows,incoming).skipped,2);
+  assert.equal(Portable.merge([{...row,seq:Number.MAX_SAFE_INTEGER}],[incoming[0],{...row,timeMs:row.timeMs+3}]).rows[2].seq,2);
 });
 
 test('reject invalid envelopes, impossible or mismatched times, and oversized data', () => {

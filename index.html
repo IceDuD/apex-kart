@@ -16,7 +16,7 @@
 <meta property="og:image:alt" content="APEX KART · Red and blue karts racing along the coast">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#072e66">
-<meta name="apex-build" content="20261227.6">
+<meta name="apex-build" content="20261227.7">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="APEX KART">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -26,13 +26,13 @@
 <link rel="preload" href="assets/lang.js?v=6" as="script">
 <link rel="icon" href="assets/mark.svg">
 
-<link rel="stylesheet" href="assets/style.css?v=11"><link rel="stylesheet" href="assets/race.css?v=14"><link rel="stylesheet" href="assets/review.css?v=11"><link rel="stylesheet" href="assets/board.css?v=7">
+<link rel="stylesheet" href="assets/style.css?v=11"><link rel="stylesheet" href="assets/race.css?v=14"><link rel="stylesheet" href="assets/review.css?v=11"><link rel="stylesheet" href="assets/board.css?v=8">
 <link rel="stylesheet" href="assets/driver-board.css?v=5">
 <link rel="stylesheet" href="assets/driver-brands.css?v=1">
 <link rel="stylesheet" href="assets/touch.css?v=2">
 <link rel="stylesheet" href="assets/pwa.css?v=7">
 <link rel="stylesheet" href="assets/launch.css?v=3">
-<link rel="stylesheet" href="assets/story.css?v=7">
+<link rel="stylesheet" href="assets/story.css?v=8">
 <link rel="stylesheet" href="assets/locale.css?v=2">
 </head>
 <body>
@@ -191,7 +191,7 @@
   <div class="duelCopy beat">
    <strong class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#flag"/></svg><span data-en="Friends’ leaderboard">好友排行榜</span></strong>
    <h2 data-en="Three laps. One winner.">三圈定胜负。</h2>
-   <p data-en="Compare race times against friends or AI. Watch the pass from five different angles.">和好友或 AI 跑完三圈，比一比总用时。切换五种回放视角，重温那次反超。</p>
+   <p data-en="0811 was the first player to beat Awakening AI. Watch the 19.746-second final lap on Azure Coast.">0811 成为首位战胜觉悟 AI 的玩家。来看看他在蔚蓝海岸跑出的 19.746 秒收官圈。</p>
    <button id="duelRank" type="button"><svg class="ico" aria-hidden="true"><use href="#trophy"/></svg><span data-en="Race leaderboard">查看对战榜</span><svg class="ico" aria-hidden="true"><use href="#next"/></svg></button>
      <details id="boardHow">
       <summary data-en="Share with friends">和好友分享</summary>
@@ -199,17 +199,18 @@
      </details>
     </div>
   <div class="duelScore visual" role="group" aria-labelledby="duelScoreTitle">
-     <div class="duelScoreTop"><strong id="duelScoreTitle" data-en="Race comparison">逐圈对比</strong><span data-en="Neon City">霓虹夜城</span></div>
+     <div class="duelScoreTop"><strong id="duelScoreTitle"><svg class="ico" aria-hidden="true"><use href="#trophy"/></svg><span data-en="Community first">社区首胜</span></strong><span data-en="Azure Coast">蔚蓝海岸</span></div>
      <div class="duelLaps" role="group" aria-label="比较两车成绩" data-en-label="Compare kart times">
-      <button type="button" aria-pressed="true" data-en="Lap 1">第 1 圈</button>
+      <button type="button" aria-pressed="false" data-en="Lap 1">第 1 圈</button>
       <button type="button" aria-pressed="false" data-en="Lap 2">第 2 圈</button>
       <button type="button" aria-pressed="false" data-en="Lap 3">第 3 圈</button>
-      <button type="button" aria-pressed="false" data-en="Total">总成绩</button>
+      <button type="button" aria-pressed="true" data-en="Total">总成绩</button>
      </div>
      <div aria-live="polite" aria-atomic="true">
-      <div class="duelRow"><i>01</i><span data-en="Flame Red">赤焰红</span><b>00:36.674</b></div>
-      <div class="duelRow"><i>02</i><span data-en="Ocean Blue">深海蓝</span><b>00:36.607</b></div>
-      <div class="duelDiff"><span data-en="Gap">用时差</span><strong id="duelGap"></strong></div>
+      <div class="duelRow"><i>01</i><span>0811</span><b>01:05.945</b></div>
+      <div class="duelRow"><i>02</i><span data-en="Awakening">觉悟</span><b>01:06.326</b></div>
+      <div class="duelDiff"><button type="button" id="firstWinPlay"><svg class="ico" aria-hidden="true"><use href="#play"/></svg><span data-en="Watch race">观看比赛</span></button><strong id="duelGap"></strong></div>
+     <div id="firstWinStatus" role="status"></div>
      </div>
     </div>
  </div>
@@ -565,18 +566,18 @@ SOFTWARE.
  <button type="button" class="close round" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#exit"/></svg></button>
  <div class="localeList"></div>
 </dialog>
-<script src="assets/i18n/site.js?v=2"></script>
+<script src="assets/i18n/site.js?v=3"></script>
 <script src="assets/i18n/race.js?v=2"></script>
-<script src="assets/i18n/boards.js?v=2"></script>
+<script src="assets/i18n/boards.js?v=3"></script>
 <script src="assets/i18n/controls.js?v=2"></script>
 <script src="assets/lang.js?v=6"></script>
-<script src="assets/rivals.js?v=10"></script><script src="assets/sim.js?v=13"></script><script src="assets/karts.js"></script><script src="assets/island.js"></script><script src="assets/road.js?v=4"></script><script src="assets/render.js?v=18"></script><script src="assets/sound.js?v=4"></script><script src="assets/worlds.js?v=3"></script><script src="assets/bindings.js?v=5"></script><script src="assets/touch-layout.js?v=1"></script><script src="assets/touch.js?v=3"></script><script src="assets/timing.js?v=8"></script><script src="assets/tape.js?v=12"></script><script src="assets/review.js?v=14"></script><script src="assets/match.js?v=4"></script><script src="assets/netplay.js?v=5"></script><script src="assets/peer.js?v=12"></script><script src="assets/portable.js?v=1"></script><script src="assets/friends.js?v=1"></script><script src="assets/drivers.js?v=2"></script>
+<script src="assets/rivals.js?v=10"></script><script src="assets/sim.js?v=13"></script><script src="assets/karts.js"></script><script src="assets/island.js"></script><script src="assets/road.js?v=4"></script><script src="assets/render.js?v=18"></script><script src="assets/sound.js?v=4"></script><script src="assets/worlds.js?v=3"></script><script src="assets/bindings.js?v=5"></script><script src="assets/touch-layout.js?v=1"></script><script src="assets/touch.js?v=3"></script><script src="assets/timing.js?v=8"></script><script src="assets/tape.js?v=12"></script><script src="assets/review.js?v=15"></script><script src="assets/match.js?v=4"></script><script src="assets/netplay.js?v=5"></script><script src="assets/peer.js?v=12"></script><script src="assets/portable.js?v=2"></script><script src="assets/friends.js?v=2"></script><script src="assets/drivers.js?v=2"></script>
 <script src="assets/driver-grid.js?v=2"></script>
 <script src="assets/driver-race.js?v=1"></script>
 <script src="assets/driver-league.js?v=2"></script>
 <script src="assets/driver-board.js?v=6"></script>
-<script src="assets/board.js?v=8"></script><script src="assets/exhibition.js?v=1"></script><script src="assets/duel.js?v=2"></script><script src="assets/app.js?v=30"></script>
+<script src="assets/board.js?v=9"></script><script src="assets/exhibition.js?v=1"></script><script src="assets/first-win.js?v=1"></script><script src="assets/duel.js?v=3"></script><script src="assets/app.js?v=31"></script>
 <script src="assets/pwa.js?v=8"></script>
 <script src="assets/app-nav.js?v=2"></script>
-<script src="assets/story.js?v=5"></script>
+<script src="assets/story.js?v=6"></script>
 </body></html>

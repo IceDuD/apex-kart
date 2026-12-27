@@ -6,7 +6,7 @@ const {createContext, runInContext} = require('node:vm');
 const sim = require('../assets/sim.js').forTrack(3);
 const tape = require('../assets/tape.js');
 
-function landing(language = 'zh') {
+function landing(language = 'zh', community = false) {
   const node = () => ({
     attributes:{}, classList:{toggle(){}},
     setAttribute(k,v){this.attributes[k]=v},
@@ -19,6 +19,7 @@ function landing(language = 'zh') {
   const controls = ['duelFinal','duelFull'].map(id => ({...node(),id}));
   const film = {...node(),querySelectorAll:()=>controls}, gap = node(), status = node();
   const selectors = {'.duelFilm':film,'#duelStatus':status,'#duelGap':gap,'#race':{hidden:true}};
+  if(community){selectors['#firstWinPlay']={...node(),id:'firstWinPlay'};selectors['#firstWinStatus']=node()}
   const document = {
     querySelectorAll:s=>s==='.duelRow'?rows:choices,
     querySelector:s=>selectors[s]??null
@@ -30,11 +31,11 @@ function landing(language = 'zh') {
   const globals = createContext({
     document, setTimeout, kartT:(z,e)=>language==='zh'?z:e,
     RaceTiming:{time:t=>Math.round(t*1000)},
-    Sim:{forTrack(id){assert.equal(id,3);return course}},
+    Sim:{forTrack(id){if(community&&id===0)return {...sim.forTrack(0),bot:noRace,step:noRace};assert.equal(id,3);return course}},
     KartTape:{readRaceFilm(...args){decodes++;return tape.readRaceFilm(...args)}}
   });
   globals.window = globals;
-  for (const name of ['exhibition','duel']) {
+  for (const name of ['exhibition',...(community?['first-win']:[]),'duel']) {
     runInContext(readFileSync(require.resolve('../assets/'+name+'.js'),'utf8'),globals);
   }
   globals.KartDuel.mount((...args)=>plays.push(args));
@@ -105,4 +106,32 @@ test('switching away cancels preparation and releases both playback buttons', as
   document.hidden = false;
   await controls[1].onclick();
   assert.equal(plays.length,1);
+});
+
+test('0811 community win shows real splits and plays separately from the Neon City exhibition',async()=>{
+  const {document,choices,rows,gap,plays,decodes,controls}=landing('en',true);
+  const first=document.querySelector('#firstWinPlay');
+  assert.equal(decodes(),0);
+  assert.deepEqual(rows.map(r=>r.b.textContent),[65945,66326]);
+  assert.equal(gap.textContent,'Red by 0.382 s');
+  await first.onclick();
+  const [circuit,film,row,restore,startAt]=plays[0];
+  assert.equal(circuit.id,0);
+  assert.equal(startAt,0);
+  assert.equal(film.player,0);
+  assert.equal(row.fromPage,true);
+  assert.deepEqual([...row.driverNames],['0811','Awakening']);
+  const times=film.state.cars.map(c=>[...c.lapTimes,c.finish].map(t=>Math.round(t*1000)));
+  assert.equal(times[0][2],19746);
+  for(const [i,btn] of choices.entries()){
+    btn.onclick();
+    assert.deepEqual(rows.map(r=>r.b.textContent),times.map(car=>car[i]));
+  }
+  restore();assert.ok(first.focused);
+  await controls[0].onclick();
+  assert.equal(plays[1][0].id,3);
+  assert.notEqual(plays[1][1],film);
+  await first.onclick();
+  assert.equal(plays[2][1],film);
+  assert.equal(decodes(),2);
 });

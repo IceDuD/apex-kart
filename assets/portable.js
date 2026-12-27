@@ -18,6 +18,9 @@
     return nick;
   }
   const fold = raw => name(raw).toUpperCase().toLowerCase();
+  const validSeq = n => Number.isSafeInteger(n) && n>0;
+  const group = r => [fold(r.name),r.track,r.mode].join('/');
+  const resultKey = r => [group(r),r.source,r.timeMs,...(r.mode==='race'?r.lapsMs:[])].join('/');
 
   // Escaped nicknames keep standalone files compatible with the original
   // ASCII-only ghost reader, even for CJK and supplementary-plane names.
@@ -37,6 +40,9 @@
     const valid = t => Number.isInteger(t) && t >= ms(sim.length/100) && t <= 86400000;
     if (!valid(timeMs)) fail();
     const result = {name:name(input.name),track,mode,source,timeMs};
+    // Earlier files omit the number. Allocate it only in the destination
+    // board, where we know which numbers are already in use.
+    if (validSeq(input.seq)) result.seq = input.seq;
     if (mode === 'race') {
       // Rounding the three laps separately can change their sum by 1 ms.
       if (!Array.isArray(lapsMs) || lapsMs.length !== sim.laps ||
@@ -79,15 +85,17 @@
   function ghostFile(input) {
     const clean = row(input);
     if (!clean.ghost) fail('ghost');
-    const metadata = ascii(JSON.stringify({nickname:clean.name,source:clean.source}));
+    const metadata = ascii(JSON.stringify({nickname:clean.name,source:clean.source,seq:clean.seq}));
     const text = clean.ghost.slice(0,-1) + ',' + metadata.slice(1);
     if (text.length > (clean.mode === 'race' ? Tape.raceFileLimit : Tape.ghostFileLimit)) fail('limit');
     return text;
   }
   function fileName(input) {
-    const {name:nick,track,timeMs,mode} = score(input);
+    const {name:nick,track,timeMs,mode,seq} = score(input);
     const stamp = Math.floor(timeMs/1000) + '.' + String(timeMs%1000).padStart(3,'0');
-    return 'Apex-' + nick + '-0' + (track+1) + '-' + stamp + 's.' +
+    // A tie to the millisecond can still be two different drives.
+    const serial = seq ? '-#' + String(seq).padStart(2,'0') : '';
+    return 'Apex-' + nick + '-0' + (track+1) + '-' + stamp + 's' + serial + '.' +
       (mode === 'race' ? 'race' : 'ghost') + '.json';
   }
 
@@ -142,32 +150,66 @@
     const source = file.source === undefined ? (race ? 'solo' : 'trial') : file.source;
     const clip = replay(circuit(track),mode,ascii(text));
     const nick = file.nickname === undefined ? fallbackName : file.nickname;
-    return [{...score({name:nick,track,mode,source,...clip}),ghost:clip.ghost}];
+    return [{...score({name:nick,track,mode,source,seq:file.seq,...clip}),ghost:clip.ghost}];
   }
 
   // Both arrays are already validated. Keep the first spelling of each
   // nickname, even across circuits, without mutating the stored collection.
-  function merge(existing,incoming) {
-    const names = new Map(), best = new Map();
+  function merge(existing,incoming,retired=new Map()) {
+    const names = new Map(), groups = new Map(), times = new Map(), rows = [];
     const counts = {added:0,improved:0,attached:0,skipped:0};
-    function put(r) {
-      const person = fold(r.name), key = person + '/' + r.track + '/' + r.mode;
+    let record,bytes=0;
+    function put(r,stored) {
+      const person = fold(r.name), key = group(r), signature = resultKey(r);
       if (!names.has(person)) names.set(person,r.name);
-      const previous = best.get(key);
-      const attach = previous && previous.timeMs === r.timeMs && !previous.ghost && r.ghost &&
-        previous.source === r.source && (r.mode === 'trial' || sameLaps(previous.lapsMs,r.lapsMs));
-      if (previous && previous.timeMs <= r.timeMs && !attach) return 'skipped';
-      best.set(key,{...r,name:names.get(person)});
-      return !previous ? 'added' : attach ? 'attached' : 'improved';
+      if (!groups.has(key)) groups.set(key,{best:Infinity,used:new Set(),next:retired.get(key)||0,pending:[]});
+      const bucket=groups.get(key), same=times.get(signature);
+      if (same) {
+        // Compare canonical recordings, not their lengths. An unrecorded
+        // score can gain a replay; two distinct drives can tie to the ms.
+        record = r.ghost ? same.clips.get(r.ghost) : same.first;
+        if (record) return 'skipped';
+        if (!same.first.ghost) {
+          record=same.first;
+          record.ghost=r.ghost;
+          same.clips.set(r.ghost,record);
+          bytes+=r.ghost.length;
+          return 'attached';
+        }
+      }
+      record={...r,name:names.get(person)};
+      rows.push(record);
+      bytes+=r.ghost?.length||0;
+      if (!same) times.set(signature,{first:record,clips:new Map()});
+      if (r.ghost) times.get(signature).clips.set(r.ghost,record);
+      const seq=validSeq(r.seq)?r.seq:stored?1:null;
+      // An open profile in a second tab can retain a deleted row's id.
+      // Never assign that id to a different imported drive with the same time.
+      if (seq && !bucket.used.has(seq) && (stored || seq>(retired.get(key)||0))) {
+        record.seq=seq;
+        bucket.used.add(seq);
+        bucket.next=Math.max(bucket.next,seq);
+      } else bucket.pending.push(record);
+      const improved=bucket.best!==Infinity && r.timeMs<bucket.best;
+      bucket.best=Math.min(bucket.best,r.timeMs);
+      return improved?'improved':'added';
     }
-    for (const r of existing) put(r);
-    for (const r of incoming) counts[put(r)]++;
-    const rows = Array.from(best.values());
-    if (rows.length > rowLimit ||
-        rows.reduce((sum,r)=>sum+(r.ghost?.length || 0),0) > replayLimit) fail('limit');
-    return {rows,...counts};
+    for (const r of existing) put(r,true);
+    for (const r of incoming) counts[put(r,false)]++;
+    if (rows.length>rowLimit || bytes>replayLimit) fail('limit');
+    // Reserve explicit numbers first so importing [#1, #2] over a different
+    // local #1 preserves the incoming #2 regardless of the file's row order.
+    for(const bucket of groups.values()) for(const row of bucket.pending){
+      do { bucket.next=bucket.next===Number.MAX_SAFE_INTEGER?1:bucket.next+1; }
+      while(bucket.used.has(bucket.next));
+      row.seq=bucket.next;
+      bucket.used.add(row.seq);
+    }
+    const result={rows,...counts};
+    if (incoming.length===1) Object.defineProperty(result,'record',{value:record});
+    return result;
   }
-  const api = {name,fold,row,read,encode,ghostFile,fileName,merge,fileLimit,replayLimit,rowLimit};
+  const api = {name,fold,group,resultKey,row,read,encode,ghostFile,fileName,merge,fileLimit,replayLimit,rowLimit};
   if (node) module.exports = api;
   else globalThis.KartPortable = api;
 })();
