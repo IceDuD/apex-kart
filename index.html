@@ -6,7 +6,7 @@
 <title>APEX KART · 双人卡丁车竞速</title>
 <meta name="description" content="APEX KART 双人在线卡丁车竞速。四条赛道，五档 AI，从尾流超车到三圈对战榜。观看双车回放，或在单人计时赛挑战自己的影子。">
 <meta name="theme-color" content="#072e66">
-<meta name="apex-build" content="20261227-rivals-1">
+<meta name="apex-build" content="20261227-drivers-1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="APEX KART">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -16,7 +16,9 @@
 <link rel="preload" href="assets/lang.js?v=4" as="script">
 <link rel="icon" href="assets/mark.svg">
 
-<link rel="stylesheet" href="assets/style.css?v=10"><link rel="stylesheet" href="assets/race.css?v=13"><link rel="stylesheet" href="assets/review.css?v=10"><link rel="stylesheet" href="assets/board.css?v=5">
+<link rel="stylesheet" href="assets/style.css?v=10"><link rel="stylesheet" href="assets/race.css?v=13"><link rel="stylesheet" href="assets/review.css?v=10"><link rel="stylesheet" href="assets/board.css?v=6">
+<link rel="stylesheet" href="assets/driver-board.css?v=3">
+<link rel="stylesheet" href="assets/driver-brands.css?v=1">
 <link rel="stylesheet" href="assets/touch.css?v=1">
 <link rel="stylesheet" href="assets/pwa.css?v=3">
 <link rel="stylesheet" href="assets/launch.css?v=2">
@@ -44,6 +46,23 @@
  <symbol id="trophy" viewBox="0 0 24 24"><path d="M6 3h12v6a6 6 0 1 1-12 0zM6 5H2v2a5 5 0 0 0 5 5M18 5h4v2a5 5 0 0 1-5 5M12 15v5m-4 1h8"/></symbol>
  <symbol id="uploadLap" viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M4 14v6h16v-6"/></symbol>
  <symbol id="saveBoard" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+ <symbol id="ruleBook" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20"/></symbol>
+ <symbol id="kitBox" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10M8 4.25l9 5v4"/></symbol>
+ <symbol id="swapSeats" viewBox="0 0 24 24"><path d="M3 8h17l-4-4M21 16H4l4 4"/></symbol>
+ <linearGradient id="visorGlass" x2="0.12" y2="1"><stop stop-color="#98cef9"/><stop offset=".25" stop-color="#34557d"/><stop offset=".48" stop-color="#162e53"/><stop offset=".5" stop-color="#0c1a35"/><stop offset=".85" stop-color="#03091b"/><stop offset="1" stop-color="#31577f"/></linearGradient>
+ <linearGradient id="helmetGloss" x2=".55" y2="1"><stop stop-color="white" stop-opacity=".85"/><stop offset=".32" stop-color="white" stop-opacity="0"/><stop offset=".76" stop-color="#17001d" stop-opacity=".2"/><stop offset="1" stop-color="#0a0816" stop-opacity=".68"/></linearGradient>
+ <symbol id="racingHelmet" viewBox="0 0 92 86" stroke="none">
+  <path fill="#050b1e" d="M7 59Q11 76 24 77L72 83Q83 84 85 78L83 70Z"/>
+  <path id="helmetShell" fill="currentColor" d="M5 51C2 25 21 5 44 5C67 5 83 20 83 45L87 70Q88 79 78 79L21 72Q7 71 5 51"/>
+  <path fill="#fff" d="M34 6Q44 4 51 6Q72 12 75 32L63 34Q60 14 34 6M65 61L77 61L82 79L70 78Z"/>
+  <path fill="url(#helmetGloss)" d="M5 51C2 25 21 5 44 5C67 5 83 20 83 45L87 70Q88 79 78 79L21 72Q7 71 5 51"/>
+  <path fill="#fff" opacity=".92" d="M11 32Q16 16 33 10Q21 16 11 32M13 59L50 70L23 65ZM15 66L37 71L21 69Z"/>
+  <path d="M27 36Q32 30 51 31L81 29Q86 30 86 43L82 57Q80 62 64 62L46 58Q27 54 27 36" fill="#080e21"/>
+  <path d="M34 36Q47 34 80 32Q86 33 82 49L79 57Q76 61 55 57L38 51Z" fill="url(#visorGlass)"/>
+  <path d="M44 35L65 34L52 53L43 50ZM71 34L74 34L60 56L57 55Z" fill="white" opacity=".13"/>
+  <path fill="#0d162b" d="M58 65L76 68L74 70L60 68ZM62 70L75 72L74 74L64 73Z"/>
+  <circle cx="30" cy="42" r="10" fill="#10182b"/><circle cx="30" cy="42" r="6" fill="#7888a2"/><circle cx="30" cy="42" r="4" fill="#1d2c47"/>
+ </symbol>
  <symbol id="findDriver" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.7"/><path d="m15 15 6 6"/></symbol>
  <symbol id="refreshBoard" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></symbol>
  <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v17m-7-7 7 7 7-7"/></symbol>
@@ -463,8 +482,10 @@
   <button id="boardRefresh" hidden data-en-label="Refresh leaderboard" aria-label="刷新排行榜"><svg class="ico"><use href="#refreshBoard"/></svg></button>
   <button id="boardClose" data-en-label="Close" aria-label="关闭"><svg class="ico"><use href="#exit"/></svg></button>
  </div>
- <div id="boardBody"></div>
- <p id="boardMsg" role="status"></p>
+ <div id="boardScroll">
+  <div id="boardBody"></div>
+  <p id="boardMsg" role="status"></p>
+ </div>
 </dialog>
 <dialog id="appPanel" aria-labelledby="appTitle">
  <form method="dialog"><button class="close round" aria-label="关闭" data-en-label="Close"><svg class="ico"><use href="#exit"/></svg></button></form>
@@ -478,7 +499,12 @@
  <button id="iosDone" type="button" hidden data-en="Already added · Don’t remind me">已添加，不再提示</button>
 </dialog>
 <script src="assets/lang.js?v=4"></script>
-<script src="assets/rivals.js?v=10"></script><script src="assets/sim.js?v=13"></script><script src="assets/karts.js"></script><script src="assets/island.js"></script><script src="assets/road.js?v=4"></script><script src="assets/render.js?v=18"></script><script src="assets/sound.js?v=4"></script><script src="assets/worlds.js?v=3"></script><script src="assets/bindings.js?v=4"></script><script src="assets/touch-layout.js?v=1"></script><script src="assets/touch.js?v=2"></script><script src="assets/timing.js?v=7"></script><script src="assets/tape.js?v=12"></script><script src="assets/review.js?v=11"></script><script src="assets/match.js?v=4"></script><script src="assets/netplay.js?v=5"></script><script src="assets/peer.js?v=11"></script><script src="assets/portable.js?v=1"></script><script src="assets/friends.js?v=1"></script><script src="assets/board.js?v=4"></script><script src="assets/exhibition.js?v=1"></script><script src="assets/duel.js?v=2"></script><script src="assets/app.js?v=27"></script>
+<script src="assets/rivals.js?v=10"></script><script src="assets/sim.js?v=13"></script><script src="assets/karts.js"></script><script src="assets/island.js"></script><script src="assets/road.js?v=4"></script><script src="assets/render.js?v=18"></script><script src="assets/sound.js?v=4"></script><script src="assets/worlds.js?v=3"></script><script src="assets/bindings.js?v=4"></script><script src="assets/touch-layout.js?v=1"></script><script src="assets/touch.js?v=2"></script><script src="assets/timing.js?v=7"></script><script src="assets/tape.js?v=12"></script><script src="assets/review.js?v=13"></script><script src="assets/match.js?v=4"></script><script src="assets/netplay.js?v=5"></script><script src="assets/peer.js?v=11"></script><script src="assets/portable.js?v=1"></script><script src="assets/friends.js?v=1"></script><script src="assets/drivers.js?v=1"></script>
+<script src="assets/driver-grid.js?v=2"></script>
+<script src="assets/driver-race.js?v=1"></script>
+<script src="assets/driver-league.js?v=2"></script>
+<script src="assets/driver-board.js?v=3"></script>
+<script src="assets/board.js?v=7"></script><script src="assets/exhibition.js?v=1"></script><script src="assets/duel.js?v=2"></script><script src="assets/app.js?v=27"></script>
 <script src="assets/pwa.js?v=4"></script>
 <script src="assets/app-nav.js?v=1"></script>
 <script src="assets/story.js?v=4"></script>

@@ -4,6 +4,7 @@
 'use strict';
 const $=id=>document.getElementById(id), T=window.kartT;
 const dialog=$('leaderboard'), body=$('boardBody'), msg=$('boardMsg');
+const scrollBox=$('boardScroll');
 const back=$('boardBack'), me=$('boardMe'), close=$('boardClose');
 const clock=ms=>RaceTiming.time(ms/1000);
 const sourceName=s=>s==='trial'?T('计时赛','Time trial'):s==='online'?T('多人对战','Multiplayer'):T('AI 对战','Race AI');
@@ -102,7 +103,8 @@ function title(label,prev){
  me.hidden=!session||!!prev||origin==='run';
  me.textContent=session?.name||'';
  me.onclick=()=>profile(session.name);
- body.replaceChildren();msg.textContent='';dialog.scrollTop=0;
+ body.replaceChildren();msg.textContent='';scrollBox.scrollTop=0;
+ dialog.classList.toggle('aiBoard',false);
  dialog.classList.toggle('compactBoard',origin==='run'||!!prev);
  if(dialog.open)close.focus({preventScroll:true})
 }
@@ -295,13 +297,13 @@ async function watch(row,b,chase=false){
   if(ms(time)!==row.timeMs||(!duel&&lap.mode!==row.mode))throw Error('playback');
   const tape={duration:lap.duration,sample:t=>lap.track.sample(t),shareGhost:shareFile({...row,ghost},row.name)};
   if(duel)Object.assign(tape,{state:lap.state,player:lap.player});
-  const scroll=dialog.scrollTop;
+  const scroll=scrollBox.scrollTop;
   msg.textContent='';dialog.close();
   function resume(){
    // The driver may have saved a new personal time from the pause menu.
    if(b.isConnected===false)return open(sim,row.mode);
    if(!dialog.open)dialog.showModal();
-   dialog.scrollTop=scroll;b.disabled=false;b.focus({preventScroll:true})
+   scrollBox.scrollTop=scroll;b.disabled=false;b.focus({preventScroll:true})
   }
   try{(chase?challenge:play)(sim,tape,row,resume)}catch{resume();throw Error('playback')}
  }catch(err){if(visible(id))notify(err)}
@@ -328,8 +330,8 @@ async function profile(name){
 function segmented(){
  const tabs=make('div','boardTabs');
  tabs.id='boardModes';
- for(const m of ['race','trial']){
-  const b=button('',m==='race'?T('AI / 多人对战','AI & multiplayer'):T('计时赛','Time trial'),()=>{
+ for(const [m,label] of [['race',T('对战榜','Races')],['trial',T('计时榜','Time trial')],['drivers',T('AI 车手','AI drivers')]]){
+  const b=button('',label,()=>{
    if(mode!==m){mode=m;page=0;list()}
   });
   b.dataset.mode=m;b.setAttribute('aria-pressed',m===mode);tabs.append(b)
@@ -413,6 +415,12 @@ function importError(err){
  msg.textContent=Object.hasOwn(messages,err.message)?messages[err.message]:messages.invalid
 }
 async function readImport(file){
+ if(file.name?.endsWith('.kartai.json')){
+  msg.textContent=DriverBoard.watchOnly
+   ?T('请在电脑端官网的「AI 车手」中导入车手。','Import AI drivers on the desktop site.')
+   :T('请切换到「AI 车手」，再点「导入车手」。','Select AI drivers, then Import driver.');
+  return
+ }
  const id=++requestId;
  const label=T('导入本机榜','Import to local board');
  title(label,list);
@@ -504,8 +512,10 @@ async function saveLocal(payload,name){
 async function list(){
  const id=++requestId;
  title(T('竞速排行榜','Leaderboard'));
- $('boardRefresh').hidden=false;$('boardRefresh').onclick=list;
- const sim=Sim.forTrack(track),local=localBest(sim,mode);
+ const drivers=mode==='drivers';
+ $('boardRefresh').hidden=drivers;$('boardRefresh').onclick=list;
+ if(drivers)me.hidden=true;
+ const sim=Sim.forTrack(track),local=!drivers&&localBest(sim,mode);
  const hero=make('div','boardHero');
  const photo=make('img');photo.src='assets/'+courses[track][2]+'.webp';photo.alt='';
  const picker=make('select');picker.id='boardTrack';picker.setAttribute('aria-label',T('选择赛道','Select circuit'));
@@ -514,6 +524,28 @@ async function list(){
  const route=make('label','boardRoute');
  route.append(make('small','',T('赛道','Circuit')+' 0'+(track+1)),picker,icon('next'));
  hero.append(photo,route);
+ if(drivers){
+  dialog.classList.toggle('aiBoard',true);
+  const panel=make('div','aiPanel');
+  body.append(hero,segmented(),panel);
+  DriverBoard.mount({panel,sim,hero,make,icon,button,clock,download,
+   active:()=>visible(id),
+   changeTrack(value){track=value;list()},
+   watch(result,names,restore){
+    const scroll=scrollBox.scrollTop;
+    const tape=result.replay;
+    tape.state=result.state;
+    dialog.close();
+    const resume=()=>{
+     if(requestId!==id||dialog.open)return;
+     dialog.showModal();restore();scrollBox.scrollTop=scroll
+    };
+    try{play(sim,tape,{driverNames:names,source:'drivers',watchOnly:DriverBoard.watchOnly},resume)}
+    catch{resume();throw Error(errors.playback)}
+   }
+  });
+  return
+ }
  if(local){
   const uploadBest=button('postBest',postLabel(),()=>upload([local]),'uploadLap');
   uploadBest.id='boardUpload';
@@ -526,7 +558,7 @@ async function list(){
  const submit=button('', '',null,'findDriver');submit.type='submit';submit.setAttribute('aria-label',T('搜索','Search'));
  search.append(name,submit);
  search.onsubmit=e=>{e.preventDefault();if(name.value.trim())profile(name.value.trim())};
- tools.append(segmented(),search);
+ tools.append(fileTools(),search);
  const table=make('div','boardRows');
  const note=make('div','boardNote');
  const helper=localOnly?T('可导入整份榜单或单个影子文件。','Import a leaderboard or a ghost file.')
@@ -535,7 +567,7 @@ async function list(){
   :T('跑完三圈后，在成绩页上传总用时。','Finish all three laps to post your race time.');
  note.append(make('span','',helper));
  if(shareRoot)note.append(button('',T('复制榜单链接','Copy link'),e=>copyBoard(e.currentTarget)));
- body.append(hero,fileTools(),tools,table,note);
+ body.append(hero,segmented(),tools,table,note);
  table.append(make('p','boardLoading',T('读取成绩…','Loading results…')));
  try{
   const data=localOnly?await friends.list(track,mode,page*pageSize,pageSize):await api('/api/board?track='+track+'&mode='+mode+'&limit='+pageSize+'&offset='+page*pageSize);
@@ -672,7 +704,7 @@ function upload(options){
    done.append(icon('trophy'),make('h4','',title),make('p','',record.name+'  ·  '+T('第 '+record.rank+' 名','Rank '+record.rank)),
     make('strong','',clock(record.timeMs)),make('p','',courses[track][0]+' · '+sourceName(record.source)+' · '+(record.hasGhost?T('含回放','Replay available'):T('仅成绩','Time only'))));
    const end=button('boardSubmit',fromList?T('查看榜单','View board'):T('完成','Done'),fromList?()=>{page=0;list()}:dismiss);
-   done.append(end);body.replaceChildren(done);dialog.scrollTop=0;end.focus({preventScroll:true})
+   done.append(end);body.replaceChildren(done);scrollBox.scrollTop=0;end.focus({preventScroll:true})
   }catch(err){if(visible(token))notify(err)}
   finally{
    working(false);send.disabled=select.disabled=identity.disabled=false;check.disabled=!ghost;accountUI()

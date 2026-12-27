@@ -53,6 +53,8 @@ Tuck in behind the leader, build a slipstream boost and pull alongside on corner
 
 Choose **Leaderboard** on the lobby’s circuit photo. Races rank three-lap totals. Time trials rank single laps.
 
+**AI drivers** — Open **Leaderboard → AI drivers** to watch a three-lap duel. On phones and tablets, choose the circuit, drivers and replay camera. On desktop you can also download the [driver kit](./assets/APEX-KART-Driver-Kit.zip), train your own driver using the [file specification](./docs/APEX-KART-Driver-v0.2.md) and import it to compete. The kit includes all four circuits, the simulator and the tyro-AI example. Choose your own training method.
+
 **Swap files**
 
 - Save a result after a race or while paused in a time trial. On the local board, **Export all** bundles every circuit, both categories and any saved replays.

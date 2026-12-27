@@ -2,13 +2,14 @@
 
 // Bump for every release, including changes to unversioned art or scripts.
 // Waiting workers activate after all tabs finish, never during a race.
-const BUILD='20261227-rivals-1';
+const BUILD='20261227-drivers-1';
 const root=new URL(self.registration.scope);
 const prefix='apex-kart:shell:'+root.pathname+':';
 const release=prefix+BUILD;
 const files=new Set([
-  'manifest.webmanifest',
+  'manifest.webmanifest','docs/APEX-KART-Driver-v0.2.md',
   ...[
+    'drivers.js','driver-grid.js','driver-race.js','driver-league.js','driver-board.js','driver-board.css','driver-brands.css','APEX-KART-Driver-Kit.zip',
     'mark.svg','apple-touch-icon.png','icon-192.png','icon-512.png',
     'style.css','story.css','story.js','sprint.webp','sprint-tall.webp','race.css','review.css','board.css','touch.css','pwa.css',
     'lang.js','rivals.js','sim.js','karts.js','island.js','road.js','render.js','sound.js',
@@ -19,6 +20,12 @@ const files=new Set([
     'duel.webp','grid.webp'
   ].map(name=>'assets/'+name)
 ]);
+
+// The mobile spectator never needs to fetch the desktop development downloads.
+if(self.navigator?.userAgentData?.mobile||/Android|iPhone|iPad|iPod|Mobile/i.test(self.navigator?.userAgent)){
+  files.delete('docs/APEX-KART-Driver-v0.2.md');
+  files.delete('assets/APEX-KART-Driver-Kit.zip')
+}
 
 function shellPaths(html){
   if(!html.includes('id="race"')||!html.includes('id="lobby"'))throw Error('Unexpected game page');
@@ -41,7 +48,7 @@ async function readStatic(url){
   const mime=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
   const ext=new URL(url).pathname.split('.').pop();
   const types={js:['text/javascript','application/javascript','application/x-javascript'],
-    css:['text/css'],wav:['audio/wav','audio/x-wav','audio/wave','audio/vnd.wave'],webp:['image/webp'],png:['image/png'],svg:['image/svg+xml']};
+    css:['text/css'],md:['text/markdown','text/plain','application/octet-stream'],zip:['application/zip','application/x-zip-compressed','application/octet-stream'],wav:['audio/wav','audio/x-wav','audio/wave','audio/vnd.wave'],webp:['image/webp'],png:['image/png'],svg:['image/svg+xml']};
   if(response.status!==200||response.redirected||response.type==='opaque')throw Error('Failed to fetch '+url);
   if(ext==='webmanifest'){
     if(!(await response.clone().json()).start_url)throw Error('Invalid game manifest');

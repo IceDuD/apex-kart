@@ -5,14 +5,14 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const root=path.join(__dirname,'..');
 const source=fs.readFileSync(path.join(root,'sw.js'),'utf8');
 const page=fs.readFileSync(path.join(root,'index.html'),'utf8');
-const mime={html:'text/html; charset=utf-8',css:'text/css',js:'text/javascript',
+const mime={html:'text/html; charset=utf-8',css:'text/css',md:'text/markdown',zip:'application/zip',js:'text/javascript',
   webmanifest:'application/manifest+json',png:'image/png',wav:'audio/wav',webp:'image/webp',svg:'image/svg+xml'};
 
 // Simulate the service worker lifecycle without a running server or browser.
-function worker(scope,stores=new Map(),failure=''){
+function worker(scope,stores=new Map(),failure='',navigator={}){
   const events={},fetched=[];
   let claimed=false,offline=false;
-  const self={registration:{scope},addEventListener:(name,fn)=>events[name]=fn,
+  const self={navigator,registration:{scope},addEventListener:(name,fn)=>events[name]=fn,
     clients:{claim(){claimed=true}}};
   const caches={
     async has(name){return stores.has(name)},
@@ -104,6 +104,17 @@ test('a driver can repair a partial cache online before reconnecting offline',as
   assert.equal(await sw.check('REPAIR_OFFLINE'),false)
 });
 
+test('mobile offline installs keep race playback without fetching desktop downloads',async()=>{
+  for(const nav of [{userAgent:'iPhone Mobile'},{userAgent:'Android'},{userAgentData:{mobile:true}}]){
+    const sw=worker('https://icedud.github.io/apex-kart/',new Map(),'',nav);
+    await sw.dispatch('install');
+    await sw.dispatch('activate');
+    assert.equal(await sw.check(),true);
+    assert.ok(!sw.fetched.some(url=>/\.(zip|md)$/.test(url)));
+    assert.ok(sw.fetched.some(url=>url.includes('driver-race.js')));
+  }
+});
+
 test('offline launch, language switches and every local script, style and circuit work under each deployment scope',async()=>{
   for(const scope of ['https://preview.example/','https://icedud.github.io/apex-kart/','http://localhost:8644/']){
     const sw=worker(scope);
@@ -120,7 +131,7 @@ test('offline launch, language switches and every local script, style and circui
     }
     const urls=[...page.matchAll(/(?:href|src)="(?:\.\/)?(assets\/[^"]+)"/g)].map(m=>m[1]);
     for(const url of new Set([...urls,'assets/canyon.webp','assets/alpine.webp','assets/neon.webp',
-      'assets/apple-touch-icon.png','assets/icon-192.png','assets/icon-512.png','manifest.webmanifest'])){
+      'docs/APEX-KART-Driver-v0.2.md','assets/APEX-KART-Driver-Kit.zip','assets/apple-touch-icon.png','assets/icon-192.png','assets/icon-512.png','manifest.webmanifest'])){
       const response=await sw.request(url);
       assert.equal(response?.status,200,url);
       assert.deepEqual(Buffer.from(await response.arrayBuffer()),fs.readFileSync(path.join(root,url.split('?')[0])))
