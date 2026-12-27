@@ -830,7 +830,7 @@ class RaceView {
   const box=this.raceBox;
   const dist=(box?box.width/box.height:gl.canvas.clientWidth/gl.canvas.clientHeight)<.92?6.6:5.2;
   let eye=[c.x-sin(a)*dist+shake*sin(t*120),2.46+.26*v+shake*sin(t*136),c.z-cos(a)*dist],
-  target=[c.x+sin(a)*4,.76+v*.24,c.z+cos(a)*4],fov=57+v*5+clamp(1.-state.time*.65,0,1)*7;
+  target=[c.x+sin(a)*4,.76+v*.24,c.z+cos(a)*4],fov=57+v*5+(state.section?0:clamp(1.-state.time*.65,0,1)*7);
   // Exact critically damped response. Base the goal on whether the jet is
   // burning, so extending a burst never restarts the camera transition.
   const slip=c.slip>0 ? min(1,c.slip/.22) : 0;
@@ -850,7 +850,7 @@ class RaceView {
    const correction=limit-side;
    eye[0]-=cos(behind.angle)*correction;eye[2]+=sin(behind.angle)*correction;
   }
-  if(!shot&&state.time<1.6){
+  if(!shot&&!state.section&&state.time<1.6){
    const amount=clamp(1-state.time/1.6,0,1);
    target[0]-=amount*c.x*.64;eye[0]-=amount*c.x*.22;
   }

@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://icedud.github.io/apex-kart/?lang=zh#start"><strong>▶ 进入游戏</strong></a>
   &nbsp; &nbsp; <a href="https://icedud.github.io/apex-kart/?lang=zh">浏览官网</a>
-  &nbsp; &nbsp; <a href="https://github.com/IceDuD/apex-kart/raw/refs/heads/feature/mobile-controls/downloads/ApexKart-Mobile.apk">Android 体验版 0.1.2</a>
+  &nbsp; &nbsp; <a href="https://github.com/IceDuD/apex-kart/raw/refs/heads/feature/mobile-controls/downloads/ApexKart-Mobile.apk">Android 体验版 0.1.3</a>
 </p>
 
 <a href="https://icedud.github.io/apex-kart/?lang=zh#start"><img src="./docs/race.webp" width="100%" alt="APEX KART 实机竞速画面，点击前往游戏入口"></a>
@@ -39,11 +39,15 @@
 
 - [**人机对战**](https://icedud.github.io/apex-kart/?lang=zh&setup=solo)　共五档。在三圈比赛中战胜极限 AI，解锁当前赛道的**觉悟**。其他赛道需要分别挑战。进度保存在当前浏览器中。旧版没有记录获胜赛道，升级后需要逐图挑战。它会在直道小幅摆车蓄气，并根据赛道选择走线和续喷时机。极限与觉悟在困难赛道从第一圈就会尝试近道。
 - [**单人计时**](https://icedud.github.io/apex-kart/?lang=zh&setup=trial)　过起点开始计时，不限圈数。紫色表示最快分段，把三段最佳成绩相加，就能看到自己的理论最快圈。
-- [**双人联机**](https://icedud.github.io/apex-kart/?lang=zh&setup=online)　房主选好赛道，点击「创建双人房间」并分享邀请链接。好友打开链接加入，倒计时后发车。
+- [**双人联机**](https://icedud.github.io/apex-kart/?lang=zh&setup=online)　房主选好赛道，点击「创建双人房间」并分享邀请链接。好友打开链接加入，倒计时后发车。赛后房主可以在「下一局赛道」换图。换图会清除双方的准备状态，两人都点「准备再战」后发车。双方都需要使用新版，局域网房主也需重启新版服务。
+
+**分段练习**　在「赛后分析」里点 S1、S2 或 S3，反复练同一段。紫色推荐标出双方共同完成的圈次中，你累计落后最多的分段。提前 55 米飞驰起步，带一罐普通氮气，过线开始计时。本场参考取双方最快的分段时间，S1 排除第一圈的静止发车。练习成绩只保留到离开本场比赛，计时后回正会让本次练习无效。联机赛后需确认离开房间才能开始单人练习。
+
+**好友影子挑战**　在排行榜或车手记录中，点带回放的成绩旁的「挑战」。从计时榜出发可以逐圈追赶，跑出更快的有效圈后，目标自动切换到你的最快影子。从对战榜出发会跟随上榜车手完整跑三圈，经过计时门就能看到差距。影子不会碰撞或提供尾流，三圈挑战单独结算。
 
 ## 稍微落后，也能运用策略反超！
 
-跟住前车，借尾流蓄力，出弯时变线反超。打开介绍页的「对战」，从起点或最后 12 秒看两台觉悟 AI 在霓虹夜城交锋。切换圈次，看看差距是在哪一圈拉开的。
+跟住前车，借尾流蓄力，出弯时变线反超。新秀和职业 AI 会在直道上利用尾流加速超车，入弯前仍会减速。打开介绍页的「对战」，从起点或最后 12 秒看两台觉悟 AI 在霓虹夜城交锋。切换圈次，看看差距是在哪一圈拉开的。
 
 ## 好友排行榜
 

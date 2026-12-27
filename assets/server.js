@@ -9,6 +9,7 @@ const crypto = require('node:crypto');
 const { performance } = require('node:perf_hooks');
 const { spawn } = require('node:child_process');
 const Sim = require('./sim.js');
+const KartMatch = require('./match.js');
 
 const HOST = process.env.HOST || '0.0.0.0';
 const PORT = Number(process.env.PORT || 8633);
@@ -163,6 +164,7 @@ function close(peer, code = 1000) {
   peers.delete(peer);
   const room = peer.room;
   if (!room || !rooms.delete(room.code)) return;
+  room.match?.stop();
   for (const other of room.players) {
     if (other !== peer) {
       send(other, {type:'left'});
@@ -210,7 +212,7 @@ function receive(peer, chunk) {
     try { message = JSON.parse(decoder.decode(body)); }
     catch { return close(peer,1007); }
     if (!message || typeof message.type !== 'string') return close(peer,1008);
-    handle(peer,message,now);
+    handle(peer,message);
   }
   peer.pending = data;
 }
@@ -234,36 +236,16 @@ server.on('upgrade', (req,socket,head) => {
   if (head.length) receive(peer,head);
 });
 
-// Clients send controls only. The server owns contacts, clock, and results.
-const INPUT_TIMEOUT = 650;
-const neutral = () => ({gas:false, brake:false, steer:0, drift:false, boost:false, boostPresses:0, reset:false});
-function start(room) {
-  room.state = room.sim.create('online');
-  room.ready = [false,false];
-  room.phase = 'race';
-  room.stamp = performance.now();
-  room.elapsed = 0;
-  room.step = 0;
-  for (const p of room.players) {
-    p.seq = 0;
-    p.input = neutral();
-    p.tapReset = false;
-    p.boostPresses = 0;
-    p.lastInput = room.stamp;
-  }
-  broadcast(room,{type:'start',track:room.track,state:room.state});
-}
-function handle(peer, msg, now) {
+// Both transports use the same authoritative race, ready and track rules.
+function handle(peer, msg) {
   let room = peer.room;
   if (!room) {
     if (msg.rules !== Sim.rules) return fail(peer,'游戏版本不一致，请刷新页面后重试。');
     if (msg.type === 'create') {
       let code;
       do { code = String(crypto.randomInt(100000,1000000)); } while (rooms.has(code));
-      // A room keeps its own circuit across rounds. Joining clients cannot
-      // replace it, and older clients without a track use the first circuit.
       const track = Number.isInteger(msg.track) && msg.track >= 0 && msg.track < 4 ? msg.track : 0;
-      room = {code,track,sim:Sim.forTrack(track),players:[],phase:'waiting'};
+      room = {code,track,players:[]};
       rooms.set(code,room);
     } else if (msg.type === 'join') {
       const code = typeof msg.code === 'string' || Number.isInteger(msg.code) ? String(msg.code).trim() : '';
@@ -275,69 +257,14 @@ function handle(peer, msg, now) {
     peer.index = room.players.length;
     room.players.push(peer);
     send(peer,{type:'room',code:room.code,index:peer.index,track:room.track,rules:Sim.rules});
-    if (room.players.length === 2) start(room);
+    if (room.players.length === 2) {
+      room.match = new KartMatch(room.track, data => broadcast(room,data));
+      room.match.start();
+    }
     return;
   }
-  if (room.phase === 'race' && msg.type === 'input' && msg.input) {
-    const i = msg.input;
-    if (Number.isSafeInteger(msg.seq) && msg.seq > 0) {
-      if (msg.seq <= peer.seq) return;
-      peer.seq = msg.seq;
-    }
-    if (now - peer.lastInput > INPUT_TIMEOUT) {
-      peer.boostPresses = 0;
-      peer.tapReset = false;
-    }
-    // Count physical down edges ourselves, including a release and a second
-    // press arriving together. Repeated held-key packets don't spend a tank.
-    if (i.boost && !peer.input.boost) peer.boostPresses = Math.min(2,peer.boostPresses+1);
-    if (i.reset) peer.tapReset = true;
-    peer.lastInput = now;
-    peer.input = {
-      gas:!!i.gas, brake:!!i.brake, drift:!!i.drift,
-      steer:Number.isFinite(i.steer) ? Math.max(-1,Math.min(1,i.steer)) : 0,
-      boost:!!i.boost, reset:!!i.reset
-    };
-  } else if (room.phase === 'end' && msg.type === 'rematch') {
-    room.ready[peer.index] = true;
-    broadcast(room,{type:'ready',ready:room.ready});
-    if (room.ready.every(Boolean)) start(room);
-  }
+  room.match?.receive(peer.index,msg);
 }
-const DT = 1/60;
-setInterval(() => {
-  const now = performance.now();
-  for (const room of rooms.values()) {
-    if (room.phase !== 'race') continue;
-    room.elapsed += Math.min(0.25,(now - room.stamp) / 1000);
-    room.stamp = now;
-    if (room.elapsed < DT) continue;
-    // Timeout only neutralizes the simulation. Keep the last received key
-    // level for edge detection if a stalled connection resumes mid-press.
-    const inputs = room.players.map((p,i) => {
-      const result = now - p.lastInput > INPUT_TIMEOUT ?
-        {...neutral(),reset:p.input.reset && room.state.cars[i].resetHeld} :
-        {...p.input,reset:p.input.reset||p.tapReset,boostPresses:p.boostPresses};
-      p.tapReset = false;
-      p.boostPresses = 0;
-      return result;
-    });
-    let update = false;
-    while (room.elapsed >= DT) {
-      room.sim.step(room.state,inputs,DT);
-      // A catch-up tick may integrate multiple steps. Consume each edge once.
-      for (const input of inputs) input.boostPresses = 0;
-      room.elapsed -= DT;
-      if (++room.step % 2 === 0) update = true;
-    }
-    const state = room.state;
-    if (state.cars.every(c => c.finish != null) ||
-        state.cars.some(c => c.finish != null && state.time - c.finish >= 20)) {
-      room.phase = 'end';
-      broadcast(room,{type:'end',state});
-    } else if (update) broadcast(room,{type:'state',state,ack:room.players.map(p=>p.seq)});
-  }
-},8).unref();
 setInterval(() => {
   const now = performance.now();
   for (const peer of peers) {

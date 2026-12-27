@@ -246,7 +246,12 @@
     // The next corner, not cruising pace, sets the braking point under boost.
     const full=c.charge>=(sim.boostCapacity||2);
     const clear=speed>v+(full?6:3);
-    if(!c.boost) speed=min(speed,spec.pace);
+    if(!c.boost){
+      // The initial tow kick exceeds Rookie and Pro's cruise brake threshold.
+      // Allow room for the kick and run-up, preserving all approach limits.
+      const passingPace=c.slip>0 && (level===0 || level===1) ? spec.pace+6 : spec.pace;
+      speed=min(speed,passingPace);
+    }
     // Leave enough grip for the next change of direction on a downhill boost.
     if(sim.shortcut && c.gold>0 && bend>.029) speed=min(speed,46);
     const brake=v>speed+2.5;

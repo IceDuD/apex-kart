@@ -1,4 +1,4 @@
-// Host-side race clock. The transport assigns seats; clients only supply controls.
+// Shared WebRTC/LAN race clock. The transport assigns seats, never the clients.
 (() => {
   'use strict';
   const DT = 1 / 60;
@@ -20,6 +20,8 @@
     #stamp = 0;
     #elapsed = 0;
     #ticks = 0;
+    #trackOptions = [false, false];
+    #revision = 0;
 
     constructor(trackId, emit) {
       if (typeof emit !== 'function') throw new TypeError('Missing match broadcaster');
@@ -47,10 +49,27 @@
 
     receive(index, msg) {
       if ((index !== 0 && index !== 1) || !msg || typeof msg !== 'object') return;
-      if (this.#phase === 'end' && msg.type === 'rematch') {
-        if (this.#ready[index]) return;
-        this.#ready[index] = true;
-        this.#emit({type:'ready', ready:this.#ready.slice()});
+      if (this.#phase === 'race' && msg.type === 'trackOptions') {
+        // Older clients always rematch on the original track. Only enable
+        // changes if both drivers can display and confirm the new choice.
+        this.#trackOptions[index] = true;
+        return;
+      }
+      if (this.#phase === 'end') {
+        if (this.#revision && msg.revision !== this.#revision) return;
+        if (msg.type === 'nextTrack') {
+          if (index !== 0 || !this.#revision || ![0,1,2,3].includes(msg.track) ||
+              msg.track === this.#sim.id) return;
+          this.#sim = globalThis.Sim.forTrack(msg.track);
+          // A late ready for the previous selection must not start a race.
+          this.#revision++;
+          this.#ready.fill(false);
+        } else if (msg.type === 'rematch') {
+          const ready = !this.#revision || msg.ready !== false;
+          if (this.#ready[index] === ready) return;
+          this.#ready[index] = ready;
+        } else return;
+        this.#emit({type:'ready',ready:this.#ready.slice(),track:this.#sim.id,revision:this.#revision});
         if (this.#phase === 'end' && this.#ready.every(Boolean)) this.#begin();
         return;
       }
@@ -108,7 +127,8 @@
           clearInterval(this.#timer);
           this.#timer = null;
           this.#phase = 'end';
-          this.#emit({type:'end', state:copy(state)});
+          if (this.#trackOptions.every(Boolean)) this.#revision++;
+          this.#emit({type:'end',state:copy(state),revision:this.#revision});
           return;
         }
       }
@@ -123,4 +143,5 @@
     }
   }
   globalThis.KartMatch = KartMatch;
+  if (typeof module !== 'undefined' && module.exports) module.exports = KartMatch;
 })();

@@ -246,7 +246,8 @@
           // delivering. No confirmations means automatic reliable fallback.
           if (msg.type === 'frames' && this.fast && msg.version === frameVersion && msg.round === this.round)
             this.fastUntil = performance.now() + 650;
-          if (msg.type === 'input' || msg.type === 'rematch') this.match?.receive(1,msg);
+          if (msg.type === 'input' || msg.type === 'rematch' || msg.type === 'trackOptions')
+            this.match?.receive(1,msg);
           return;
         }
         if (msg.type === 'full') return this.fail(t('房间已满，请加入其他房间。','Room full. Try another room.'));
@@ -257,8 +258,11 @@
           return this.dispatch({type:'room',index:1,code:this.room,track:this.track});
         }
         if (!this.joined) return;
-        if (msg.type === 'ready' && Array.isArray(msg.ready) && msg.ready.length === 2)
-          this.dispatch({type:'ready',ready:msg.ready.map(Boolean)});
+        if (msg.type === 'ready' && !this.started && Array.isArray(msg.ready) && msg.ready.length === 2) {
+          const track = msg.track ?? this.track;
+          if (![0,1,2,3].includes(track) || msg.ready.some(v => typeof v !== 'boolean')) return;
+          return this.dispatch({type:'ready',ready:msg.ready,track,revision:msg.revision});
+        }
         if (msg.type === 'state') return this.snapshot(msg);
         if (msg.type === 'start' || msg.type === 'end') {
           const first = msg.state?.cars?.[0];
@@ -270,6 +274,11 @@
           if (msg.type === 'start') {
             if (this.started || (msg.round !== undefined &&
                 (!Number.isSafeInteger(msg.round) || msg.round <= this.round))) return;
+            // The map belongs to the round, not the invitation. Old hosts
+            // can omit this field, in which case the room track still wins.
+            const track = msg.track ?? this.track;
+            if (![0,1,2,3].includes(track)) return;
+            this.track = track;
             this.round = msg.round ?? 0;
             this.layout = layout;
             this.started = true;
@@ -280,7 +289,7 @@
             if (!this.started || (msg.round ?? 0) !== this.round) return;
             this.started = false;
           }
-          this.dispatch({type:msg.type,track:this.track,state:msg.state});
+          this.dispatch({type:msg.type,track:this.track,state:msg.state,revision:msg.revision});
         }
       });
       channel.on('open', () => {
@@ -301,7 +310,7 @@
     transmit(msg) {
       const channel = this.channel;
       if (!channel?.open) return;
-      if (msg.type === 'start') { this.round++; this.fastUntil = 0 }
+      if (msg.type === 'start') { this.track = msg.track; this.round++; this.fastUntil = 0 }
       if (msg.type === 'state') {
         const fast = this.fast;
         if (fast?.readyState === 'open' && performance.now() < this.fastUntil && validAck(msg.ack)) {

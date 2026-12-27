@@ -273,6 +273,39 @@
     return plausible(sim, lap, true) ? serializeLap(sim, lap, true) : null;
   }
 
+  // Only accept an already validated leaderboard tape. The posted driver's
+  // clock ends at their finish, even when the film follows the other kart.
+  function rivalTarget(sim, tape, row) {
+    const race = row.mode === 'race', seat = race ? tape.player : 0;
+    const driver = race ? tape.state?.cars[seat] : null;
+    const duration = race ? driver?.finish : tape.duration;
+    if (row.track !== sim.id || ![0,1].includes(seat) || !Number.isFinite(duration) ||
+        duration <= 0 || ms(duration) !== row.timeMs || (!race && row.mode !== 'trial'))
+      throw Error('playback');
+    return {
+      name:row.name, duration, race,
+      // Trial.sample reads this reference without copying it into local storage.
+      track:tape,
+      grid(){
+        if (!race) return sim.create('trial');
+        const state = sim.create('chase');
+        // Grid slots have equal physics. Start beside the recorded driver.
+        state.cars = [state.cars[1-seat]];
+        state.targetMs = row.timeMs;
+        return state;
+      },
+      car(t) {
+        return t > duration ? null : tape.sample(Math.max(0,t)).cars[seat];
+      },
+      gapAt(i, splits) {
+        if (!driver || i < 0 || i >= driver.splits.length || i >= splits.length) return null;
+        let a=0,b=0;
+        for (let k=0;k<=i;k++) { a+=splits[k]; b+=driver.splits[k]; }
+        return (ms(a)-ms(b))/1000;
+      }
+    };
+  }
+
   class Trial {
     constructor(sim, guest = null) {
       this.sim = sim;
@@ -507,7 +540,7 @@
     return decodeFilm(sim,file);
   }
 
-  const api = {Trial, Replay, exportGhost, readGhost, raceGhost, readBoardGhost, ghostFileLimit,
+  const api = {Trial, Replay, rivalTarget, exportGhost, readGhost, raceGhost, readBoardGhost, ghostFileLimit,
     raceFilm, readRaceFilm, raceFileLimit,
     best:sim => load(sim)?.duration ?? null};
   globalThis.KartTape = api;

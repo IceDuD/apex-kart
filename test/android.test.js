@@ -4,6 +4,27 @@ const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const {execFileSync}=require('node:child_process'),{tmpdir}=require('node:os');
 const read=file=>fs.readFileSync(path.join(__dirname,'../android',file),'utf8');
 
+test('Android back cancels leaving a room or returns from practice without closing results',()=>{
+ const clicks=[];
+ const elements={};
+ const byId=id=>elements[id]??={hidden:false,click(){clicks.push(id)}};
+ let confirming=true;
+ const root={
+   document:{getElementById:byId,addEventListener(){},querySelectorAll:()=>[],
+    querySelector:s=>confirming&&s==='.raLeave button'?byId('cancel'):null},
+   window:{addEventListener(){},dispatchEvent(e){clicks.push(e.code)}},
+   KeyboardEvent:class{constructor(_,init){Object.assign(this,init)}}
+ };
+ vm.runInNewContext(read('native.js'),root);
+ const back=()=>assert.equal(root.window.apexBack(),true);
+ back();
+ confirming=false;back();
+ byId('raceAnalysis').hidden=true;back();
+ assert.deepEqual(clicks,['cancel','analysisBack','Escape']);
+ byId('drillCard').hidden=true;back();
+ assert.deepEqual(clicks.slice(3),['Escape','exitGame']);
+});
+
 test('native file export uses the APK origin, one chunk per acknowledgement and cancellation',async()=>{
  const events={},messages=[],origin='https://appassets.androidplatform.net';
  const listen=(name,fn)=>{events[name]=fn};

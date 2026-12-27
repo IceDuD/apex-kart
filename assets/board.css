@@ -121,7 +121,11 @@
 .leaderRow{gap:12px;border-bottom:1px solid #eeeef2;padding:12px 4px;font-size:15px}
 .leaderRow.mine{background:#f2f8ff;border-radius:10px}
 .leaderRow>:first-child,.leaderRow>:last-child{flex:0 0 48px;text-align:center}
-.leaderRow>:last-child{flex-basis:84px}
+.leaderRow>:last-child{flex-basis:144px}
+.boardActions{display:flex;gap:6px;align-items:center}
+.boardActions button{flex:1;min-height:38px}
+.boardChase{background:#1066c9;color:#fff;font-weight:600;font-size:13px;border-radius:24px}
+.boardChase:hover{background:#0053a6}
 .leaderRow>:nth-child(2){flex:1;min-width:0}
 .leaderRow>:nth-child(3){text-align:right;min-width:90px}
 .boardLabels{padding:4px 4px 8px;font-size:12px;color:var(--muted);font-weight:600}
@@ -178,12 +182,21 @@
  .leaderRow{gap:7px;padding-inline:0;font-size:14px}
  .leaderRow>:first-child{flex-basis:32px}
  .leaderRow>:nth-child(3){min-width:74px}
- .leaderRow>:last-child{flex-basis:66px}
- .boardPlay{font-size:12px;gap:3px}
+ .leaderRow>:last-child{flex-basis:100px}
+ .boardActions{gap:4px}
+ .boardActions .boardPlay{flex:0 0 38px;font-size:0;gap:0}
+ .boardActions .boardPlay .ico{width:15px}
+ .boardChase{font-size:12px}
  .boardPlay .ico{width:12px}
  .lapClock strong{font-size:14px}
  .boardLabels{font-size:12px}
  .compactBoard .lapOwner strong{font-size:13px}
+}
+@media(max-width:360px){
+ .leaderRow{flex-wrap:wrap}
+ .leaderRow.boardLabels>:last-child{display:none}
+ .leaderRow>:last-child{flex-basis:calc(100% - 39px);margin-left:39px;text-align:left}
+ .boardActions .boardPlay{flex:1;font-size:12px;gap:5px}
 }
 @media(max-height:540px){
  #leaderboard{--side:18px;border-radius:20px;padding-bottom:14px;max-height:96dvh;scroll-padding-top:56px}

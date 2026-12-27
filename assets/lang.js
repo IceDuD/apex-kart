@@ -18,6 +18,7 @@
   root.lang = lang === 'zh' ? 'zh-CN' : 'en';
   if (lang === 'en') {
     document.title = 'APEX KART · Head-to-Head Kart Racing';
+    document.querySelector('meta[name="description"]').content = 'Race a friend or challenge five AI levels across four tracks. Draft, compare three-lap times, watch both karts in replay or chase a solo ghost.';
     for (const node of document.querySelectorAll('[data-en]')) node.textContent = node.dataset.en;
     for (const node of document.querySelectorAll('[data-en-label]')) node.setAttribute('aria-label', node.dataset.enLabel);
     for (const node of document.querySelectorAll('[data-en-alt]')) node.alt = node.dataset.enAlt;
@@ -49,6 +50,8 @@
   function switchLanguage() {
     const target = lang === 'zh' ? 'en' : 'zh';
     const next = new URL(location.href);
+    // Some local-file browsers cannot remove a consumed deep link in place.
+    for (const key of ['setup', 'room', 'board', 'track']) next.searchParams.delete(key);
     next.searchParams.set('lang', target);
     try { localStorage.setItem(localeKey, target) } catch {}
     if ($('#lobby').open) {
@@ -66,4 +69,3 @@
   }
   for (const button of document.querySelectorAll('.langToggle')) button.addEventListener('click', switchLanguage);
 })();
-    document.querySelector('meta[name="description"]').content = 'Race a friend or challenge five AI levels across four tracks. Draft, compare three-lap times, watch both karts in replay or chase a solo ghost.';

@@ -55,10 +55,13 @@ window.apexBack=()=>{
   return true
  }
  if(!$('race').hidden){
-  const raceEnd=!$('cover').hidden&&!$('exitGame').hidden;
-  const analysis=!$('raceAnalysis').hidden;
+  if(!$('raceAnalysis').hidden){
+   (document.querySelector('.raLeave button')||$('analysisBack')).click();
+   return true
+  }
+  const raceEnd=!$('cover').hidden&&!$('exitGame').hidden&&$('drillCard').hidden;
   window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',cancelable:true}));
-  if(raceEnd&&!analysis&&!$('cover').hidden&&!$('again').disabled)$('exitGame').click();
+  if(raceEnd&&!$('cover').hidden&&!$('again').disabled)$('exitGame').click();
   return true
  }
  if(document.documentElement.classList.contains('appNavOpen')){

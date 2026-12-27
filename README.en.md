@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://icedud.github.io/apex-kart/?lang=en#start"><strong>▶ Enter Game</strong></a>
   &nbsp; &nbsp; <a href="https://icedud.github.io/apex-kart/?lang=en">Explore the site</a>
-  &nbsp; &nbsp; <a href="https://github.com/IceDuD/apex-kart/raw/refs/heads/feature/mobile-controls/downloads/ApexKart-Mobile.apk">Android preview 0.1.2</a>
+  &nbsp; &nbsp; <a href="https://github.com/IceDuD/apex-kart/raw/refs/heads/feature/mobile-controls/downloads/ApexKart-Mobile.apk">Android preview 0.1.3</a>
 </p>
 
 <a href="https://icedud.github.io/apex-kart/?lang=en#start"><img src="./docs/race.webp" width="100%" alt="APEX KART gameplay. Click to open the game page."></a>
@@ -39,11 +39,15 @@ For a first run, choose **Azure Coast → Race AI → Rookie**. Hold drift throu
 
 - [**Race AI**](https://icedud.github.io/apex-kart/?lang=en&setup=solo) — Five levels. Beat Extreme in a three-lap race to unlock **Awakening** on that circuit. This browser saves each circuit’s progress separately. The old global unlock did not record which track you won, so each circuit starts locked on upgrade. It uses short drifts to charge on straights and links boosts to suit each racing line. Both top levels attempt shortcuts from lap one.
 - [**Time Trial**](https://icedud.github.io/apex-kart/?lang=en&setup=trial) — Cross the start line and run as many laps as you like. Purple marks the fastest time for a sector. Your three best sector times add up to your theoretical best lap.
-- [**Multiplayer**](https://icedud.github.io/apex-kart/?lang=en&setup=online) — Pick a circuit, select **Create Room**, then **Copy Invite Link**. Send it to a friend. The countdown starts when they join.
+- [**Multiplayer**](https://icedud.github.io/apex-kart/?lang=en&setup=online) — Pick a circuit, select **Create Room**, then **Copy Invite Link**. Send it to a friend. The countdown starts when they join. After the race, the host can change **Next track** in the results. This clears both ready votes. Select **Ready up** on both devices to race again. Both drivers need the update. For LAN races, restart the updated server too.
+
+**Sector practice** — Select S1, S2 or S3 in **Race analysis** to repeat that sector. The suggested sector is where you lost the most time across laps both drivers completed. Start 55 m before the gate with a rolling kart and one nitro tank. The clock starts at the gate. The reference is the fastest sector by either driver, excluding the standing start for S1. A reset during timing invalidates the attempt. Practice times stay with this race only. Entering practice after multiplayer asks you to confirm leaving the room.
+
+**Race a friend’s ghost** — Select **Race** next to a replay on the leaderboard or a driver profile. In Time Trial, beat the ghost on a valid lap to start chasing your personal best. On the race board, chase the listed driver for all three laps and check the gap at each gate. Ghosts have no collisions or slipstream. Three-lap challenges have separate results.
 
 ## Turn a small gap into an overtake
 
-Tuck in behind the leader, build a slipstream boost and pull alongside on corner exit. Watch two Awakening drivers duel in Neon City from the grid or jump to the final 12 seconds. Compare laps to find the turning point.
+Tuck in behind the leader, build a slipstream boost and pull alongside on corner exit. Rookie and Pro drivers use the burst to pass on straights and still brake for corners. Watch two Awakening drivers duel in Neon City from the grid or jump to the final 12 seconds. Compare laps to find the turning point.
 
 ## Friends’ leaderboards
 

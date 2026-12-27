@@ -221,6 +221,18 @@
   function create(mode='pve') {
     return {mode,time:-3,cars:mode==='trial'?[car(0,true)]:[car(0),car(1)]};
   }
+  // One flying sector with a short run-up, on the same timing gates as a lap.
+  // Never pad the split/lap arrays with fictitious times to skip earlier gates.
+  function createSector(index) {
+    if(!Number.isInteger(index)||index<0||index>2)throw RangeError('sector');
+    const state=create('trial'), c=state.cars[0];
+    const from=index?cuts[index-1]:0, progress=from-55;
+    const p=at(progress);
+    Object.assign(c,p,{progress,charge:1,vx:30*sin(p.angle),vz:30*cos(p.angle)});
+    state.time=-2;
+    state.section={index,from,to:cuts[index]};
+    return state;
+  }
   function resetCar(c,other,i,mode) {
     // Progress is an unwrapped arc length. Keep the pending timing gate even
     // when backing over the line, so a recrossing cannot create another split.
@@ -605,23 +617,28 @@
       drift:abs(steer)>.45 && speed>21 && bend>.019,boost:c.charge>=1 && c.boost<=0 && bend<.005};
   }
 
-  function timing(c,old,end,h,trial) {
+  function timing(c,old,end,h,state) {
     if(c.finish!==null || c.progress<=old) return;
     // Unwrapped progress and the next pending gate prevent double-counting
     // after reversing across a timing line. Interpolate within the 120 Hz step.
     const sector=c.splits.length%3;
-    const gate=c.startTime===null ? 0 : sector===2 ? c.lap*length : (c.lap-1)*length+cuts[sector];
+    const gate=state.section ? (c.startTime===null ? state.section.from : state.section.to)
+      : c.startTime===null ? 0 : sector===2 ? c.lap*length : (c.lap-1)*length+cuts[sector];
     if(c.progress<gate) return;
     const crossing=end-h*clamp((c.progress-gate)/(c.progress-old),0,1);
     if(c.startTime===null) {
       c.startTime=crossing;
       return;
     }
+    if(state.section){
+      c.finish=crossing;
+      return;
+    }
     const elapsed=crossing-c.startTime;
     c.splits.push(elapsed-c.splits.reduce((a,b)=>a+b,0));
     if(sector!==2) return;
     c.lapTimes.push(elapsed-c.lapTimes.reduce((a,b)=>a+b,0));
-    if(!trial && c.lap===laps) c.finish=crossing;
+    if(state.mode!=='trial' && c.lap===laps) c.finish=crossing;
     else { c.lap++; c.invalid=false; }
   }
   function step(state,inputs,dt=1/60) {
@@ -669,7 +686,7 @@
         const p=project(c), old=c.progress;
         c.offset=p.offset;
         c.progress=p.s;
-        timing(c,old,state.time-h*(substeps-k-1),h,state.mode==='trial');
+        timing(c,old,state.time-h*(substeps-k-1),h,state);
       }
       if(cars.length===2 && state.mode!=='trial') {
         updateDraft(cars[0],cars[1],h);
@@ -684,7 +701,7 @@
     const choose=globalThis.rivalInput||externalAI;
     return typeof choose==='function'?choose(sim,state,index,level):basicBot(state,index);
   }
-  const sim={id,rules,recordId,track,width,length,laps,boostCapacity,boostDuration,goldDuration,draftDuration,slipDuration,draftCooldown,draftRange,blockedPass,resetDistance,phaseDuration,spacing,bounds,cuts,forTrack,at,height,shortcut,shortcutAt,inBoostLane,boostingInLane,laneOffset,create,basicBot,bot,step};
+  const sim={id,rules,recordId,track,width,length,laps,boostCapacity,boostDuration,goldDuration,draftDuration,slipDuration,draftCooldown,draftRange,blockedPass,resetDistance,phaseDuration,spacing,bounds,cuts,forTrack,at,height,shortcut,shortcutAt,inBoostLane,boostingInLane,laneOffset,create,createSector,basicBot,bot,step};
   return sim;
   }
   const Sim=forTrack();
