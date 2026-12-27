@@ -12,7 +12,7 @@ fs.mkdirSync(path.join(res,'drawable-nodpi'),{recursive:true});
 fs.copyFileSync(path.join(root,'assets/icon-512.png'),path.join(res,'drawable-nodpi/kart_icon.png'));
 const server=fs.readFileSync(path.join(root,'assets/server.js'),'utf8');
 const list=server.split('const staticFiles = new Set(')[1].split('...[')[1].split('].map(name')[0];
-const names=Array.from(list.matchAll(/'([a-z0-9.-]+)'/g),m=>m[1]);
+const names=Array.from(list.matchAll(/'((?:i18n\/)?[a-z0-9.-]+)'/g),m=>m[1]);
 for(const file of ['app.js','app-nav.js','sim.js','launch.js','launch-art.js','launch-sound.js','launch-flyby.wav','exhibition.js']){
  assert(names.includes(file),'Missing launch or race resource: '+file);
 }
@@ -32,6 +32,7 @@ const changes={
 };
 for(const file of ['index.html',...names.map(s=>'assets/'+s)]){
  const from=path.join(root,file),to=path.join(out,file);
+ fs.mkdirSync(path.dirname(to),{recursive:true});
  if(!changes[file]){fs.copyFileSync(from,to);continue}
  let s=fs.readFileSync(from,'utf8').replace(/\r\n/g,'\n');
  for(const [a,b] of changes[file]){

@@ -151,7 +151,8 @@ public final class KartActivity extends Activity {
                 && !req.isForMainFrame()) return checkVersion();
             String path = uri.getPath();
             if (!"GET".equals(req.getMethod()) || path == null || path.contains("..") ||
-                !(isGame(uri) || path.equals("/native.js") || path.matches("/assets/[a-zA-Z0-9.-]+")))
+                !(isGame(uri) || path.equals("/native.js") || path.matches("/assets/[a-zA-Z0-9.-]+") ||
+                  path.matches("/assets/i18n/(site|race|boards|controls)[.]js")))
                 return missing();
             String mime;
             if (path.endsWith(".html")) mime = "text/html";

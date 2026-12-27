@@ -1,6 +1,6 @@
 (() => {
 'use strict';
-const T=window.kartT, en=window.kartLang==='en';
+const T=window.kartT;
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const on=(s,fn)=>$(s).addEventListener('click',fn);
 const hero=$('.hero'),lobby=$('#lobby'),race=$('#race'),cover=$('#cover'),sound=window.KartSound;
@@ -148,6 +148,7 @@ const ai=[
  [T('极限','Extreme'),T('从第一圈就抢占内线，全力出弯。','Attacks the inside line from lap one.')],
  [T('觉悟','Awakening'),T('针对每条赛道调整走线和氮气时机。','Tunes its line and nitro timing for each track.')]
 ];
+const aiName=()=>T('{level} AI','{level} AI',{level:ai[level][0]});
 const {EXTREME,AWAKENING,awakened,recordExtremeWin}=RaceTiming;
 const demoSplits=[[8.619,8.202,8.591],[11.368,12.617,11.479],[13.201,12.507,14.764],[13.301,12.046,12.815]];
 const getPref=(k,d,max=3)=>{try{const v=localStorage.getItem('apex.'+k);return v!==null&&/^[0-9]$/.test(v)&&+v<=max?+v:d}catch{return d}};
@@ -262,10 +263,10 @@ function chooseMap(n,save=false){
  const photo=$('.vista img');
  const src=new URL(image+'.webp',document.querySelector('link[rel=stylesheet]').href).href;
  if(photo.src!==src&&!reduced)photo.animate([{opacity:.45,scale:1.035},{opacity:1,scale:1}],{duration:500,easing:'ease-out'});
- photo.src=src;photo.alt=name+T('赛道实景',' circuit');$('#lobbyImage').src=src;
+ photo.src=src;photo.alt=T('{name}赛道实景','{name} circuit',{name});$('#lobbyImage').src=src;
  $('#trackTitle').textContent=name;$('#trackStory').innerHTML=story+'<br>'+tip;
  $('#grade').textContent=grade;$('#distance').textContent=Math.round(Sim.length);
- $('#lobbyName').textContent=name;$('#lobbyMeta').textContent=grade+'　·　'+(Sim.length/1000).toFixed(3)+' km';
+ $('#lobbyName').textContent=name;$('#lobbyMeta').textContent=grade+' · '+(Sim.length/1000).toLocaleString(window.kartLang,{minimumFractionDigits:3,maximumFractionDigits:3})+'\u00a0km';
  cutCue.hidden=true;
  for(const map of [$('#map'),$('.circuitMap')]){
   paintMap(map,Sim.id);
@@ -294,7 +295,7 @@ function updateLock(){
  if(unlocked)button.removeAttribute('aria-describedby');
  else{
   const name=courses[Sim.id][0];
-  lockHint.textContent=T('在'+name+'战胜极限 AI，解锁本图觉悟。','Beat Extreme on '+name+' to unlock Awakening here.');
+  lockHint.textContent=T('在{name}战胜极限 AI，解锁本图觉悟。','Beat Extreme on {name} to unlock Awakening here.',{name});
   button.setAttribute('aria-describedby',lockHint.id);
   if(level===AWAKENING)chooseLevel(EXTREME,modeChoice==='solo')
  }
@@ -346,7 +347,7 @@ const keyLabel=k=>Bindings.label(k);
 function resetPrompt(wrong){
  if(coarseInput.matches)return wrong?T('方向错误 · 轻触回正','Wrong way · Tap Reset'):T('轻触回正，回到赛道','Tap Reset to return to the track');
  const key=keyLabel('reset');
- return wrong?T('方向错误 · 按 ','Wrong way · Press ')+key+T(' 回正',' to reset'):T('按 ','Press ')+key+T(' 回到赛道',' to return to the track')
+ return wrong?T('方向错误 · 按 {key} 回正','Wrong way · Press {key} to reset',{key}):T('按 {key} 回到赛道','Press {key} to return to the track',{key})
 }
 function updateKeysUI(){
  for(const button of $$('[data-bind]')){
@@ -357,8 +358,8 @@ function updateKeysUI(){
  }
  const [w,a,s,d,shift,space,r]=['gas','left','brake','right','drift','boost','reset'].map(keyLabel);
  $$('.keyset kbd').forEach((e,i)=>{e.textContent=[w,a,s,d,shift,space,r][i];e.classList.toggle('longKey',e.textContent.length>3)});
- $('#steeringText').textContent=T('按住 '+w+' 加速，用 '+a+' / '+d+' 转向。按住 '+s+' 刹车，停稳后继续按可倒车。','Hold '+w+' to accelerate. Steer with '+a+' / '+d+'. Hold '+s+' to brake, then keep holding to reverse.');
- $('#driftText').textContent=T('转向时按住 '+shift+' 漂移。松开后车尾还会滑一小段，轻压反方向就能收住。满一格按 '+space+' 加速，攒满两格会自动合成更强、更持久的超级氮气。加速中也能漂移蓄能，按键续喷。','Hold '+shift+' while turning to drift. The rear slides briefly after you release. Countersteer to straighten up. Press '+space+' with one full tank to boost, or fill both for a stronger, longer Super Nitro boost. Drift during a boost to recharge and press again to extend it.');
+ $('#steeringText').textContent=T('按住 {w} 加速，用 {a} / {d} 转向。按住 {s} 刹车，停稳后继续按可倒车。','Hold {w} to accelerate. Steer with {a} / {d}. Hold {s} to brake, then keep holding to reverse.',{w,a,d,s});
+ $('#driftText').textContent=T('转向时按住 {shift} 漂移。松开后车尾还会滑一小段，轻压反方向就能收住。满一格按 {space} 加速，攒满两格会自动合成更强、更持久的超级氮气。加速中也能漂移蓄能，按键续喷。','Hold {shift} while turning to drift. The rear slides briefly after you release. Countersteer to straighten up. Press {space} with one full tank to boost, or fill both for a stronger, longer Super Nitro boost. Drift during a boost to recharge and press again to extend it.',{shift,space});
  $('#resetKey').textContent=r;
  if(coarseInput.matches){
   $('#steeringText').textContent=TouchControls.autoGas()
@@ -367,7 +368,7 @@ function updateKeysUI(){
   $('#driftText').textContent=T('转向时按住漂移。松开后车尾还会滑一小段，轻点反方向就能收住。满一格点氮气加速，攒满两格会自动合成更强、更持久的超级氮气。加速中也能漂移蓄能，再点一次续喷。','Hold Drift as you turn. The rear slides briefly after you release. Tap the opposite arrow to straighten up. Tap Nitro with one full tank to boost, or fill both for a stronger, longer Super Nitro boost. Drift during a boost to recharge and tap again to extend it.');
   $('#resetKey').textContent=T('回正键','Reset')
  }
- $('#hint').textContent=T(w+' 加速　 '+s+' 刹车　 '+a+' / '+d+' 转向　 '+shift+' 漂移　 '+space+' 氮气　 '+r+T(' 回正',' to reset'),w+' Gas　'+s+' Brake　'+a+' / '+d+' Steer　'+shift+' Drift　'+space+' Boost　'+r+' Reset')
+ $('#hint').textContent=T('{w} 加速　 {s} 刹车　 {a} / {d} 转向　 {shift} 漂移　 {space} 氮气　 {r} 回正','{w} Gas　{s} Brake　{a} / {d} Steer　{shift} Drift　{space} Boost　{r} Reset',{w,s,a,d,shift,space,r})
 
 }
 $$('[data-bind]').forEach(b=>b.onclick=()=>{clearControls();(coarseInput.matches?TouchControls:Bindings).open()});
@@ -511,7 +512,10 @@ function showInvitation(){
  pick.hidden=urls.length<2;
  pick.replaceChildren(...urls.map(url=>new Option(new URL(url).host,url)));
  const update=()=>{
-  const invite=new URL(location.pathname,pick.value);
+  // Only share the room. Keep the guest's language and local preferences.
+  const invite=new URL(pick.value);
+  invite.pathname=location.pathname;
+  invite.search=invite.hash='';
   invite.searchParams.set('room',liveRoom);
   $('#invite').value=invite.href
  };
@@ -558,7 +562,7 @@ function connect(code){
  }
  if(!served){
   const link=document.createElement('a');
-  link.href='https://icedud.github.io/apex-kart/?lang='+window.kartLang+'&setup=online';
+  link.href='https://icedud.github.io/apex-kart/?setup=online';
   link.textContent=T('打开在线版，创建或加入房间 ↗','Play multiplayer online ↗');
   link.style.textDecoration='underline';$('#info').replaceChildren(link);return
  }
@@ -581,9 +585,25 @@ function connect(code){
   if(ws!==socket)return;
   const msg=JSON.parse(e.data);
   if(msg.type==='error'){
-   if(msg.message==='游戏版本不一致，请刷新页面后重试。')return networkError(T(msg.message,'Game versions differ. Reload the page and try again.'));
-   const errors={'找不到房间，请核对六位房间号。':'Room not found. Check the six-digit code.','房间已满，请加入其他房间。':'Room full. Try another room.','请先创建或加入房间。':'Create or join a room first.'};
-   return networkError(en&&Object.hasOwn(errors,msg.message)?errors[msg.message]:msg.message);
+   // Accept the four pre-localization LAN responses, but never display
+   // arbitrary text from a remote endpoint.
+   const legacy={
+    '游戏版本不一致，请刷新页面后重试。':'RULES_MISMATCH',
+    '找不到房间，请核对六位房间号。':'ROOM_NOT_FOUND',
+    '房间已满，请加入其他房间。':'ROOM_FULL',
+    '请先创建或加入房间。':'ROOM_REQUIRED'
+   };
+   const code=msg.code??(Object.hasOwn(legacy,msg.message)?legacy[msg.message]:msg.message);
+   const errors={
+    RULES_MISMATCH:T('游戏版本不一致，请刷新页面后重试。','Game versions differ. Reload the page and try again.'),
+    ROOM_NOT_FOUND:T('找不到房间，请核对六位房间号。','Room not found. Check the six-digit code.'),
+    ROOM_FULL:T('房间已满，请加入其他房间。','Room full. Try another room.'),
+    ROOM_REQUIRED:T('请先创建或加入房间。','Create or join a room first.'),
+    WEBRTC_REQUIRED:T('此浏览器不支持 WebRTC，请换用 Chrome 或 Edge。','This browser needs WebRTC. Try Chrome or Edge.'),
+    MATCHMAKING_UNAVAILABLE:T('无法连接联机服务，请换个网络重试。','Could not reach matchmaking. Try a different network.'),
+    DIRECT_FAILED:T('直连未能建立，请核对房间号，或换个网络再试。','Could not connect. Check the room code or try a different network.')
+   };
+   return networkError(Object.hasOwn(errors,code)?errors[code]:failed);
   }
   if(msg.type==='left')return networkError(T('另一位车手已退出房间。','The other driver left the room.'));
   if(msg.type==='room'){
@@ -691,7 +711,7 @@ function start(mode,s){
  chronos=new Clock(Sim.id,mode==='trial',player);
  $('#race').dataset.phase=mode;
  dots[1].style.display=mode==='trial'?'none':'';
- $('.modeName').textContent=mode==='trial'?T('单人计时','Time Trial'):mode==='online'?T('双人竞速','Multiplayer'):ai[level][0]+' AI';
+ $('.modeName').textContent=mode==='trial'?T('单人计时','Time Trial'):mode==='online'?T('双人竞速','Multiplayer'):aiName();
  $('#shotTitle').textContent=courses[Sim.id][0]+(mode==='tour'?T(' · 赛道漫游',' · Track Tour'):T(' · 实机演示',' · Race Demo'));
  $('.lapTotal').hidden=mode==='trial';$('.place').hidden=mode==='trial'||mode==='chase';
  ghostOptions();
@@ -759,7 +779,7 @@ function pauseSolo(){
  if(phase==='chase')return modal(T('影子挑战','Ghost race'),courses[Sim.id][0]+' · '+T('三圈','3 laps')+'\n'+pursuit.target.name+'   '+duration(pursuit.target.duration),T('继续驾驶','Resume'),pauseSolo);
  const bestLap=chronos.records[3];
  const summary=phase==='trial'?T('本机最佳　','Best lap　')+duration(bestLap)+(Number.isFinite(bestLap)?T('\n理论最快　','\nOptimal lap　')+duration(chronos.records.slice(0,3).reduce((a,b)=>a+b,0)):''):T('个人最快圈　','Best lap　')+duration(chronos.pb);
- modal(phase==='trial'?T('计时暂停','Time trial paused'):T('比赛暂停','Race paused'),courses[Sim.id][0]+'　·　'+(phase==='trial'?T('单人计时','Time Trial'):ai[level][0]+' AI')+'\n'+summary,T('继续驾驶','Resume'),pauseSolo)
+ modal(phase==='trial'?T('计时暂停','Time trial paused'):T('比赛暂停','Race paused'),courses[Sim.id][0]+'　·　'+(phase==='trial'?T('单人计时','Time Trial'):aiName())+'\n'+summary,T('继续驾驶','Resume'),pauseSolo)
 }
 function confirmLeave(){
  clearControls();sendInput(true);paused=true;modal(T('退出比赛？','Leave the race?'),T('联机比赛仍在进行，退出会关闭双方的房间。','The race is still running. Leaving closes the room for both drivers.'),T('继续比赛','Resume Race'),resumeOnline)
@@ -812,7 +832,7 @@ function resetResults(){
  $('#raceAnalysis').hidden=true;
  $('#raceAnalysis').replaceChildren()
 }
-const opponentName=()=>phase==='solo'?ai[level][0]+' AI':T('对手','Rival');
+const opponentName=()=>phase==='solo'?aiName():T('对手','Rival');
 on('#openAnalysis',()=>{
  if(!raceOver||cover.hidden||KartReview.active)return;
  releaseReady();
@@ -927,7 +947,7 @@ function followAI(){
   $('.followAI strong').textContent=T('正在观战 · ','Watching · ')+opponentName()
  }
  const metres=Math.max(0,Math.ceil(Sim.length*Sim.laps-rival.progress));
- setText($('.followAI div span'),T('第 '+rival.lap+' 圈','Lap '+rival.lap)+' / '+Sim.laps+'　·　'+T('剩余 '+metres+' 米',metres+' m left'))
+ setText($('.followAI div span'),T('第 {lap} 圈 / {laps}　·　剩余 {metres} 米','Lap {lap} / {laps}　·　{metres} m left',{lap:rival.lap,laps:Sim.laps,metres}))
 }
 function settleAI(){
  if(!watchingAI||raceOver||phase!=='solo')return;
@@ -944,7 +964,7 @@ function finish(){
  KartBoard.keepRace(Sim,phase,replayTape,player,state);
  const fastest=Number.isFinite(chronos.pb)?T('\n个人最快圈　','\nBest lap　')+duration(chronos.pb):'';
  const vs=opponentName(),other=o.finish===null?T('未完赛','DNF'):duration(o.finish);
- modal(win?T('率先冲线！','You win!'):T('第 2 名','2nd place'),T('你的用时　','Your time　')+(c.finish===null?T('未完赛','DNF'):duration(c.finish))+'\n'+vs+T('用时　',' time　')+other+fastest,T('再来一局','Race Again'),()=>{
+ modal(win?T('率先冲线！','You win!'):T('第 2 名','2nd place'),T('你的用时　','Your time　')+(c.finish===null?T('未完赛','DNF'):duration(c.finish))+'\n'+T('{vs}用时　','{vs} time　',{vs})+other+fastest,T('再来一局','Race Again'),()=>{
   if(phase==='online')send({type:'rematch',revision:rematch?.revision,ready:!rematch?.ready});else start('solo')
  });
  const unlock=recordExtremeWin(Sim,phase,level,c,o);
@@ -1088,7 +1108,7 @@ function updateNitro(c){
  let fuel=reserve,info='';
  if(c.gold>0)fuel=T('超级氮气 ','Super Nitro ')+secondsLeft(c.gold);
  else if(burn)fuel=T('加速 ','Boost ')+secondsLeft(c.boost);
- else if(gold)fuel=phased?T('已储存','Stored'):T('持续 ','')+secondsLeft(Sim.goldDuration);
+ else if(gold)fuel=phased?T('已储存','Stored'):T('持续 {remaining}','{remaining}',{remaining:secondsLeft(Sim.goldDuration)});
  if(phased)info=T('锁定 ','Locked ')+secondsLeft(c.phased);
  else if(charging)info=T('漂移蓄能','Charging');
  else if(count){

@@ -1,10 +1,12 @@
 # APEX KART · Android 体验版
 
-[下载 ApexKart-Mobile.apk](https://github.com/IceDuD/apex-kart/raw/refs/heads/feature/mobile-controls/downloads/ApexKart-Mobile.apk) · 0.1.5 · Android 8.0 及以上
+[下载 ApexKart-Mobile.apk](https://github.com/IceDuD/apex-kart/raw/refs/heads/feature/mobile-controls/downloads/ApexKart-Mobile.apk) · 0.2.0 · Android 8.0 及以上
+
+点击首页或发车大厅的地球图标，可切换七种语言。选择「跟随系统」后，下次启动将自动匹配设备偏好。
 
 从右侧气泡点「发车」直达大厅，或点「更新」检查新版。点下方的 × 可以暂时收起气泡，下次打开应用时会重新显示。滑到介绍页底部也能进入游戏，或点「Star on GitHub」查看项目。
 
-进入「排行榜 → AI 车手」，选好红蓝双方和赛道，即可观看三圈对决。想训练自己的车手或导入朋友的策略，请在电脑上打开[AI 车手 PK](https://icedud.github.io/apex-kart/?lang=zh&board=drivers&track=0)。
+进入「排行榜 → AI 车手」，选好红蓝双方和赛道，即可观看三圈对决。想训练自己的车手或导入朋友的策略，请在电脑上打开[AI 车手 PK](https://icedud.github.io/apex-kart/?board=drivers&track=0)。
 
 在赛后分析中选择分段反复练习，或从排行榜挑战好友的单圈、三圈影子。双方更新后，联机房主可以直接在成绩页换图再战。
 
@@ -12,7 +14,7 @@
 
 请使用支持 WebGL 2 的手机，并将 Android System WebView 更新到最新版本。四条赛道的人机对战和单人计时赛均可离线玩。联网后，可通过六位房间号与同版本的网页版或安卓玩家联机。
 
-**从 0.1.4 更新**时，可轻点「更新」下载新版。更早版本请从本页下载。打开新版 APK，按系统提示覆盖安装即可保留本地记录和触控布局。请勿先卸载旧版。应用和浏览器各自保存记录和键位，排行榜和影子可通过文件导入。
+**从 0.1.4 或 0.1.5 更新**时，可轻点「更新」下载新版。更早版本请从本页下载。打开新版 APK，按系统提示覆盖安装即可保留本地记录和触控布局。请勿先卸载旧版。应用和浏览器各自保存记录和键位，排行榜和影子可通过文件导入。
 
 应用使用沉浸式横屏，触控键随横屏方向避让摄像头。按住游戏画面不会弹出 WebView 长按菜单，系统导航、双指识屏等手势仍可能响应。遇到误触，可以在大厅点「触控布局」把按钮往内移，或在手机的游戏工具箱里调整防误触选项。
 
@@ -24,11 +26,11 @@ The app's edge shortcut opens the race lobby. The update button compares its emb
 
 Use JDK 17, Gradle 9.4.1, Android SDK 36 with Build Tools 36.0.0 and Node.js 22.6+. From the repository root run `gradle -p android assembleRelease`. The Gradle task bundles the web assets before packaging and writes the unsigned build to `android/build/outputs/apk/release/`.
 
-For in-place updates, keep the application ID and signing certificate unchanged and increment `versionCode` (6 for 0.1.5). Sign with the original external keystore using the SDK's `apksigner sign`. Run `apksigner verify --verbose --print-certs` on the signed APK and compare the certificate fingerprint below before distribution. Keep all keys and credentials outside this repository.
+For in-place updates, keep the application ID and signing certificate unchanged and increment `versionCode` (7 for 0.2.0). Sign with the original external keystore using the SDK's `apksigner sign`. Run `apksigner verify --verbose --print-certs` on the signed APK and compare the certificate fingerprint below before distribution. Keep all keys and credentials outside this repository.
 
 Run `node --test test/android.test.js` to check the web bundle and Android integration without the Android SDK. Run `node --test` and `node tools/verify.js` for the project checks.
 
-## 0.1.5 verification
+## 0.2.0 verification
 
-- APK SHA-256 `b409cfd447814a3f5be0207319cbb293b0b5eb97c2722db5ed28bcd037ac6fde`
+- APK SHA-256 `86009826587ba352b25291739b93aee3d5ff6f1a81139bb65aa7561a81ad7133`
 - Signing certificate SHA-256 `f5e27ef9e0fe9399cd678ad7101227a6796d19e01b7714c737da310d7fc72bc1`

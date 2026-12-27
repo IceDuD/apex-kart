@@ -8,8 +8,13 @@
   const filename = driver => driver.author + '-' + driver.model + '.kartai.json';
   const supports = (driver,sim) => driver.rules === sim.rules &&
     driver.tracks.some(t => t.id === sim.id && t.recordId === sim.recordId);
-  function fail(path,zh='格式有误',en='Invalid value') {
-    throw Error((path ? path + ' · ' : '') + (globalThis.kartT ? globalThis.kartT(zh,en) : zh));
+  function fail(path,zh='格式有误',en='Invalid value',values) {
+    const prefix=path ? path + ' · ' : '';
+    const format=text=>values ? text.replace(/\{(\w+)\}/g,(_,key)=>values[key]) : text;
+    const message=globalThis.kartT ? globalThis.kartT(zh,en,values) : format(zh);
+    const error=Error(prefix+message);
+    if (node) error.englishMessage=prefix+format(en);
+    throw error;
   }
 
   // Driver's right is positive; the simulation's world angle increases to
@@ -60,7 +65,7 @@
     if (!Array.isArray(a)) fail(path,'需要数组','Expected an array');
     if (a.length<min || a.length>max) {
       const n = min===max ? min : min+'–'+max;
-      fail(path,'应有 '+n+' 项，实际 '+a.length+' 项','Expected '+n+' items, got '+a.length);
+      fail(path,'应有 {n} 项，实际 {actual} 项','Expected {n} items, got {actual}',{n,actual:a.length});
     }
   }
   function scalar(n,path) {
@@ -94,9 +99,9 @@
     if (typeof d.model!=='string' || !/^[\p{L}\p{Nd} ._+()-]{1,48}$/u.test(d.model) || d.model.trim()!==d.model)
       fail('model','模型名限 1–48 个字，首尾不可有空格','Use 1–48 valid model characters without outer spaces');
     if (d.name!==d.author+'-'+d.model)
-      fail('name','车手名应为 '+d.author+'-'+d.model,'Expected '+d.author+'-'+d.model);
+      fail('name','车手名应为 {name}','Expected {name}',{name:d.author+'-'+d.model});
     if (file!==undefined && file!==filename(d))
-      fail('','请将文件命名为 '+filename(d),'Name the file '+filename(d));
+      fail('','请将文件命名为 {file}','Name the file {file}',{file:filename(d)});
     if (!Number.isInteger(d.revision) || d.revision<1 || d.revision>2147483647) fail('revision');
     if (d.rules!==Sim.rules) fail('rules','比赛规则版本不匹配','Incompatible racing rules');
     list(d.tracks,1,4,'tracks');

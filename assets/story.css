@@ -71,8 +71,8 @@ main>section .reel{display:flow-root}
 main h2{font-size:var(--title);font-weight:750;letter-spacing:-.055em;line-height:1.13;text-wrap:balance}
 main h2 em{font-style:normal}
 main p{font-size:var(--type);color:#525762;line-height:1.72;text-wrap:pretty}
-html:lang(en) main p{line-height:1.5}
-html:lang(en) main h2{letter-spacing:-.06em;line-height:1.04}
+html:is(:lang(en),:lang(es),:lang(pt),:lang(ko),:lang(ja)) main p{line-height:1.5}
+html:is(:lang(en),:lang(es),:lang(pt),:lang(ko),:lang(ja)) main h2{letter-spacing:-.06em;line-height:1.04}
 .eyebrow{display:flex;align-items:center;gap:.56em;font-size:var(--small);line-height:1.25;font-weight:650;letter-spacing:.025em;margin-bottom:var(--space)}
 .eyebrow .ico{width:1.45em;height:1.08em;stroke:none;fill:currentColor}
 .spread{display:grid;grid-template-columns:minmax(0,42fr) minmax(0,52fr);gap:6%;align-items:center}
@@ -152,7 +152,7 @@ html.appNav.appNavOpen .launch,header.navMenu .launch{background:white;color:#0b
 .hero h1 .heroStack svg{width:580px}
 .heroWide{display:none}
 .heroTitle p{font-size:clamp(19px,min(1.95vw,3.75svh),36px);font-weight:550;line-height:1.3;color:#fff;letter-spacing:.06em;margin:clamp(15px,3.25svh,39px) 0 0 .15em}
-html:lang(en) .heroTitle p{letter-spacing:-.02em}
+html:is(:lang(en),:lang(es),:lang(pt),:lang(ko),:lang(ja)) .heroTitle p{letter-spacing:-.02em}
 .heroActions{display:flex;align-items:center;gap:20px;margin-top:clamp(22px,4.4svh,52px)}
 #overview .watch{
  color:#fff;background:#091b373b;border:1px solid #ffffff9c;
@@ -427,7 +427,7 @@ footer .githubStar:focus-visible{outline:2px solid white;outline-offset:4px}
  .duelCaption{left:var(--inset);font-size:13px}
  .duelCopy h2,.guide h2{font-size:var(--title)}
  #timing .lapFeature h2 br{display:none}
- html:lang(en) #timing .lapFeature h2 br{display:block}
+ html:is(:lang(en),:lang(es),:lang(pt),:lang(ko),:lang(ja)) #timing .lapFeature h2 br{display:block}
  #timing .lapFeature h2{font-size:calc(.93 * var(--title))}
  #timing .digits{font-size:min(12.8vw,85px)}
  #timing .insFoot{margin-top:18px;padding-top:18px}

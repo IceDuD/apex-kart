@@ -74,7 +74,7 @@ test('APK manifest limits permissions, uses hardware rendering and landscape',()
 test('APK upgrades the previous mobile build and allows the intro to start with sound',()=>{
  const gradle=read('build.gradle'),activity=read('src/KartActivity.java');
  assert.match(gradle,/applicationId\s+'io\.github\.icedud\.apexkart\.mobile'/);
- assert.ok(Number(gradle.match(/versionCode\s+(\d+)/)?.[1])>5,'upgrade from 0.1.4');
+ assert.ok(Number(gradle.match(/versionCode\s+(\d+)/)?.[1])>6,'upgrade from 0.1.5');
  assert.match(gradle,/inputs\.files\(.+'build.gradle'/);
  assert.match(activity,/loadUrl\(ORIGIN\s*\+\s*"\/index\.html\?launch=app"\)/);
  assert.match(activity,/setMediaPlaybackRequiresUserGesture\(false\)/);
@@ -194,6 +194,12 @@ test('APK packs the web intro, homepage, race and room protocol alongside the na
  for(const file of ['launch.css','launch-art.js','launch-sound.js','launch.js','launch-flyby.wav',
   'pwa.js','story.css','story.js','exhibition.js','app-nav.js','sim.js','peer.js']){
   // An APK-only prefix in peer.js would make web and Android rooms invisible to each other.
+  assert.ok(packed('assets/'+file).equals(fs.readFileSync(path.join(root,'assets',file))),file);
+ }
+ // The WebView serves a restricted set of paths. A packed file alone is insufficient.
+ const paths=Array.from(read('src/KartActivity.java').matchAll(/path\.matches\("([^"]+)"\)/g),m=>new RegExp('^'+m[1]+'$'));
+ for(const file of ['locale.js','locale.css','i18n/site.js','i18n/boards.js','i18n/race.js','i18n/controls.js']){
+  assert.ok(paths.some(re=>re.test('/assets/'+file)),file);
   assert.ok(packed('assets/'+file).equals(fs.readFileSync(path.join(root,'assets',file))),file);
  }
  const wav=packed('assets/launch-flyby.wav');

@@ -151,7 +151,7 @@ style.textContent=`
 document.head.append(style);
 const panel=document.createElement('dialog');
 panel.id='bindingPanel';
-panel.lang=t('zh-CN','en');
+panel.lang=window.kartLang||'en';
 panel.setAttribute('aria-labelledby','bindTitle');
 panel.setAttribute('aria-describedby','bindPrompt');
 panel.innerHTML=`
@@ -198,14 +198,14 @@ function assign(code){
     // A newly added alternate must never silently unbind another action's only key.
     if(!old&&otherSlot==='0'){
       if(action===otherAction){say(t('该按键已是主键，请选择其他按键。','This is already the primary key. Choose another.'),'error');return}
-      if(!draft[otherAction][1]){say(t('这是'+names[otherAction]+'的唯一按键，请先为它设置备用键。','Assign an alternate key to '+names[otherAction]+' before reusing its only key.'),'error');return}
+      if(!draft[otherAction][1]){say(t('这是{action}的唯一按键，请先为它设置备用键。','Assign an alternate key to {action} first.',{action:names[otherAction]}),'error');return}
       draft[otherAction]=[draft[otherAction][1],''];
     }else draft[otherAction][otherSlot]=old;
   }
   draft[action][slot]=code;
-  const note=other&&old?t('已交换'+slotName(armed)+'与'+slotName(other)+'。','Swapped '+slotName(armed)+' and '+slotName(other)+'.'):
-    code?t(slotName(armed)+'已设为 '+labels[code]+'。',slotName(armed)+' is now '+labels[code]+'.'):
-    t('已清除'+names[action]+'备用键。','Cleared the alternate key for '+names[action]+'.');
+  const note=other&&old?t('已交换{a}与{b}。','Swapped {a} and {b}.',{a:slotName(armed),b:slotName(other)}):
+    code?t('{a}已设为 {key}。','{a} is now {key}.',{a:slotName(armed),key:labels[code]}):
+    t('已清除{action}备用键。','Cleared the alternate key for {action}.',{action:names[action]});
   disarm(code==='Control'||code==='Alt'?note+t(' 注意避开浏览器快捷键。',' Avoid browser shortcuts.'):note);
 }
 for(const b of buttons)b.onclick=()=>{

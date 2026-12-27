@@ -1,7 +1,6 @@
 // GitHub Pages transport. Load the signalling library only for multiplayer.
 (() => {
   'use strict';
-  const t = window.kartT;
   // Only match peers using the same driving rules.
   const prefix = 'apex-kart-icedud-'+globalThis.Sim.rules+'-';
   const random = () => crypto.getRandomValues(new Uint32Array(1))[0];
@@ -10,8 +9,6 @@
     'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js',
     'https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'
   ];
-  const unavailable = () => t('无法连接联机服务，请换个网络重试。','Could not reach matchmaking. Try a different network.');
-  const lost = () => t('直连未能建立，请核对房间号，或换个网络再试。','Could not connect. Check the room code or try a different network.');
   let downloading;
   async function loadPeer() {
     if (window.Peer) return window.Peer;
@@ -131,12 +128,12 @@
       if (this.layout < 3 && msg.state) for (const car of msg.state.cars) car.draftLock = 0;
       if (this.readyState === 1) this.onmessage?.({data:JSON.stringify(msg)});
     }
-    fail(message) {
-      this.dispatch({type:'error',message});
+    fail(code) {
+      this.dispatch({type:'error',code,message:code});
       this.close();
     }
     async init(msg) {
-      if (!window.RTCPeerConnection) return this.fail(t('此浏览器不支持 WebRTC，请换用 Chrome 或 Edge。','This browser needs WebRTC. Try Chrome or Edge.'));
+      if (!window.RTCPeerConnection) return this.fail('WEBRTC_REQUIRED');
       this.host = msg.type === 'create';
       this.room = this.host ? code() : msg.code;
       this.track = msg.track;
@@ -144,7 +141,7 @@
         downloading ||= loadPeer().finally(() => { downloading = null });
         const Peer = await downloading;
         if (this.readyState === 1) this.register(Peer, 0);
-      } catch { this.fail(unavailable()) }
+      } catch { this.fail('MATCHMAKING_UNAVAILABLE') }
     }
     register(Peer, attempt) {
       const id = prefix + (this.host ? this.room : 'driver-' + random().toString(36) + random().toString(36));
@@ -174,10 +171,10 @@
           return this.register(Peer,attempt+1);
         }
         if (this.host && e.type === 'peer-unavailable') return;
-        this.fail(e.type === 'peer-unavailable' ? t('找不到房间，请核对六位房间号。','Room not found. Check the six-digit code.') : unavailable());
+        this.fail(e.type === 'peer-unavailable' ? 'ROOM_NOT_FOUND' : 'MATCHMAKING_UNAVAILABLE');
       });
       peer.on('disconnected', () => {
-        if (peer === this.peer && this.registered && !this.connected) this.fail(unavailable());
+        if (peer === this.peer && this.registered && !this.connected) this.fail('MATCHMAKING_UNAVAILABLE');
       });
     }
     // Both ends opt in over the original ordered connection. The separate
@@ -224,7 +221,7 @@
       return true;
     }
     listen(channel) {
-      if (!channel) return this.fail(lost());
+      if (!channel) return this.fail('DIRECT_FAILED');
       this.channel = channel;
       const ended = () => {
         if (this.channel !== channel) return;
@@ -232,7 +229,7 @@
         this.closeFrames();
         this.channel = null;
         if (this.connected) this.dispatch({type:'left'});
-        else if (!this.host) this.fail(lost());
+        else if (!this.host) this.fail('DIRECT_FAILED');
       };
       this.pending = setTimeout(() => { ended(); channel.close() },15000);
       channel.on('close', ended);
@@ -250,7 +247,7 @@
             this.match?.receive(1,msg);
           return;
         }
-        if (msg.type === 'full') return this.fail(t('房间已满，请加入其他房间。','Room full. Try another room.'));
+        if (msg.type === 'full') return this.fail('ROOM_FULL');
         if (msg.type === 'room' && msg.code === this.room && [0,1,2,3].includes(msg.track) && !this.joined) {
           this.joined = true;
           this.track = msg.track;
@@ -321,7 +318,7 @@
         if (channel.dataChannel?.bufferedAmount > 3072) return;
       }
       if (msg.state) msg = {...msg,round:this.round};
-      try { channel.send(JSON.stringify(msg)) } catch { this.fail(lost()) }
+      try { channel.send(JSON.stringify(msg)) } catch { this.fail('DIRECT_FAILED') }
     }
     send(str) {
       const msg = unpack(str);

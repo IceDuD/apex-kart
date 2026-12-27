@@ -178,10 +178,10 @@
  .aiRecap{font-size:11px}
 }
 @media(max-width:430px){
- :lang(en) .aiBoard .boardHero{padding-inline:11px}
- :lang(en) .aiBoard .boardRoute select{font-size:16px;padding-right:18px}
- :lang(en) .aiBoard .boardRoute .ico{width:13px;bottom:2px}
- :lang(en) .aiImport .ico{display:none}
+ :is(:lang(en),:lang(es),:lang(pt),:lang(ko),:lang(ja)) .aiBoard .boardHero{padding-inline:11px}
+ :is(:lang(en),:lang(es),:lang(pt),:lang(ko),:lang(ja)) .aiBoard .boardRoute select{font-size:16px;padding-right:18px}
+ :is(:lang(en),:lang(es),:lang(pt),:lang(ko),:lang(ja)) .aiBoard .boardRoute .ico{width:13px;bottom:2px}
+ :is(:lang(en),:lang(es),:lang(pt),:lang(ko),:lang(ja)) .aiImport .ico{display:none}
 }
 @media(max-height:540px) and (orientation:landscape){
  #leaderboard.aiBoard .boardHead{min-height:44px;padding:5px 0}

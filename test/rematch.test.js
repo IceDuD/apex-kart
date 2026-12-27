@@ -1,7 +1,8 @@
 'use strict';
 const {test}=require('node:test');
-const {EventEmitter}=require('node:events');
-const {compileFunction}=require('node:vm');
+const {EventEmitter,once}=require('node:events');
+const {compileFunction,createContext,runInContext}=require('node:vm');
+const http=require('node:http');
 const {createRequire}=require('node:module');
 const path=require('node:path');
 const fs=require('node:fs');
@@ -12,7 +13,7 @@ globalThis.window=globalThis;
 globalThis.kartT=s=>s;
 require('../assets/peer');
 
-// Real room logic with a manual host clock; no network or live timers.
+// Real room logic with a manual host clock and no live match timers.
 function clock(){
  let now=0,timer;
  const mod={exports:{}};
@@ -24,13 +25,17 @@ function clock(){
 }
 
 // Feed the actual server the same masked WebSocket frames a LAN client sends.
-function lan({Match,performance}){
- const entry=require.resolve('../assets/server.js'),load=createRequire(entry),server=new EventEmitter();
- server.listen=()=>{};
+function roomServer({Match,performance},transport){
+ const entry=require.resolve('../assets/server.js'),load=createRequire(entry);
  compileFunction(fs.readFileSync(entry,'utf8'),['require','__dirname','process','setInterval','console'])(
-  name=>name==='node:http'?{createServer:()=>server}:name==='node:perf_hooks'?{performance}:name==='./match.js'?Match:load(name),
-  path.dirname(entry),{env:{},argv:[]},()=>({unref(){}}),{log(){}}
+  name=>name==='node:http'?transport:name==='node:perf_hooks'?{performance}:name==='./match.js'?Match:load(name),
+  path.dirname(entry),{env:{HOST:'127.0.0.1',PORT:'0'},argv:[]},()=>({unref(){}}),{log(){}}
  );
+}
+function lan(time){
+ const server=new EventEmitter();
+ server.listen=()=>{};
+ roomServer(time,{createServer:()=>server});
  return [0,1].map(()=>{
   const socket=new EventEmitter(),received=[];
   socket.setTimeout=socket.setNoDelay=socket.end=()=>{};
@@ -50,6 +55,144 @@ function lan({Match,performance}){
   }}
  })
 }
+
+test('LAN errors use stable IDs, including when the peer speaks an older protocol',()=>{
+ for(const [message,code] of [
+  [{type:'create',rules:'older'},'RULES_MISMATCH'],
+  [{type:'join',code:'000000',rules:Sim.rules},'ROOM_NOT_FOUND'],
+  [{type:'input',rules:Sim.rules},'ROOM_REQUIRED']
+ ]){
+  const [client]=lan(clock());
+  client.send(message);
+  assert.deepEqual(client.received,[{type:'error',code,message:code}]);
+ }
+});
+
+// Each browser gets its own locale, course names and UI callbacks. Stand in
+// for painting and keyboard input only. Run the shipped connection, result,
+// invitation, next-track and ready handlers against Node's real WebSocket.
+function localizedRoom(language,origin,Socket=WebSocket){
+ const read=name=>fs.readFileSync(require.resolve('../assets/'+name),'utf8');
+ const app=read('app');
+ function section(from,to){
+  const i=app.indexOf(from),j=app.indexOf(to,i);
+  assert.ok(i>=0&&j>i);
+  return app.slice(i,j)
+ }
+ const nodes={};
+ const $=id=>nodes[id]??={add(){},replaceChildren(item){this.value=item.value}};
+ const location=new URL('/?lang='+language+'&launch=app#start',origin);
+ const ctx=createContext({$,URL,WebSocket:Socket,location,performance,Option:class{constructor(text,value){this.value=value}},
+  document:{documentElement:{}},navigator:{language},Sim:Sim.forTrack(0),
+  localStorage:{getItem:()=>null},setTimeout,clearTimeout,cancelAnimationFrame(){},structuredClone});
+ ctx.window=ctx;
+ for(const name of ['locale','i18n/race','i18n/controls','netplay'])runInContext(read(name),ctx);
+ return runInContext(`
+  const T=kartT,direct=false,served=true,loopback=true,lan=[],localRoom=true;
+  const lobby={open:true},sound={start(){},stop(){}},prepare=()=>true,chronos={},duration=String;
+  const KartBoard={keepRace(){}},replayTape={record:drive,finish(){}},recordExtremeWin=()=>false;
+  let socket,sync,liveRoom,timeoutId,phase,player,state,raceOver,level,watchingAI,anim,paused,endTimer,lastPacket;
+  function drive(snapshot){send(sync.input(Sim.bot(snapshot,player,3),performance.now()))}
+  function start(mode,s){
+   clearTimeout(endTimer);phase=mode;raceOver=false;clearRematch();sync=new KartSync(Sim,player,s,performance.now());
+   drive(s)
+  }
+  function chooseMap(id){Sim=Sim.forTrack(id)}
+  function setMode(){} function updateHud(){} function openLobby(text){panel('choices',text)}
+  function modal(title,description,label,onClick){
+   $('#result').textContent=title;$('#times').textContent=description;$('#again').onclick=onClick
+  }
+  ${section('const courses=[','const ai=[')}
+  ${section('function send(msg)','function sendInput(')}
+  ${section('function panel(','function lobbyCopy(')}
+  ${section('function showInvitation()', "on('#enter'")}
+  ${section('function networkError(','const invited=')}
+  ${section('function ahead(', 'function resetResults(')}
+  ${section('const opponentName=',"on('#openAnalysis'")}
+  ${section('function finish(){',"on('#watchReplay'")}
+  ({$,connect,close(){clearTimeout(endTimer);disconnect()},get results(){return raceOver&&state},
+    get track(){return Sim.id},get code(){return liveRoom}})
+ `,ctx)
+}
+
+test('each locale translates new error IDs and legacy replies without displaying unknown wire text',()=>{
+ let socket;
+ class StubSocket{constructor(){socket=this}close(){}}
+ const copy=new Set();
+ for(const language of ['zh-Hans','zh-Hant','en','ja','ko','es','pt-BR']){
+  const page=localizedRoom(language,'http://localhost',StubSocket);
+  function show(error){
+   page.connect('123456');
+   socket.onmessage({data:JSON.stringify({type:'error',...error})});
+   return page.$('#info').textContent
+  }
+  const text=show({code:'ROOM_NOT_FOUND'});
+  assert.equal(show({message:'找不到房间，请核对六位房间号。'}),text);
+  assert.equal(show({code:'ROOM_NOT_FOUND',message:'old server text'}),text);
+  assert.notEqual(show({message:'unknown server text'}),'unknown server text');
+  copy.add(text);
+  page.close()
+ }
+ assert.equal(copy.size,7)
+});
+
+test('Japanese host and Spanish guest finish, change tracks and race again over loopback',{timeout:15000},async t=>{
+ const time=clock();
+ // Advance two ticks only when each seat sent input for this snapshot.
+ // This keeps the real match clock deterministic regardless of CPU speed.
+ class Match extends time.Match{
+  receive(seat,msg){
+   super.receive(seat,msg);
+   if(msg.type!=='input')return;
+   this.seats=(this.seats||0)|(1<<seat);
+   if(this.seats===3){this.seats=0;time.tick()}
+  }
+ }
+ let server;
+ roomServer({...time,Match},{createServer:fn=>server=http.createServer(fn)});
+ t.after(()=>server.close());
+ await once(server,'listening');
+ const base='http://127.0.0.1:'+server.address().port;
+ const host=localizedRoom('ja',base),guest=localizedRoom('es',base),extra=localizedRoom('pt-BR',base);
+ t.after(()=>{for(const c of [host,guest,extra])c.close()});
+ async function waitFor(condition){
+  while(!condition()){
+   t.signal.throwIfAborted();
+   await new Promise(done=>setTimeout(done,5))
+  }
+ }
+ host.connect('');
+ await waitFor(()=>host.code);
+ const url=new URL(host.$('#invite').value);
+ assert.equal(url.href,base+'/?room='+host.code);
+ guest.connect(url.searchParams.get('room'));
+ await waitFor(()=>guest.code);
+ extra.connect(host.code);
+ await waitFor(()=>extra.$('#info').textContent);
+ assert.equal(extra.$('#info').textContent,'Sala cheia. Tente outra.');
+ for(const track of [0,3]){
+  await waitFor(()=>host.results&&guest.results&&host.track===track&&guest.track===track);
+  assert.equal(JSON.stringify(host.results),JSON.stringify(guest.results));
+  assert.ok(host.results.cars.every(car=>car.lapTimes.length===3));
+  const [red,blue]=host.results.cars;
+  assert.equal(host.$('#result').textContent,red.finish<=blue.finish?'優勝！':'2位');
+  assert.equal(guest.$('#result').textContent,red.finish<=blue.finish?'2.º puesto':'¡Ganaste!');
+  assert.ok(host.$('#times').textContent.includes('ライバル'));
+  assert.ok(guest.$('#times').textContent.includes('Tiempo de Rival'));
+  if(track===3)break;
+  guest.$('#again').onclick();
+  await waitFor(()=>host.$('#again').textContent==='相手の準備完了 · 開始');
+  host.$('#nextTrack').value='3';host.$('#nextTrack').onchange();
+  await waitFor(()=>host.$('#nextTrackName').textContent==='ネオンシティ'&&guest.$('#nextTrackName').textContent==='Ciudad Neón');
+  assert.equal(host.$('#nextTrackName').textContent,'ネオンシティ');
+  assert.equal(guest.$('#again').textContent,'Preparar revancha');
+  host.$('#again').onclick();
+  await waitFor(()=>guest.$('#again').textContent==='Amigo listo · Correr');
+  guest.$('#again').onclick()
+ }
+ assert.equal(host.code,guest.code);
+ assert.ok(!time.running());
+});
 
 // Ordered PeerJS channel without signalling, using the shipped KartPeer.
 async function web(){

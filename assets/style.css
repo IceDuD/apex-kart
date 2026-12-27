@@ -76,7 +76,7 @@ button:disabled{opacity:.55;cursor:default}
 
 /* Keep the artwork visible while the preloaded locale is applied. */
 @media (scripting:enabled){
- .language-pending :is(.navActions,nav,.heroTitle p,.phoneJump,.heroBar,.garage,.route,#duel,#timing,#mobile,.guide,.finish,footer){visibility:hidden;animation:localeFallback 0s 2s forwards}
+ .language-pending :is(.navActions,nav,.heroTitle p,.phoneJump,.heroBar,.garage,.route,#duel,#timing,#mobile,.guide,.finish,footer){visibility:hidden}
  @keyframes localeFallback{to{visibility:visible}}
 }
 .navActions,.setupActions,.langToggle{display:flex;align-items:center;white-space:nowrap}

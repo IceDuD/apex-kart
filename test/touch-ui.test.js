@@ -139,7 +139,7 @@ test('sliding a steering finger cannot reset or cancel a second finger drifting'
 
 test('touch recovery prompts use the on-screen control, keyboard prompts follow remapping',()=>{
  for(const english of [false,true]){
-  const ctx={T:(zh,en)=>english?en:zh,coarseInput:{matches:true},Bindings:{label:()=> 'F'}};
+  const ctx={T:(zh,en,args)=>(english?en:zh).replace(/\{(\w+)\}/g,(_,name)=>args[name]),coarseInput:{matches:true},Bindings:{label:()=> 'F'}};
   vm.runInNewContext(section('const keyLabel=', 'function updateKeysUI()'),ctx);
   for(const wrong of [false,true]){
    ctx.coarseInput.matches=true;

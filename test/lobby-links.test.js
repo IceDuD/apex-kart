@@ -3,25 +3,29 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
 const read=name=>fs.readFileSync(require.resolve('../assets/'+name+'.js'),'utf8');
-const app=read('app'),lang=read('lang');
+const app=read('app'),lang=read('locale')+'\n'+read('lang');
 const boardEntry=app.slice(app.indexOf('const boardLink='),app.indexOf("on('#postLap'"));
 
 // Run the language boot script, then the board-entry handler and finally
 // the scheduled setup restoration, in the same order as index.html.
-function page(query,blockHistory=false){
+function page(query,blockHistory=false,writable=false){
  const location=new URL(query,'https://icedud.github.io/apex-kart/');
- let toggle,ready;
+ let ready;
+ const options={},noop=()=>{};
+ function el(){return {dataset:{},setAttribute(k,v){this[k]=v},addEventListener(k,f){this[k]=f},querySelector:()=>el(),append:noop,focus:noop,scrollIntoView:noop}}
+ const menu={...el(),close:noop,showModal:noop,querySelector:()=>({...el(),append(item){if(item.dataset.locale)options[item.dataset.locale]=item}})};
  const lobby={open:false},guide={addEventListener(){}},joining={hidden:true};
  const selected={dataset:{mode:'solo'}},meta={content:'中文介绍'};
  const result={location,lobby,guide,joining,selected,meta};
  const setMode=mode=>selected.dataset.mode=mode;
  const openLobby=()=>{lobby.open=true};
  const elements={
-  '#lobby':lobby, '#lanGuide':guide, '#joining':joining, '#choices':{hidden:false},
+  '#lobby':lobby,'#languages':menu, '#lanGuide':guide, '#joining':joining, '#choices':{hidden:false},
   '#enter':{click:openLobby}, '#join':{click(){joining.hidden=false}}, '#code':{value:'123456'},
   '.modes [aria-pressed="true"]':selected, 'meta[name="description"]':meta
  };
  for(const mode of ['solo','trial','online'])elements['.modes [data-mode="'+mode+'"]']={click:()=>setMode(mode)};
+ location.reload=()=>{result.reloaded=true};
  location.replace=href=>{result.next=new URL(href)};
  const history={state:{frame:4},replaceState(state,_,href){
   if(blockHistory)throw Error('history unavailable');
@@ -30,19 +34,20 @@ function page(query,blockHistory=false){
  const document={
   documentElement:{classList:{remove(){}}},
   querySelector:s=>elements[s],
-  querySelectorAll:s=>s==='.langToggle'?[{addEventListener:(_,fn)=>{toggle=fn}}]:[],
+  querySelectorAll:s=>s==='.langToggle'?[el()]:[], createElement:el,
   addEventListener:(name,fn)=>{if(name==='DOMContentLoaded')ready=fn}
  };
  const ctx=vm.createContext({
   URL,URLSearchParams,location,history,document,navigator:{language:'zh-CN'},
-  localStorage:{getItem(){},setItem(){}},Sim:{},invited:null,setMode,openLobby,
+  localStorage:{getItem(){},setItem(k,v){if(!writable)throw Error("storage blocked");result.saved=[k,v]}},Sim:{},invited:null,setMode,openLobby,
   chooseMap:id=>{result.map=id},KartBoard:{show:(_,mode)=>{result.board=mode}}
  });
  ctx.window=ctx;
  vm.runInContext(lang,ctx);
  vm.runInContext(boardEntry,ctx);
  ready?.();
- return {...result,toggle(){toggle();return result.next}};
+ result.toggle=()=>{options.en.onclick();return result.next};
+ return result;
 }
 
 test('a shared board opens once and switching language restores the current lobby mode',()=>{
@@ -52,7 +57,7 @@ test('a shared board opens once and switching language restores the current lobb
  assert.deepEqual(first.state,{frame:4});
  assert.equal(first.location.search,'?launch=app&lang=zh');
  assert.equal(first.location.hash,'#ranking');
- assert.equal(first.meta.content,'中文介绍');
+ assert.match(first.meta.content,/好友/);
  assert.equal(page(first.location).board,undefined);
  first.selected.dataset.mode='online';
  const second=page(first.toggle());
@@ -92,4 +97,19 @@ test('setup links restore a single setup pane and do not launch a room',()=>{
   assert.equal(p.location.search,'');
  }
  assert.equal(page('?setup=unknown').lobby.open,false);
+});
+
+test('changing language on a chapter reloads without losing the hash',()=>{
+ const p=page('#ranking',false,true);
+ p.toggle();
+ assert.deepEqual(p.saved,['apex.lang','en']);
+ assert.equal(p.reloaded,true);
+ assert.equal(p.location.hash,'#ranking');
+});
+
+test('offline HTML restores the join panel without navigating to an uncached room URL',()=>{
+ const p=page('file:///APEX-KART.html?setup=join',false,true);
+ const url=p.toggle();
+ assert.equal(url.searchParams.get('setup'),'join');
+ assert.equal(url.searchParams.has('room'),false);
 });

@@ -2,18 +2,18 @@
 
 // Bump for every release, including changes to unversioned art or scripts.
 // Activate only after the complete shell is stored. Never navigate a running tab.
-const BUILD='20261227.4';
+const BUILD='20261227.6';
 const root=new URL(self.registration.scope);
 const prefix='apex-kart:shell:'+root.pathname+':';
 const release=prefix+BUILD;
-const downloads=new Set(['docs/APEX-KART-Driver-v0.2.md','assets/APEX-KART-Driver-Kit.zip']);
+const downloads=new Set(['docs/APEX-KART-Driver-v0.2.md','docs/APEX-KART-Driver-v0.2.en.md','assets/APEX-KART-Driver-Kit.zip']);
 const files=new Set([
   'manifest.webmanifest',
   ...[
     'drivers.js','driver-grid.js','driver-race.js','driver-league.js','driver-board.js','driver-board.css','driver-brands.css',
     'mark.svg','apple-touch-icon.png','icon-192.png','icon-512.png',
     'style.css','story.css','story.js','sprint.webp','sprint-tall.webp','race.css','review.css','board.css','touch.css','pwa.css',
-    'lang.js','rivals.js','sim.js','karts.js','island.js','road.js','render.js','sound.js',
+    'locale.js','locale.css','i18n/site.js','i18n/race.js','i18n/boards.js','i18n/controls.js','lang.js','rivals.js','sim.js','karts.js','island.js','road.js','render.js','sound.js',
     'worlds.js','bindings.js','touch-layout.js','touch.js','timing.js','tape.js','review.js',
     'match.js','netplay.js','peer.js','portable.js','friends.js','board.js','exhibition.js','duel.js','app.js','pwa.js','app-nav.js','launch.css','launch.js','launch-art.js','launch-sound.js','launch-flyby.wav',
     // The track picker loads additional scenery on demand.
@@ -32,7 +32,7 @@ function shellPaths(html){
   if(!html.includes('<meta name="apex-build" content="'+BUILD+'">'))throw Error('Another release is live');
   const paths=new Map();
   // Match the exact version queried by the browser, de-duplicating preloads.
-  for(const [,name,version=''] of html.matchAll(/\b(?:src|href)=["'](?:\.\/)?(assets\/[\w.-]+)(\?v=[\w.-]+)?["']/g)){
+  for(const [,name,version=''] of html.matchAll(/\b(?:src|href)=["'](?:\.\/)?(assets\/(?:i18n\/)?[\w.-]+)(\?v=[\w.-]+)?["']/g)){
     if(!files.has(name))throw Error('Unknown game resource: '+name);
     paths.set(name,name+version);
   }
@@ -115,7 +115,7 @@ self.addEventListener('message',event=>{
   event.waitUntil(confirmOffline(type==='REPAIR_OFFLINE').catch(()=>false).then(ready=>port.postMessage({ready,build:BUILD})))
 });
 
-const navigation={launch:['app'],lang:['zh','en'],setup:['solo','trial','online','join','lan']};
+const navigation={launch:['app'],lang:['zh','en','zh-Hans','zh-Hant','ja','ko','es','pt-BR','auto'],setup:['solo','trial','online','join','lan']};
 function shellKey(request){
   if(request.method!=='GET'||request.headers.has('range')||request.headers.has('authorization'))return;
   const url=new URL(request.url);
