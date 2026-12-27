@@ -62,7 +62,18 @@ async function install(){
   // The root URL can still be stale on an edge after a Pages deployment.
   const page=await readStatic(new URL('?build='+BUILD,root).href);
   const urls=shellPaths(await page.clone().text()).map(path=>new URL(path,root).href);
-  const responses=await Promise.all(urls.map(readStatic));
+  // Drain bodies in small groups. Waiting for every header before reading
+  // any body can stall the install when the HTTP connection pool fills up.
+  // Keep the originals intact for Cache.put after the whole shell validates.
+  const responses=[];
+  for(let i=0;i<urls.length;i+=3){
+    const batch=await Promise.all(urls.slice(i,i+3).map(async url=>{
+      const response=await readStatic(url);
+      await response.clone().arrayBuffer();
+      return response
+    }));
+    responses.push(...batch)
+  }
   // Keep the old release intact even if an asset fails or storage is full.
   const existing=await caches.has(release);
   const cache=await caches.open(release);

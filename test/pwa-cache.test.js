@@ -11,7 +11,7 @@ const mime={html:'text/html; charset=utf-8',css:'text/css',md:'text/markdown',zi
 // Simulate the service worker lifecycle without a running server or browser.
 function worker(scope,stores=new Map(),failure='',navigator={}){
   const events={},fetched=[];
-  let claimed=false,offline=false,activated=false;
+  let claimed=false,offline=false,activated=false,unread=0;
   const self={navigator,registration:{scope},addEventListener:(name,fn)=>events[name]=fn,
     skipWaiting(){activated=true},
     clients:{claim(){claimed=true}}};
@@ -49,7 +49,17 @@ function worker(scope,stores=new Map(),failure='',navigator={}){
       return new Response('<html>Please sign in</html>',{headers:{'content-type':'text/html'}})
     }
     if(failure==='redirect'&&name==='index.html')return Response.redirect('https://login.example/');
-    return new Response(body,{headers:{'content-type':mime[name.split('.').pop()],vary:'Accept'}})
+    const response=new Response(body,{headers:{'content-type':mime[name.split('.').pop()],vary:'Accept'}});
+    if(failure==='bounded'&&name.startsWith('assets/')&&!name.endsWith('.zip')){
+      assert.ok(++unread<=4,'connection slots are still held by unread responses');
+      const clone=response.clone.bind(response);
+      response.clone=()=>{
+        const copy=clone(),read=copy.arrayBuffer.bind(copy);
+        copy.arrayBuffer=async()=>{const bytes=await read();--unread;return bytes};
+        return copy
+      }
+    }
+    return response
   }
   vm.runInNewContext(source,{self,caches,fetch,URL});
   function dispatch(name,request){
@@ -203,4 +213,14 @@ test('a new worker retires only its own old shell and only on activation',async(
   await sw.dispatch('activate');
   assert.ok(!stores.has(previous));
   for(const name of other)assert.ok(stores.has(name));
+});
+
+test('installation drains responses before a limited connection pool can stall the first win replay',async()=>{
+  const sw=worker('https://example.test/apex-kart/',new Map(),'bounded');
+  await sw.dispatch('install');
+  await sw.dispatch('activate');
+  sw.disableNetwork();
+  assert.equal(await sw.check(),true);
+  const clip=await sw.request('assets/first-win.js?v=1');
+  assert.match(await clip.text(),/KartFirstWin/);
 });
