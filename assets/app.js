@@ -154,6 +154,7 @@ const getPref=(k,d,max=3)=>{try{const v=localStorage.getItem('apex.'+k);return v
 function keep(k,v){try{localStorage.setItem('apex.'+k,v);return true}catch{return false}}
 let Sim=window.Sim.forTrack(getPref('map',0)),level=getPref('level',2,AWAKENING),modeChoice='solo',chronos;
 let trialTape=null,replayTape=null,raceOver=false,watchingAI=false;
+let pursuit=null,drill=null,drillRecords=[];
 let showGhost=getPref('showGhost',0)===1;
 // Imported laps live only in this tab and are never eligible for records.
 const guests=new Map();
@@ -172,13 +173,20 @@ function ghostOptions(){
  $('#ghostToggle').setAttribute('aria-label',label);
  $('#ghostToggle').closest('label').querySelector('b').textContent=label;
  $('#ghostNote').textContent=note;
- $('#pauseGhostSource').textContent=guest?T('导入','Imported'):lap?T('本机最佳','Personal best'):'';
+ $('#pauseGhostSource').textContent=guest&&pursuit?pursuit.target.name:guest?T('导入','Imported'):lap?T('本机最佳','Personal best'):'';
  $('#pauseGhostSource').hidden=!lap;
  $('#pauseGhostTime').textContent=lap?duration(lap):T('等待首个有效圈','No valid lap yet');
  $('#pauseGhostNote').classList.toggle('empty',!lap);
  $('#ghostToggle').checked=$('#ghostInRace').checked=showGhost;
  $('#ghostTime').hidden=!showGhost||!trialTape||!lap;
- $('#ghostTime').textContent=lap?(guest?T('导入  ','Guest  '):T('影子  ','Ghost  '))+duration(lap):'';
+ $('#ghostTime').textContent=lap?(guest?(pursuit?'':T('导入  ','Guest  ')):T('影子  ','Ghost  '))+duration(lap):'';
+ if(pursuit){
+  $('.modeName').textContent=pursuit.target.race||guest?pursuit.target.name:T('单人计时','Time Trial');
+  if(pursuit.target.race){
+   $('#ghostTime').hidden=false;
+   $('#ghostTime').textContent=duration(pursuit.target.duration)
+  }
+ }
  if(trialTape)$('#ghostSavePause').hidden=!own;
 }
 for(const toggle of [$('#ghostToggle'),$('#ghostInRace')]){
@@ -388,7 +396,10 @@ function sendInput(neutral=false){
 addEventListener('keydown',e=>{
  if(race.hidden||Bindings.isOpen()||TouchControls.isOpen()||KartBoard.open)return;
  if(KartReview.active){KartReview.keyboard(e);return}
- if(raceOver)return;
+ if(raceOver){
+  if(phase==='sector'&&e.code==='Escape'&&!e.repeat){e.stopPropagation();leaveSector()}
+  return
+ }
  if(watchingAI){
   if(e.code==='Escape'&&!e.repeat)settleAI();
   return
@@ -469,11 +480,16 @@ addEventListener('pointerup',releasePad,true);
 addEventListener('pointercancel',releasePad,true);
 
 function panel(name,message=''){
- for(const id of ['choices','waiting','joining'])$('#'+id).hidden=id!==name;
+ for(const id of ['choices','waiting','joining','connecting'])$('#'+id).hidden=id!==name;
  $('#info').textContent=message;
  if(!lobby.open)lobby.showModal()
 }
+let rematch=null;
+function clearRematch(){
+ rematch=null;$('#nextTrackRow').hidden=true
+}
 function disconnect(){
+ clearRematch();
  clearTimeout(timeoutId);
  if(socket){const prev=socket;socket=null;prev.onclose=prev.onmessage=prev.onerror=prev.onopen=null;prev.close()}
  liveRoom='';sync=null
@@ -510,7 +526,7 @@ function showInvitation(){
 on('#enter',()=>openLobby());on('#tryTime',()=>{setMode('trial');openLobby()});
 lobby.addEventListener('close',()=>{if(!phase){disconnect();sound.stop()}});
 lobby.addEventListener('click',e=>{if(e.target===lobby){const r=lobby.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)lobby.close()}});
-$$('.back').forEach(b=>b.onclick=()=>openLobby());
+$$('.back').forEach(b=>b.onclick=()=>{sound.stop();openLobby()});
 on('#join',()=>{panel('joining');$('#code').focus()});
 $('#code').oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,6)};
 $('#joinForm').onsubmit=e=>{e.preventDefault();connect($('#code').value)};
@@ -548,12 +564,19 @@ function connect(code){
  }
  disconnect();
  if(!prepare())return;
- sound.start();$('#info').textContent=T('正在连接…','Connecting…');
- const ws=socket=direct?new KartPeer():new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
- timeoutId=setTimeout(()=>networkError(direct?T('直连超时，请检查网络并重试。','Connection timed out. Check your network and try again.'):T('连接超时，请确认房间服务已启动。','Timed out. Check that the room server is running.')),direct?30000:7000);
- ws.onopen=()=>send(code?{type:'join',code,rules:Sim.rules}:{type:'create',track:Sim.id,rules:Sim.rules});
- ws.onclose=()=>networkError(T('连接已断开，请确认网络和房主的启动窗口。','Disconnected. Check your network and the host server.'));
- ws.onerror=()=>networkError(T('连接失败，请从启动器打开网页，或使用好友的邀请链接。','Could not connect. Open the launcher or use an invite link.'));
+ // Freeze the choice while connecting. Cancelling this panel detaches all
+ // callbacks before the player can start another mode or join a new room.
+ const request=code?{type:'join',code,rules:Sim.rules}:{type:'create',track:Sim.id,rules:Sim.rules};
+ sound.start();panel('connecting');
+ const failed=T('连接失败，请从启动器打开网页，或使用好友的邀请链接。','Could not connect. Open the launcher or use an invite link.');
+ try{socket=direct?new KartPeer():new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws')}
+ catch{return networkError(failed)}
+ const ws=socket;
+ const fail=message=>{if(ws===socket)networkError(message)};
+ timeoutId=setTimeout(()=>fail(direct?T('直连超时，请检查网络并重试。','Connection timed out. Check your network and try again.'):T('连接超时，请确认房间服务已启动。','Timed out. Check that the room server is running.')),direct?30000:7000);
+ ws.onopen=()=>{if(ws===socket)send(request)};
+ ws.onclose=()=>fail(T('连接已断开，请确认网络和房主的启动窗口。','Disconnected. Check your network and the host server.'));
+ ws.onerror=()=>fail(failed);
  ws.onmessage=e=>{
   if(ws!==socket)return;
   const msg=JSON.parse(e.data);
@@ -571,16 +594,20 @@ function connect(code){
     showInvitation()
    }
   }
-  if(msg.type==='start'){chooseMap(msg.track??0);setMode('online');start('online',msg.state)}
+  if(msg.type==='start'){
+   chooseMap(msg.track??0);setMode('online');start('online',msg.state);
+   send({type:'trackOptions'})
+  }
   if(msg.type==='state'&&phase==='online'&&sync){
    const now=performance.now();
    if(sync.accept(msg,now)){lastPacket=now;replayTape.record(msg.state)}
   }
-  if(msg.type==='end'&&phase==='online'&&!raceOver){sync=null;state=msg.state;finish()}
-  if(msg.type==='ready'&&raceOver){
-   if(msg.ready[player]){$('#again').disabled=true;$('#again').textContent=T('等待好友准备…','Waiting for your friend…')}
-   else $('#again').textContent=T('好友已就绪，开始再战','Friend ready · Rematch')
+  if(msg.type==='end'&&phase==='online'&&!raceOver){
+   sync=null;state=msg.state;finish();
+   if(Number.isSafeInteger(msg.revision)&&msg.revision>0)
+    showRematch({track:Sim.id,revision:msg.revision,ready:[false,false]})
   }
+  if(msg.type==='ready'&&phase==='online'&&raceOver)showRematch(msg)
  };
 }
 const invited=new URLSearchParams(location.search).get('room');
@@ -656,17 +683,18 @@ function start(mode,s){
  const cinema=mode==='demo'||mode==='tour';
  $('#hud').hidden=cinema;$('#cinema').hidden=!cinema;
  if(!cinema)TouchControls.refresh();
- state=s||Sim.create(mode==='trial'?'trial':'pve');if(cinema)state.time=0;
- trialTape=mode==='trial'?new KartTape.Trial(Sim,guests.get(Sim.id)):null;
+ state=s||pursuit?.target.grid()||Sim.create(mode==='trial'?'trial':'pve');if(cinema)state.time=0;
+ if(pursuit){showGhost=true;pursuit.beatLap=null}
+ trialTape=mode==='trial'?new KartTape.Trial(Sim,pursuit?.target??guests.get(Sim.id)):null;
  replayTape=mode==='online'||mode==='solo'?new KartTape.Replay():null;
  replayTape?.record(state);
- ghostOptions();
  chronos=new Clock(Sim.id,mode==='trial',player);
  $('#race').dataset.phase=mode;
  dots[1].style.display=mode==='trial'?'none':'';
  $('.modeName').textContent=mode==='trial'?T('单人计时','Time Trial'):mode==='online'?T('双人竞速','Multiplayer'):ai[level][0]+' AI';
  $('#shotTitle').textContent=courses[Sim.id][0]+(mode==='tour'?T(' · 赛道漫游',' · Track Tour'):T(' · 实机演示',' · Race Demo'));
- $('.lapTotal').hidden=mode==='trial';$('.place').hidden=mode==='trial';
+ $('.lapTotal').hidden=mode==='trial';$('.place').hidden=mode==='trial'||mode==='chase';
+ ghostOptions();
  if(mode==='tour')for(let i=0;i<160;i++)autoDrive();
  lastPacket=performance.now();lastSent=0;acc=0;
  sync=mode==='online'?new KartSync(Sim,player,state,lastPacket):null;
@@ -674,12 +702,13 @@ function start(mode,s){
  loop(last)
 }
 function stop(toLobby=false){
+ const back=pursuit?.back;pursuit=null;
  TouchControls.close();KartBoard.close();
  KartReview.stop();trialTape=replayTape=null;raceOver=false;resetResults();
  phase='';disconnect();cancelAnimationFrame(anim);clearTimeout(endTimer);
  leaveLandscape();
  sound.stop();clearControls();race.hidden=true;cover.hidden=true;paintStudio();showcaseTimes();
- if(toLobby)openLobby()
+ if(back)back();else if(toLobby)openLobby()
 }
 on('#solo',()=>start('solo'));on('#trial',()=>start('trial'));on('.watch',()=>start('demo'));on('.tour',()=>start('tour'));on('#demoPlay',()=>stop(true));
 on('#mute',()=>{
@@ -690,7 +719,7 @@ on('#mute',()=>{
 if(!race.requestFullscreen||document.fullscreenEnabled===false)$('#full').hidden=true;
 on('#full',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await race.requestFullscreen()}catch{$('#full').hidden=true}});
 on('#leave',()=>{if(KartReview.active)$('#replayBack').click();else if(watchingAI)settleAI();else if(phase==='online')confirmLeave();else if(practice())pauseSolo();else stop()});
-const practice=()=>phase==='trial'||phase==='solo';
+const practice=()=>phase==='trial'||phase==='solo'||phase==='sector'||phase==='chase';
 const challenge=document.createElement('button');
 challenge.id='challengeAwakening';challenge.className='action';challenge.hidden=true;
 challenge.textContent=T('挑战觉悟','Race Awakening');
@@ -704,10 +733,10 @@ function modal(title,copy,label,fn){
  $('#ghostPause').hidden=!(phase==='trial'&&paused);
  $('#ghostSavePause').hidden=!(trialTape?.duration&&paused);
  $('#watchReplay').hidden=!(raceOver&&replayTape?.duration>0);
- $('#openAnalysis').hidden=!raceOver;
+ $('#openAnalysis').hidden=!raceOver||phase==='chase';
  const driver=state?.cars[player];
  $('#postLap').hidden=raceOver
-  ?!Number.isFinite(driver.finish)||driver.lapTimes.length!==Sim.laps
+  ?phase==='chase'||!Number.isFinite(driver.finish)||driver.lapTimes.length!==Sim.laps
   :phase!=='trial'||!paused||!driver.lapTimes.some((t,i)=>t>0&&!driver.invalidLaps.includes(i+1));
  $('#postLap span').textContent=(!served||direct)?T('保存成绩','Save result'):raceOver?T('上传成绩','Post race'):T('上传圈速','Post lap');
  $('#analysisNotice').hidden=true;
@@ -715,13 +744,19 @@ function modal(title,copy,label,fn){
  $('#raceNotice').hidden=true;
  cover.hidden=false;$('#result').textContent=title;$('#times').textContent=copy;$('#again').hidden=!label;$('#again').disabled=false;
  $('#again').textContent=label;$('#again').onclick=fn;$('#exitGame').onclick=()=>stop(true);clearControls();
+ $('#exitGame').textContent=pursuit?T('返回榜单','Back to board'):T('返回大厅','Back to Lobby');
  $('.subactions').hidden=!practice()||!paused;
  $('#lapSheet').innerHTML=chronos?.table()||'';
  $('#restart').onclick=()=>start(phase)
 }
 function pauseSolo(){
- if(paused){paused=false;cover.hidden=true;last=performance.now();sound.mute(muted);anim=requestAnimationFrame(loop);return}
+ if(paused){
+  if(phase==='sector')$('#drillCard').hidden=true;
+  paused=false;cover.hidden=true;last=performance.now();sound.mute(muted);anim=requestAnimationFrame(loop);return
+ }
  paused=true;cancelAnimationFrame(anim);sound.mute(true);
+ if(phase==='sector')return showSector(false);
+ if(phase==='chase')return modal(T('影子挑战','Ghost race'),courses[Sim.id][0]+' · '+T('三圈','3 laps')+'\n'+pursuit.target.name+'   '+duration(pursuit.target.duration),T('继续驾驶','Resume'),pauseSolo);
  const bestLap=chronos.records[3];
  const summary=phase==='trial'?T('本机最佳　','Best lap　')+duration(bestLap)+(Number.isFinite(bestLap)?T('\n理论最快　','\nOptimal lap　')+duration(chronos.records.slice(0,3).reduce((a,b)=>a+b,0)):''):T('个人最快圈　','Best lap　')+duration(chronos.pb);
  modal(phase==='trial'?T('计时暂停','Time trial paused'):T('比赛暂停','Race paused'),courses[Sim.id][0]+'　·　'+(phase==='trial'?T('单人计时','Time Trial'):ai[level][0]+' AI')+'\n'+summary,T('继续驾驶','Resume'),pauseSolo)
@@ -734,7 +769,43 @@ function ahead(c,o){
  if(c.finish!==null||o.finish!==null)return o.finish===null||(c.finish!==null&&(c.finish<o.finish||(c.finish===o.finish&&player===0)));
  return c.progress>o.progress||(c.progress===o.progress&&player===0)
 }
+// Keep the finished race's Sim, timing and replay intact until a confirmed
+// start arrives. Only the proposed course and readiness change here.
+const nextTrack=$('#nextTrack');
+courses.forEach(([name],i)=>nextTrack.add(new Option(name,i)));
+nextTrack.onchange=()=>{
+ if(!rematch||player!==0||+nextTrack.value===rematch.track)return;
+ nextTrack.disabled=$('#again').disabled=true;
+ send({type:'nextTrack',track:+nextTrack.value,revision:rematch.revision})
+};
+function showRematch({track,revision,ready}){
+ const button=$('#again');
+ if(!revision&&!rematch){
+  button.disabled=ready[player];
+  button.textContent=ready[player]?T('等待好友准备…','Waiting for your friend…'):T('好友已就绪，开始再战','Friend ready · Rematch');
+  return
+ }
+ if(!Number.isSafeInteger(revision)||revision<1||!Number.isInteger(track)||!courses[track]||
+    (rematch&&(revision<rematch.revision||nextTrack.disabled&&revision===rematch.revision)))return;
+ const reconfirm=rematch?.ready&&revision!==rematch.revision;
+ rematch={track,revision,ready:ready[player]};
+ $('#nextTrackRow').hidden=false;
+ nextTrack.disabled=button.disabled=false;
+ nextTrack.hidden=player!==0;nextTrack.value=track;
+ $('#nextTrackName').hidden=player===0;
+ $('#nextTrackName').textContent=courses[track][0];
+ button.textContent=rematch.ready?T('已就绪 · 取消','Ready · Cancel')
+  :ready[1-player]?T('好友已就绪 · 再战','Friend ready · Race')
+  :reconfirm?T('重新准备','Ready again'):T('准备再战','Ready up')
+}
+function releaseReady(){
+ // A friend should not start the next race in the middle of an export or
+ // analysis. Also cancel a vote that has been sent but not yet acknowledged.
+ if(rematch)send({type:'rematch',revision:rematch.revision,ready:false})
+}
 function resetResults(){
+ clearRematch();
+ drillRecords=[];
  watchingAI=false;
  $('#aiWatch').hidden=true;
  $('#cover .pad').hidden=false;
@@ -744,6 +815,7 @@ function resetResults(){
 const opponentName=()=>phase==='solo'?ai[level][0]+' AI':T('对手','Rival');
 on('#openAnalysis',()=>{
  if(!raceOver||cover.hidden||KartReview.active)return;
+ releaseReady();
  const panel=$('#raceAnalysis'),results=$('#cover .pad');
  const onBack=()=>{
   panel.hidden=true;results.hidden=false;
@@ -752,7 +824,8 @@ on('#openAnalysis',()=>{
  // Keep the original results usable even if an older host or stale tab
  // supplies a mismatched script, or a partial snapshot cannot be rendered.
  try{
-  const back=window.KartAnalysis.render(panel,{cars:state.cars,player,course:courses[Sim.id][0],opponent:opponentName(),T,duration,onBack});
+  const back=window.KartAnalysis.render(panel,{cars:state.cars,player,course:courses[Sim.id][0],opponent:opponentName(),T,duration,onBack,
+   onPractice:beginSector,inRoom:()=>phase==='online'&&!!socket});
   if(!back || !panel.contains(back))throw Error('Missing analysis controls');
   $('#analysisNotice').hidden=true;
   results.hidden=true;panel.hidden=false;
@@ -762,6 +835,79 @@ on('#openAnalysis',()=>{
   console.warn('Race analysis unavailable',err)
  }
 });
+// Borrow the track, preserving the completed race, film, result and scroll
+// position. A practice attempt never updates a lap clock or records a replay.
+function beginSector(index,targets){
+ if(!raceOver||$('#raceAnalysis').hidden)return;
+ if(phase==='online'&&socket){
+  disconnect();
+  $('#again').hidden=true;
+  $('#raceNotice').textContent=T('已离开房间。仍可回看本场比赛。','Room closed. Your replay is still available.');
+  $('#raceNotice').hidden=false
+ }
+ const record=drillRecords[index]??={count:0,best:Infinity};
+ drill={index,record,target:targets[index],source:{state,phase,player},scroll:$('#raceAnalysis').scrollTop};
+ $('#raceAnalysis').hidden=true;
+ $('#drillTrack').textContent=courses[Sim.id][0];
+ startSector()
+}
+function startSector(){
+ const {index}=drill;
+ clearTimeout(endTimer);cancelAnimationFrame(anim);clearControls();sound.stop();
+ state=Sim.createSector(index);player=0;phase='sector';raceOver=paused=false;
+ $('#drillCard').hidden=cover.hidden=true;race.dataset.phase=phase;
+ $('.modeName').textContent=T('分段练习','Practice')+' · S'+(index+1);
+ const {from,to}=state.section,path=[];
+ for(let i=0;i<=100;i++){
+  const p=Sim.at(from+(to-from)*i/100);
+  path.push((104-p.x)+','+(-p.z))
+ }
+ $('#practiceLine').setAttribute('d','M'+path.join('L'));
+ dots[1].style.display='none';
+ view.reset();lastHud=-Infinity;sound.start();sound.mute(muted);
+ acc=0;last=performance.now();loop(last)
+}
+function sectorClock(c){
+ return c.startTime===null?0:(c.finish??state.time)-c.startTime
+}
+function showSector(done){
+ const {index,record,target}=drill,c=state.cars[0];
+ const value=sectorClock(c),millis=Math.round(value*1000);
+ const previous=record.best;
+ if(done&&!c.invalid){record.count++;record.best=Math.min(previous,millis)}
+ const reference=target??(Number.isFinite(previous)?previous:null);
+ const diff=reference===null?null:(millis-reference)/1000;
+ $('#drillTitle').textContent='S'+(index+1)+' · '+(!done?T('练习暂停','Paused'):c.invalid?T('本次无效','Invalid run')
+  :millis<previous&&record.count>1?T('刷新练习最佳','New practice best'):T('练习完成','Sector complete'));
+ $('#drillTime').textContent=done&&c.invalid?'—':duration(value);
+ const note=$('#drillDelta');
+ note.textContent=c.invalid?T('本次使用了回正，重新挑战吧。','Reset used. Try another run.')
+  :!done||diff===null?T('飞驰起步 · 仅记录练习成绩','Flying start · Practice only')
+  :(target!=null?T('与本场参考相比  ','vs race best  '):T('与练习最佳相比  ','vs best  '))+gap(diff)+T(' 秒',' s');
+ note.className=done&&!c.invalid&&diff!=null?(diff<=0?'raAhead':'raBehind'):'';
+ $('#drillTarget').textContent=target==null?'—':short(target/1000);
+ $('#drillBest').textContent=short(record.best/1000);
+ $('#drillCount').textContent=record.count;
+ $('#drillResume').hidden=done;
+ cover.hidden=$('#drillCard').hidden=false;
+ raceOver=done;clearControls();
+ if(done)endTimer=setTimeout(()=>sound.stop(),1200);
+ $(done?'#drillRetry':'#drillResume').focus({preventScroll:true})
+}
+function leaveSector(){
+ const {source,index,scroll}=drill;
+ clearControls();sound.stop();cancelAnimationFrame(anim);
+ ({state,phase,player}=source);drill=null;paused=false;raceOver=true;
+ $('#drillCard').hidden=true;race.dataset.phase=phase;
+ $('.modeName').textContent=phase==='online'?T('双人竞速','Multiplayer'):opponentName();
+ dots[1].style.display='';view.reset();updateHud();view.race(state,player,0,0,null);
+ const panel=$('#raceAnalysis');
+ panel.hidden=false;panel.scrollTop=scroll;
+ panel.querySelector('[data-sector="'+index+'"]').focus({preventScroll:true})
+}
+on('#drillBack',leaveSector);
+on('#drillRetry',startSector);
+on('#drillResume',pauseSolo);
 // Both paths drive the opponent on the same fixed clock. Skipping removes
 // rendering time only. It never estimates a sector or shortens the replay.
 function soloStep(input){
@@ -799,7 +945,7 @@ function finish(){
  const fastest=Number.isFinite(chronos.pb)?T('\n个人最快圈　','\nBest lap　')+duration(chronos.pb):'';
  const vs=opponentName(),other=o.finish===null?T('未完赛','DNF'):duration(o.finish);
  modal(win?T('率先冲线！','You win!'):T('第 2 名','2nd place'),T('你的用时　','Your time　')+(c.finish===null?T('未完赛','DNF'):duration(c.finish))+'\n'+vs+T('用时　',' time　')+other+fastest,T('再来一局','Race Again'),()=>{
-  if(phase==='online')send({type:'rematch'});else start('solo')
+  if(phase==='online')send({type:'rematch',revision:rematch?.revision,ready:!rematch?.ready});else start('solo')
  });
  const unlock=recordExtremeWin(Sim,phase,level,c,o);
  if(unlock){
@@ -814,6 +960,7 @@ function finish(){
 }
 on('#watchReplay',()=>{
  if(!raceOver||!replayTape?.duration||KartReview.active)return;
+ releaseReady();
  clearTimeout(endTimer);sound.stop();clearControls();
  cover.hidden=true;$('#hud').hidden=true;race.dataset.phase='replay';
  KartReview.start({view,tape:replayTape,player,state,muted,track:courses[Sim.id][2],
@@ -842,7 +989,32 @@ function watchLap(sim,tape,row,restore,startAt=0){
    track:courses[sim.id][2],single:tape.state?null:{name:row.name,timeMs:row.timeMs},back})
  }catch(err){KartReview.stop();back();throw err}
 }
-KartBoard.init(courses,watchLap);
+function raceGhost(sim,tape,row,restore){
+ if(phase||socket)throw Error('busy');
+ const target=KartTape.rivalTarget(sim,tape,row);
+ const fromLobby=lobby.open,previous=Sim.id,oldLevel=level,oldMode=modeChoice;
+ // A board entry is local to this challenge. Keep file imports, difficulty
+ // preferences and the original lobby selection intact on return.
+ setMode('trial');chooseMap(sim.id);
+ if(!prepare()){chooseMap(previous);setMode(oldMode);chooseLevel(oldLevel);throw Error('playback')}
+ pursuit={target,back(){
+  showGhost=getPref('showGhost',0)===1;
+  chooseMap(previous);setMode(oldMode);chooseLevel(oldLevel);
+  if(fromLobby)openLobby();
+  restore()
+ }};
+ start(target.race?'chase':'trial')
+}
+function finishChase(){
+ raceOver=true;paused=false;
+ const t=state.cars[0].finish,target=pursuit.target;
+ const d=(Math.round(t*1000)-Math.round(target.duration*1000))/1000;
+ modal(d===0?T('平局','Tie'):d<0?T('挑战成功！','Ghost beaten!'):T('挑战结束','Challenge complete'),
+  T('你的用时  ','Your time  ')+duration(t)+'\n'+target.name+'  '+duration(target.duration)+'\n'+T('三圈差距  ','Race gap  ')+gap(d)+T(' 秒',' s'),
+  T('再次挑战','Retry challenge'),()=>start('chase'));
+ endTimer=setTimeout(()=>sound.stop(),1200)
+}
+KartBoard.init(courses,watchLap,raceGhost);
 on('#duelRank',()=>KartBoard.show(Sim,'race'));
 window.KartDuel?.mount(watchLap);
 on('#openBoard',()=>KartBoard.show(Sim,modeChoice==='trial'?'trial':'race'));
@@ -850,11 +1022,16 @@ on('#timeBoard',()=>KartBoard.show(Sim,'trial'));
 const boardLink=new URLSearchParams(location.search);
 if(!invited&&['race','trial'].includes(boardLink.get('board'))&&/^[0-3]$/.test(boardLink.get('track'))){
  const mode=boardLink.get('board');
+ // Consume this invitation once. A refresh should not reopen a dismissed board.
+ const cleanURL=new URL(location.href);
+ cleanURL.searchParams.delete('board');cleanURL.searchParams.delete('track');
+ try{history.replaceState(history.state,'',cleanURL)}catch{}
  chooseMap(Number(boardLink.get('track')));setMode(mode==='trial'?'trial':'solo');
  openLobby();KartBoard.show(Sim,mode)
 }
 on('#postLap',()=>{
  if(cover.hidden||!(raceOver||phase==='trial'&&paused))return;
+ releaseReady();
  KartBoard.post(Sim,phase,state.cars[player],replayTape,trialTape)
 });
 const setText=(e,t)=>{if(e.textContent!==String(t))e.textContent=t};
@@ -923,18 +1100,18 @@ function updateNitro(c){
  setText(boostInfo,info)
 }
 let lastHud=-Infinity;
-function updateHud(now){
- const c=state.cars[player],o=state.cars[1-player],t=state.time,trial=phase==='trial';
- chronos.update(state);
- // Keep split detection and input at full cadence. Only pace DOM/SVG writes.
- if(view.touchRace&&now!==undefined&&c.finish==null){
-  if(now-lastHud<32)return false;
-  lastHud=now;
- }
- if(o){
-  const ranked=sync?.snapshot.cars||state.cars;
-  setText($('#rank'),ahead(ranked[player],ranked[1-player])?1:2)
- }
+function updateSector(c){
+ const {from,to}=state.section,run=c.startTime!==null;
+ const distance=Math.max(0,Math.ceil((run?to:from)-c.progress));
+ const progress=run?Math.max(0,Math.min(1,(c.progress-from)/(to-from))):0;
+ setText($('#timer'),duration(sectorClock(c)));
+ setText($('#personalBest'),Number.isFinite(drill.record.best)?T('练习最佳  ','Best  ')+short(drill.record.best/1000):'');
+ const bar='scaleX('+progress.toFixed(3)+')';
+ if($('#drillMeter i').style.transform!==bar)$('#drillMeter i').style.transform=bar;
+ setText($('#drillMeter span'),(run?T('剩余 ','To finish · '):T('距计时线 ','Run-up · '))+distance+T(' 米',' m'));
+ setText($('#splitStatus'),'')
+}
+function raceClock(c,t,trial){
  setText($('#lap'),c.lap);
  const elapsed=c.startTime===null?0:t-c.startTime;
  const lapClock=elapsed-c.lapTimes.reduce((a,b)=>a+b,0);
@@ -955,9 +1132,45 @@ function updateHud(now){
   tone=whole?.tone||e.tone;
   if(whole)delta=(whole.invalid?T('本圈无效','Invalid lap'):whole.tone==='purple'?T('最快圈','Fastest lap'):T('上一圈','Last lap'))+'  '+duration(whole.value);
   else delta='S'+(e.idx+1)+'  '+(e.tone==='purple'&&trial?T('分段最快','Best sector'):RaceTiming.colors[e.tone]);
-  if(!e.invalid&&Number.isFinite((whole||e).delta))delta+='   '+gap((whole||e).delta)
+  if(!e.invalid&&Number.isFinite((whole||e).delta))delta+='   '+gap((whole||e).delta);
+  if(phase==='chase'){
+   const difference=pursuit.target.gapAt(e.n,c.splits);
+   delta=T('与影子差距  ','Ghost gap  ')+gap(difference);
+   tone=difference<=0?'green':'yellow'
+  }else if(trial&&pursuit&&whole&&!whole.invalid&&(trialTape.guest||pursuit.beatLap===e.lap)){
+   const difference=(Math.round(whole.value*1000)-Math.round(pursuit.target.duration*1000))/1000;
+   delta=(difference<0?T('挑战成功  ','Ghost beaten  '):T('与影子差距  ','Ghost gap  '))+gap(difference);
+   tone=difference<=0?'green':'yellow'
+  }
  }
- if(tag.className!==tone)tag.className=tone;setText(tag,delta);
+ if(tag.className!==tone)tag.className=tone;setText(tag,delta)
+}
+function raceMessage(c,o,t,wrong){
+ if(c.finish!==null)return drill||pursuit?'':T('已冲线 · 等待对手','Finished · Waiting for rival');
+ if(o?.finish&&phase==='online')return T('剩余 ','Time left · ')+Math.max(0,Math.ceil(20+o.finish-t))+T(' 秒',' s');
+ if(c.phased>0)return T('虚化中 · 氮气和回正已锁定','Phased · Nitro and Reset locked');
+ if(wrong||c.stuck>1.4)return resetPrompt(wrong);
+ if(c.invalid)return drill?T('回正后本次练习无效','Reset · Invalid run'):T('本圈无效 · 下一圈恢复计时','Invalid lap · Timing resumes next lap');
+ if(t<-.15){
+  if(drill)return T('飞驰起步 · 过线计时','Flying start · Cross to start');
+  if(pursuit)return phase==='chase'?T('影子挑战 · 3 圈','Ghost race · 3 laps'):T('影子挑战 · 单圈','Ghost race · 1 lap');
+  return player?T('你驾驶 02 蓝车','You drive 02 · Blue'):T('你驾驶 01 红车','You drive 01 · Red')
+ }
+ return phase==='trial'&&c.startTime===null?T('驶过起点开始计时','Cross the line to start the clock'):''
+}
+function updateHud(now){
+ const c=state.cars[player],o=state.cars[1-player],t=state.time,trial=phase==='trial';
+ if(!drill)chronos.update(state);
+ // Keep split detection and input at full cadence. Only pace DOM/SVG writes.
+ if(view.touchRace&&now!==undefined&&c.finish==null){
+  if(now-lastHud<32)return false;
+  lastHud=now;
+ }
+ if(o){
+  const ranked=sync?.snapshot.cars||state.cars;
+  setText($('#rank'),ahead(ranked[player],ranked[1-player])?1:2)
+ }
+ if(drill)updateSector(c);else raceClock(c,t,trial);
  setText($('#speed'),Math.round(Math.hypot(c.vx,c.vz)*3.6));
  setText($('#count'),t<0?Math.ceil(-t):t<.8?'GO!':'');
  updateNitro(c);
@@ -966,7 +1179,7 @@ function updateHud(now){
  const wrong=Math.cos(c.angle-Sim.at(c.progress).angle)<-.15;
  const onStrip=c.finish==null&&Sim.boostingInLane(c);
  if(cutCue.hidden===onStrip)cutCue.hidden=!onStrip;
- setText($('#alert'),c.finish!==null?T('已冲线 · 等待对手','Finished · Waiting for rival'):o?.finish&&phase==='online'?T('剩余 ','Time left · ')+Math.max(0,Math.ceil(20+o.finish-t))+T(' 秒',' s'):c.phased>0?T('虚化中 · 氮气和回正已锁定','Phased · Nitro and Reset locked'):wrong||c.stuck>1.4?resetPrompt(wrong):c.invalid?T('本圈无效 · 下一圈恢复计时','Invalid lap · Timing resumes next lap'):trial&&c.startTime===null?T('驶过起点开始计时','Cross the line to start the clock'):t<-.15?(player?T('你驾驶 02 蓝车','You drive 02 · Blue'):T('你驾驶 01 红车','You drive 01 · Red')):'');
+ setText($('#alert'),raceMessage(c,o,t,wrong));
  // Separate the two dots slightly when the cars run side by side.
  let dx=0,dz=0;
  if(o){
@@ -995,12 +1208,16 @@ function loop(now){
     const local=watchingAI?{}:controls();local.boostPresses=boostPresses;
     if(phase==='solo')soloStep(local);else Sim.step(state,[local]);
     if(trialTape?.record(state)){
-     if(!trialTape.guest)guests.delete(Sim.id);
+     if(!trialTape.guest){
+      if(pursuit)pursuit.beatLap??=state.cars[0].lapTimes.length;
+      else guests.delete(Sim.id)
+     }
      ghostOptions()
     }
    }else autoDrive();
    boostPresses=0;taps.clear();acc-=1/60
    if(phase==='solo'&&state.cars[0].finish!==null&&opponentDone())break;
+   if((drill||phase==='chase')&&state.cars[0].finish!==null)break;
   }
  }
  let shot=0,paintHud=true;
@@ -1010,14 +1227,16 @@ function loop(now){
  }else if(phase==='solo'&&state.cars[0].finish!==null&&!opponentDone()){
   followAI();shot=5
  }else paintHud=updateHud(now)!==false;
- const ghost=showGhost&&trialTape?trialTape.sample(state):null;
- if(trialTape&&paintHud){
+ const ghost=phase==='chase'?pursuit.target.car(state.time):showGhost&&trialTape?trialTape.sample(state):null;
+ if((trialTape||phase==='chase')&&paintHud){
   dots[1].style.display=ghost?'':'none';
   if(ghost){dots[1].setAttribute('cx',104-ghost.x);dots[1].setAttribute('cy',-ghost.z)}
  }
  const focus=watchingAI?1:player;
  if(phase==='online'||practice())view.liveFrame(dt);
  view.race(state,focus,dt,shot,ghost);sound.update(state,focus,dt,player);
+ if(drill&&state.cars[0].finish!==null)return showSector(true);
+ if(phase==='chase'&&state.cars[0].finish!==null)return finishChase();
  if(phase==='solo'&&state.cars[0].finish!==null&&opponentDone())return finish();
  anim=requestAnimationFrame(loop)
 }

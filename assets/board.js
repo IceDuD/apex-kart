@@ -51,9 +51,9 @@ function localBest(sim,mode){
  if(Number.isFinite(timeMs))return {source:'trial',timeMs,ghost:ms(own)===timeMs?KartTape.exportGhost(sim):null}
 }
 
-let courses,play,track,mode,page,session,accountKey,origin,requestId=0,busy=false;
+let courses,play,challenge,track,mode,page,session,accountKey,origin,requestId=0,busy=false;
 const pageSize=20;
-const init=(routes,watch)=>{courses=routes;play=watch};
+const init=(routes,watch,chase)=>{courses=routes;play=watch;challenge=chase};
 const errors={
  name:T('昵称限 2–16 个字，可用汉字、字母、数字、下划线或短横线。','Use 2–16 letters, digits, underscores or hyphens.'),
  taken:T('这个昵称已经有人使用，请换一个。','That nickname is taken. Choose another.'),
@@ -269,11 +269,20 @@ function driverRow(row,leader,profileView){
  if(row.hasGhost){
   const b=button('boardPlay',T('回放','Replay'),()=>watch(row,b),'play');
   b.setAttribute('aria-label',row.name+' · '+clock(row.timeMs)+' · '+b.textContent);
-  item.append(b)
+  b.title=b.textContent;
+  const actions=make('div','boardActions');
+  actions.append(b);
+  if(challenge){
+   const chase=button('boardChase',T('挑战','Race'),()=>watch(row,chase,true));
+   chase.title=T('挑战这位车手','Race this driver');
+   chase.setAttribute('aria-label',chase.title+' · '+row.name+' · '+clock(row.timeMs));
+   actions.append(chase)
+  }
+  item.append(actions)
  }else item.append(make('small','noReplay',T('无回放','No replay')));
  return item
 }
-async function watch(row,b){
+async function watch(row,b,chase=false){
  const id=++requestId;
  b.disabled=true;msg.textContent=T('载入回放…','Loading replay…');
  try{
@@ -289,10 +298,12 @@ async function watch(row,b){
   const scroll=dialog.scrollTop;
   msg.textContent='';dialog.close();
   function resume(){
+   // The driver may have saved a new personal time from the pause menu.
+   if(b.isConnected===false)return open(sim,row.mode);
    if(!dialog.open)dialog.showModal();
    dialog.scrollTop=scroll;b.disabled=false;b.focus({preventScroll:true})
   }
-  try{play(sim,tape,row,resume)}catch{resume();throw Error('playback')}
+  try{(chase?challenge:play)(sim,tape,row,resume)}catch{resume();throw Error('playback')}
  }catch(err){if(visible(id))notify(err)}
  finally{b.disabled=false}
 }
@@ -538,7 +549,7 @@ async function list(){
     T('这条赛道还没有人上传这个组别的成绩。','No results posted in this category yet.')))
   }else{
    const names=make('div','leaderRow boardLabels');
-   for(const label of [T('名次','Rank'),T('车手','Driver'),mode==='race'?T('三圈总用时','3-lap time'):T('最佳单圈','Best lap'),T('回放','Replay')])names.append(make('span','',label));
+   for(const label of [T('名次','Rank'),T('车手','Driver'),mode==='race'?T('三圈总用时','3-lap time'):T('最佳单圈','Best lap'),T('影子','Ghost')])names.append(make('span','',label));
    table.append(names);
    for(const row of data.rows)table.append(driverRow(row,data.leaderMs??data.rows[0].timeMs,false))
   }

@@ -174,7 +174,15 @@ globalThis.RaceTiming={Clock,time,short,gap,best,colors,EXTREME,AWAKENING,awaken
     return {drivers,fastest,gaps,sectors,count:shared.length,gap:delta(you.total,rival.total)};
   }
 
-  function render(panel,{cars,player,opponent,course,T,duration,onBack}) {
+  function practicePlan({sectors,count,drivers}) {
+    const loss = Math.max(0,...sectors);
+    // The first S1 includes the standing start. Use flying sectors for targets.
+    const targets = [0,1,2].map(j => best(drivers.flatMap(d =>
+      d.laps.slice(j===0?1:0).map(l => l[j]))));
+    return {suggested:count && loss>0 ? sectors.indexOf(loss) : -1,targets};
+  }
+
+  function render(panel,{cars,player,opponent,course,T,duration,onBack,onPractice,inRoom}) {
     const {drivers,fastest,gaps,sectors,count,gap} = compare(cars,player);
     const node = (parent,tag,cls,label) => {
       const el = document.createElement(tag);
@@ -257,23 +265,44 @@ globalThis.RaceTiming={Clock,time,short,gap,best,colors,EXTREME,AWAKENING,awaken
       });
     });
 
-    if (count) {
+    if (count || onPractice) {
+      const plan = practicePlan({sectors,count,drivers});
       const totals = node(panel,'div','raTotals');
       const label = node(totals,'div');
-      node(label,'b','',T('累计分段差距','Sector gaps'));
-      node(label,'span','',T('共同完成 '+count+' 圈',count+(count===1?' shared lap':' shared laps')));
+      node(label,'b','',count?T('累计分段差距','Sector gaps'):T('分段练习','Sector practice'));
+      if(count)node(label,'span','',T('共同完成 '+count+' 圈',count+(count===1?' shared lap':' shared laps')));
       const max = Math.max(1,...sectors.map(Math.abs));
       sectors.forEach((d,j) => {
-        const item = node(totals,'div',tone(d));
+        const item = node(totals,onPractice?'button':'div',tone(d));
         node(item,'span','','S'+(j+1));
-        node(item,'b','',diff(d));
+        node(item,'b','',count?diff(d):'—');
         const bar = node(item,'i');
         bar.style.setProperty('--share',100*Math.abs(d)/max+'%');
+        if(!onPractice)return;
+        item.type='button';
+        item.dataset.sector=j;
+        const recommended=j===plan.suggested;
+        if(recommended)item.classList.add('suggested');
+        node(item,'small','',recommended?T('推荐练习','Suggested'):T('练习','Practice'));
+        item.onclick=()=>{
+          if(!inRoom?.())return onPractice(j,plan.targets);
+          // Selecting a sector must never silently close a friend's room.
+          const confirm=node(panel,'div','raLeave');
+          totals.hidden=true;
+          node(confirm,'span','',T('练习会关闭双方的房间。','Practicing closes the room for both drivers.'));
+          const cancel=node(confirm,'button','',T('取消','Cancel'));
+          const go=node(confirm,'button','',T('退出并练习 S','Leave & practice S')+(j+1));
+          const close=()=>{confirm.remove();totals.hidden=false;item.focus({preventScroll:true})};
+          cancel.onclick=close;
+          go.onclick=()=>{close();onPractice(j,plan.targets)};
+          confirm.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();close()}};
+          cancel.focus();
+        };
       });
     }
     panel.scrollTop = 0;
     return back;
   }
 
-  globalThis.KartAnalysis = {render,compare};
+  globalThis.KartAnalysis = {render,compare,practicePlan};
 })();

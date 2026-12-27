@@ -60,9 +60,10 @@ function browser() {
     const file=require.resolve('../assets/'+name+'.js');
     vm.runInContext(fs.readFileSync(file,'utf8'),context,{filename:file});
   }
-  let playback;
+  let playback,challenge;
   const board=context.KartBoard;
-  board.init([['Coast','','coast']],(sim,tape,row,resume)=>{playback={tape,row,resume};});
+  board.init([['Coast','','coast']],(sim,tape,row,resume)=>{playback={tape,row,resume};},
+    (sim,tape,row,resume)=>{challenge={target:Tape.rivalTarget(sim,tape,row),resume};});
   async function preview(file) {
     const input=byId('boardFile');
     input.files=[file];
@@ -70,7 +71,7 @@ function browser() {
     assert.equal(byId('boardMsg').textContent,'');
     assert.ok(byId('boardConfirm'));
   }
-  return {board,downloads,byId,byClass,preview,playback:()=>playback,data};
+  return {board,downloads,byId,byClass,preview,playback:()=>playback,challenge:()=>challenge,data};
 }
 
 test('export a named race, import it on a second device, replay and reshare under the original name',async()=>{
@@ -100,6 +101,27 @@ test('export a named race, import it on a second device, replay and reshare unde
   playback.tape.shareGhost.save('其他车手');
   assert.equal(second.downloads[0].name,name);
   playback.resume();
+  await second.byClass('boardChase').click();
+  const {target,resume}=second.challenge();
+  assert.equal(target.name,'蓝色车手');
+  assert.equal(target.duration,playback.tape.state.cars[1].finish);
+  assert.ok(target.duration<playback.tape.duration);
+  assert.deepEqual(target.car(1),playback.tape.sample(1).cars[1]);
+  assert.equal(target.car(target.duration+.01),null);
+  const splits=playback.tape.state.cars[1].splits;
+  assert.equal(target.gapAt(8,splits),0);
+  assert.equal(target.gapAt(8,[splits[0]+.25,...splits.slice(1)]),.25);
+  assert.equal(target.gapAt(8,[]),null);
+  const chase=target.grid(),driver=chase.cars[0];
+  assert.equal(chase.cars.length,1);
+  assert.equal(driver.x,Sim.create('online').cars[0].x);
+  assert.equal(chase.targetMs,playback.row.timeMs);
+  while(driver.finish===null&&chase.time<160)Sim.step(chase,[Sim.basicBot(chase,0)]);
+  assert.equal(driver.lapTimes.length,3);
+  assert.equal(driver.slip,0);
+  assert.notEqual(driver.finish,null);
+  resume();
+  assert.equal(second.byId('leaderboard').open,true);
   await second.byId('boardExport').click();
   const archive=second.downloads[1].file;
   assert.deepEqual(Portable.read(await archive.text()),Portable.read(await file.text()));
@@ -133,4 +155,22 @@ test('an unsigned lap prompts for its owner and can be watched from the time tri
   playback.tape.shareGhost.save();
   assert.match(ui.downloads[0].name,/雪峰车手.*\.ghost\.json$/);
   assert.ok(Tape.readGhost(Sim,await ui.downloads[0].file.text()));
+  playback.resume();
+  const before=new Map(ui.data);
+  await ui.byClass('boardChase').click();
+  const {target,resume}=ui.challenge();
+  const run=target.grid(),trial=new Tape.Trial(Sim,target);
+  assert.equal(target.race,false);
+  assert.equal(run.mode,'trial');
+  assert.equal(trial.sample(run),null);
+  while(run.cars[0].startTime===null && run.time<12){
+    Sim.step(run,[Sim.basicBot(run,0)]);
+    trial.record(run);
+  }
+  const ghost=trial.sample(run);
+  assert.ok(ghost);
+  assert.deepEqual(ghost,playback.tape.sample(run.time-run.cars[0].startTime).cars[0]);
+  resume();
+  assert.deepEqual(ui.data,before);
+  assert.equal(ui.byId('leaderboard').open,true);
 });

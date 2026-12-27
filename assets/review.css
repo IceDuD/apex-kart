@@ -413,3 +413,86 @@
  .raTable :is(td,th){padding-inline:1px}
  .raTop>span{font-size:10px}.raTop h2{font-size:16px}
 }
+
+/* Keep the gap and the practice action together on each timing sector. */
+.raTotals:has(button){gap:10px;margin-inline:0}
+.raTotals>button{
+ display:grid;grid-template-columns:1fr auto;gap:3px;align-items:baseline;text-align:left;
+ background:#f4f5f8;border-radius:13px;padding:10px 12px;min-width:0
+}
+.raTotals>button:hover,.raTotals>button:focus-visible{background:#eaf3ff}
+.raTotals>button.suggested{background:#f5efff;box-shadow:inset 0 0 0 1px #be9af0}
+.raTotals button i{background:#0f0e3512;margin-top:2px}
+.raTotals button small{grid-column:1/-1;color:#075eae;font-weight:600;font-size:12px;margin-top:2px}
+.raTotals .suggested small{color:#6a2fae}
+.raTotals button small:after{content:"";display:inline-block;width:.39em;height:.39em;
+ border:solid currentColor;border-width:1.4px 1.4px 0 0;transform:rotate(45deg);margin:0 0 .1em .3em}
+.raLeave{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;
+ margin-top:12px;color:var(--muted);font-size:13px}
+.raLeave button{font-weight:600;border-radius:30px;padding:10px 16px;background:#efeff4;color:#24242b}
+.raLeave button:last-child{background:#17171b;color:#fff}
+@media(max-height:580px),(pointer:coarse) and (max-width:580px){
+ .raTotals:has(button){margin-top:6px;gap:6px}
+ .raTotals>button{padding:5px 9px;border-radius:9px;gap:1px}
+ .raTotals button small{font-size:11px}
+ .raTotals i:before{height:3px}
+ .raLeave{font-size:12px;gap:6px}
+}
+@container(max-width:450px){
+ .raTotals:has(button){grid-template-columns:repeat(3,minmax(0,1fr))}
+ .raTotals>div:first-child{grid-column:1/-1;display:flex;gap:8px;align-items:baseline}
+ .raTotals>button{padding-inline:6px}
+}
+
+#race[data-phase=chase] #map circle+circle{fill:#80edf7;stroke:#072e40;stroke-width:4;r:12px}
+#race .modeName,#pauseGhostSource{max-width:calc(23 * var(--race-vw,1vw));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#race #times{overflow-wrap:anywhere}
+#drillMeter,#practiceLine,#race[data-phase=sector] :is(#sectorStrip,.lap,.place){display:none}
+#race[data-phase=sector] #practiceLine{display:block;stroke:#7af4ff;stroke-width:18;stroke-linecap:round}
+#race[data-phase=sector] #map path:first-child{stroke:#fbffff88}
+#race[data-phase=sector] #drillMeter{display:block;margin-top:6px;font-size:12px;color:#c4faff}
+#drillMeter i{display:block;height:4px;border-radius:4px;background:#7af4ff;transform-origin:left;margin-bottom:4px}
+#cover:has(#drillCard:not([hidden])){grid-template:minmax(0,1fr)/minmax(0,1fr)}
+#drillCard{
+ --win:#06704d;--loss:#9b5900;color:var(--ink);background:white;text-align:center;
+ width:min(430px,95%);max-height:100%;border-radius:26px;padding:18px 26px 25px;
+ overflow:auto;overscroll-behavior:contain;touch-action:pan-y;font-variant-numeric:tabular-nums
+}
+.drillTop,.drillActions{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.drillTop{font-weight:550;color:#616271;font-size:14px}
+#drillBack{color:#0066c7;display:flex;gap:4px;align-items:center;font-weight:600;min-height:36px}
+#drillBack .ico{width:15px;transform:rotate(180deg)}
+#drillTitle{font-size:18px;margin-top:12px}
+#drillTime{display:block;font-size:48px;letter-spacing:-.045em;line-height:1.2}
+#drillDelta{font-size:14px;margin-top:4px}
+#drillDelta:not(.raAhead,.raBehind){color:#616271}
+.drillStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:15px 0;margin:22px 0;
+ background:#f5f6f9;border-radius:16px;font-size:12px;color:#60616f}
+.drillStats div+div{border-left:1px solid #dddfe8}
+.drillStats b{display:block;margin-top:3px;font-size:19px;color:#191a21}
+.drillStats #drillBest{color:#7625b7}
+.drillActions button{flex:1;font-weight:600;min-height:46px;background:#ededf2;border-radius:28px;font-size:15px}
+.drillActions button:first-child,.drillActions button:only-child,.drillActions button[hidden]+button{background:#17171b;color:#fff}
+@media(max-height:480px),(pointer:coarse) and (max-width:480px){
+ #drillCard{padding:6px 18px 14px;border-radius:19px}
+ .drillTop,#drillDelta{font-size:12px}
+ #drillTitle{font-size:15px;margin-top:0}
+ #drillTime{font-size:36px}
+ .drillStats{padding:9px 0;margin:12px 0;font-size:11px}
+ .drillStats b{font-size:16px}
+ .drillActions button{min-height:39px;font-size:14px}
+}
+@media(max-height:360px),(pointer:coarse) and (max-width:360px){
+ #raceAnalysis{padding-block:2px 5px}
+ .raSummary{margin:0 0 3px}
+ .raTime{font-size:18px}
+ .raTop h2{font-size:16px}
+ #analysisBack{min-height:28px}
+ .raKey{margin:0 0 3px}
+ .raTable{font-size:12px}
+ .raTable thead th{padding-block:3px}
+ .raTable tbody tr:first-child>:not([rowspan]){padding-block:2px 1px}
+ .raTable tbody tr:last-child>*{padding-block:1px 2px}
+ .raTotals:has(button){margin-top:4px}
+ .raTotals>button{padding-block:4px}
+}

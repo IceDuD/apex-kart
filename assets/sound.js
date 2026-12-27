@@ -135,7 +135,8 @@
     if (driver?.finish!=null && !s.finished) {
       s.finished=true;
       const rival=state.cars[1-resultSeat];
-      const won=rival?.finish==null || driver.finish<rival.finish ||
+      const won=state.section ? !driver.invalid : state.targetMs!=null ? Math.round(driver.finish*1000)<=state.targetMs :
+        rival?.finish==null || driver.finish<rival.finish ||
         (driver.finish===rival.finish && resultSeat===0);
       const chord=won?[523,659,784,1047,1319]:[392,494,587,784];
       chord.forEach((f,i)=>note(s.master,f,f,.78,.128,i*.109,'triangle'));
