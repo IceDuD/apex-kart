@@ -32,6 +32,8 @@ Los dos karts se rigen por la misma física. Las **Exhibiciones** permiten duelo
 - [**Contra la IA**](https://icedud.github.io/apex-kart/?setup=solo)　Derrapa para cargar nitro en los cuatro circuitos. Úsalo al salir de una curva o guarda dos cargas para activar el supernitro. Vence a Extremo para desbloquear Despertar en ese circuito.
 - [**Contrarreloj**](https://icedud.github.io/apex-kart/?setup=trial)　Persigue el fantasma de tu mejor vuelta o reta a un amigo desde la clasificación para medirte con su trazada. Tras un duelo, usa el análisis de carrera para practicar el sector donde más tiempo perdiste.
 
+**0.2.4 · Radar trasero**　Si vas en cabeza contra la IA o en multijugador, el radar indica a cuántos metros está tu rival y si te sigue por la izquierda, justo detrás o por la derecha. Cuanto más se acerca, más destaca el indicador.
+
 Elige entre siete idiomas con el icono del globo. Con **Automático**, el juego sigue las preferencias de tu dispositivo. En una misma sala, cada piloto puede jugar en su idioma.
 
 Alterna entre cinco cámaras de repetición y mira un adelantamiento ajustado a cámara lenta. Comparte un archivo de fantasma o exporta un vídeo en los navegadores compatibles.

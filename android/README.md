@@ -1,6 +1,8 @@
 # APEX KART · Android 体验版
 
-[下载 ApexKart-Mobile.apk](https://github.com/IceDuD/apex-kart/raw/refs/heads/feature/mobile-controls/downloads/ApexKart-Mobile.apk) · 0.2.3 · Android 8.0 及以上
+[下载 ApexKart-Mobile.apk](https://github.com/IceDuD/apex-kart/raw/refs/heads/feature/mobile-controls/downloads/ApexKart-Mobile.apk) · 0.2.4 · Android 8.0 及以上
+
+在人机对战和双人联机中领跑时，可以通过屏幕上的提示判断后车从左侧、正后方还是右侧接近。距离越近，提示越醒目。提示只显示对手的位置和距离，不改变车速、氮气或碰撞规则。
 
 点击首页或发车大厅的地球图标，可切换七种语言。选择「跟随系统」后，下次启动将自动匹配设备偏好。
 
@@ -30,11 +32,11 @@ The app's edge shortcut opens the race lobby. The update button compares its emb
 
 Use JDK 17, Gradle 9.4.1, Android SDK 36 with Build Tools 36.0.0 and Node.js 22.6+. From the repository root run `gradle -p android assembleRelease`. The Gradle task bundles the web assets before packaging and writes the unsigned build to `android/build/outputs/apk/release/`.
 
-For in-place updates, keep the application ID and signing certificate unchanged and increment `versionCode` (10 for 0.2.3). Sign with the original external keystore using the SDK's `apksigner sign`. Run `apksigner verify --verbose --print-certs` on the signed APK and compare the certificate fingerprint below before distribution. Keep all keys and credentials outside this repository.
+For in-place updates, keep the application ID and signing certificate unchanged and increment `versionCode` (11 for 0.2.4). Sign with the original external keystore using the SDK's `apksigner sign`. Run `apksigner verify --verbose --print-certs` on the signed APK and compare the certificate fingerprint below before distribution. Keep all keys and credentials outside this repository.
 
 Run `node --test test/android.test.js` to check the web bundle and Android integration without the Android SDK. Run `node --test` and `node tools/verify.js` for the project checks.
 
-## 0.2.3 verification
+## 0.2.4 verification
 
-- APK SHA-256 `870fda9073462e79f67430e1f1f09b4b33087fa3b4b1fa3021842ed2c267f97d`
+- APK SHA-256 `7c93b5c2147649561fdbda3826d51db6a57c739419f0fd2bcc5c49c34a8855e9`
 - Signing certificate SHA-256 `f5e27ef9e0fe9399cd678ad7101227a6796d19e01b7714c737da310d7fc72bc1`

@@ -65,6 +65,8 @@ Take the shortcut for an automatic boost that costs no nitro. On the strip, hitt
 
 **Drafting** — In AI and multiplayer races, follow the blue wake within 65 m. A close, aligned line charges in about a second. Brief detours drain charge gradually. Braking or resetting clears it. The burst waits for a corner exit or, if you’re tucked under the rear bumper, for you to pull out. It adds 1.05 seconds of acceleration on top of any active nitro, then cools down for 6 seconds. A gold outline highlights the kart and driver both live and in replays. Kart contact keeps nitro running. Hard wall strikes outside a boost strip interrupt it.
 
+**Rear radar** — When you lead in AI or multiplayer races, the radar shows the gap in meters. The marker moves left or right to match your rival’s position behind you. A centered marker means they’re directly behind. It becomes more prominent as they close in, so you can plan your line before the next turn. The radar has no effect on speed or steering.
+
 ## Multiplayer
 
 **Online** — Use [Multiplayer](https://icedud.github.io/apex-kart/?setup=online) to create a room. Share an invite link from the website or a six-digit code from the Android app. Use the same room service and keep the game in the foreground on both devices.

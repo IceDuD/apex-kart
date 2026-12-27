@@ -16,7 +16,7 @@
 <meta property="og:image:alt" content="APEX KART · Red and blue karts racing along the coast">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#072e66">
-<meta name="apex-build" content="20261227.10">
+<meta name="apex-build" content="20261228.1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="APEX KART">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -26,7 +26,7 @@
 <link rel="preload" href="assets/lang.js?v=6" as="script">
 <link rel="icon" href="assets/mark.svg">
 
-<link rel="stylesheet" href="assets/style.css?v=11"><link rel="stylesheet" href="assets/race.css?v=14"><link rel="stylesheet" href="assets/review.css?v=11"><link rel="stylesheet" href="assets/board.css?v=9">
+<link rel="stylesheet" href="assets/style.css?v=11"><link rel="stylesheet" href="assets/race.css?v=15"><link rel="stylesheet" href="assets/review.css?v=11"><link rel="stylesheet" href="assets/board.css?v=9">
 <link rel="stylesheet" href="assets/driver-board.css?v=5">
 <link rel="stylesheet" href="assets/driver-brands.css?v=1">
 <link rel="stylesheet" href="assets/touch.css?v=2">
@@ -387,7 +387,20 @@ SOFTWARE.
  <div class="makerMark" aria-hidden="true">IceDuD</div>
  <div id="hud">
   <div class="score"><div class="place"><span id="rank">1</span><span class="outOf">/ 2</span></div><strong class="modeName"></strong><div class="lap"><span data-en="Lap ">第 </span><span id="lap">1</span><span data-en=""> 圈</span><span class="lapTotal"> / 3</span></div><div id="personalBest"></div><div id="ghostTime" hidden></div></div>
-  <div class="timingHUD"><div id="timer">00:00.000</div><div id="sectorStrip"><i></i><i></i><i></i></div><div id="drillMeter"><i></i><span></span></div><div id="splitStatus"></div></div>
+  <div class="timingHUD">
+   <div id="rearRadar" role="img" hidden>
+    <div class="rearScale" aria-hidden="true">
+     <svg viewBox="0 0 100 20" fill="none" stroke="currentColor" stroke-linecap="round">
+      <path d="M3 5Q50 23 97 5" opacity=".38" stroke-width="1.5"/>
+      <path d="M3 3v5m23 1v4m24-2v6m24-8v4m23-10v5" stroke-width="2"/>
+     </svg>
+     <span class="rearPointer"><svg viewBox="0 0 22 22"><path d="M2 5L11 10 20 5 11 17Z" stroke-linejoin="round"/></svg></span>
+    </div>
+    <span class="rearGap" aria-hidden="true"><b></b> m</span>
+   </div>
+   <div id="timer">00:00.000</div><div id="sectorStrip"><i></i><i></i><i></i></div><div id="drillMeter"><i></i><span></span></div>
+   <div id="splitStatus"></div>
+  </div>
   <svg id="map" viewBox="-30 -180 270 360"><path/><path id="practiceLine"/><circle r="11"/><circle r="11"/></svg>
   <div class="speed"><b id="speed">0</b> <i>KM/H</i>
     <div class="meter" role="group" aria-label="氮气储备" data-en-label="Nitro tanks"><div class="tank"><div></div><span><svg viewBox="0 0 16 20" aria-hidden="true"><path d="M9 1h6L9.1 8.5H14L3 19l2.6-8H1z"/></svg><em>0%</em></span></div><div class="tank"><div></div><span><svg viewBox="0 0 16 20" aria-hidden="true"><path d="M9 1h6L9.1 8.5H14L3 19l2.6-8H1z"/></svg><em>0%</em></span></div></div>
@@ -567,7 +580,7 @@ SOFTWARE.
  <div class="localeList"></div>
 </dialog>
 <script src="assets/i18n/site.js?v=3"></script>
-<script src="assets/i18n/race.js?v=2"></script>
+<script src="assets/i18n/race.js?v=3"></script>
 <script src="assets/i18n/boards.js?v=4"></script>
 <script src="assets/i18n/controls.js?v=2"></script>
 <script src="assets/lang.js?v=6"></script>
@@ -576,7 +589,8 @@ SOFTWARE.
 <script src="assets/driver-race.js?v=1"></script>
 <script src="assets/driver-league.js?v=2"></script>
 <script src="assets/driver-board.js?v=7"></script>
-<script src="assets/board.js?v=10"></script><script src="assets/exhibition.js?v=1"></script><script src="assets/first-win.js?v=1"></script><script src="assets/duel.js?v=3"></script><script src="assets/app.js?v=32"></script>
+<script src="assets/rear-radar.js?v=1"></script>
+<script src="assets/board.js?v=10"></script><script src="assets/exhibition.js?v=1"></script><script src="assets/first-win.js?v=1"></script><script src="assets/duel.js?v=3"></script><script src="assets/app.js?v=33"></script>
 <script src="assets/pwa.js?v=8"></script>
 <script src="assets/app-nav.js?v=2"></script>
 <script src="assets/story.js?v=6"></script>

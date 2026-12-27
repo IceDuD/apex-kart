@@ -2,7 +2,7 @@
 
 // Bump for every release, including changes to unversioned art or scripts.
 // Activate only after the complete shell is stored. Never navigate a running tab.
-const BUILD='20261227.10';
+const BUILD='20261228.1';
 const root=new URL(self.registration.scope);
 const prefix='apex-kart:shell:'+root.pathname+':';
 const release=prefix+BUILD;
@@ -14,7 +14,7 @@ const files=new Set([
     'mark.svg','apple-touch-icon.png','icon-192.png','icon-512.png',
     'style.css','story.css','story.js','sprint.webp','sprint-tall.webp','race.css','review.css','board.css','touch.css','pwa.css',
     'locale.js','locale.css','i18n/site.js','i18n/race.js','i18n/boards.js','i18n/controls.js','lang.js','rivals.js','sim.js','karts.js','island.js','road.js','render.js','sound.js',
-    'worlds.js','bindings.js','touch-layout.js','touch.js','timing.js','tape.js','review.js',
+    'worlds.js','bindings.js','touch-layout.js','touch.js','timing.js','tape.js','review.js','rear-radar.js',
     'match.js','netplay.js','peer.js','portable.js','friends.js','board.js','exhibition.js','first-win.js','duel.js','app.js','pwa.js','app-nav.js','launch.css','launch.js','launch-art.js','launch-sound.js','launch-flyby.wav',
     // The track picker loads additional scenery on demand.
     'alpine.webp','canyon.webp','circuit.webp','coast.webp','dusk.webp','neon.webp','sunset.webp',

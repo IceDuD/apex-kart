@@ -749,6 +749,7 @@ challenge.onclick=()=>{
 };
 $('.finishActions').prepend(challenge);
 function modal(title,copy,label,fn){
+ rearRadar.hide();
  challenge.hidden=true;
  $('#ghostPause').hidden=!(phase==='trial'&&paused);
  $('#ghostSavePause').hidden=!(trialTape?.duration&&paused);
@@ -824,6 +825,7 @@ function releaseReady(){
  if(rematch)send({type:'rematch',revision:rematch.revision,ready:false})
 }
 function resetResults(){
+ rearRadar.hide();
  clearRematch();
  drillRecords=[];
  watchingAI=false;
@@ -941,6 +943,7 @@ function opponentDone(){
 function followAI(){
  const rival=state.cars[1];
  if(!watchingAI){
+  rearRadar.hide();
   watchingAI=true;clearControls();view.reset();
   $('#hud').hidden=true;$('#aiWatch').hidden=false;
   $('.wonTime strong').textContent=duration(state.cars[0].finish);
@@ -1058,6 +1061,7 @@ const setText=(e,t)=>{if(e.textContent!==String(t))e.textContent=t};
 const nitroCells=$$('.tank').map(node=>({node,fill:node.firstElementChild,text:node.querySelector('em')}));
 const fuelLine=$('.fuelLine'), fuelLabel=$('#fuel'), boostInfo=$('#boostInfo'), boostKey=$('.touch [data-key="boost"]');
 const hud=$('#hud'),resetKey=$('.touch [data-key="reset"]'),boostCaption=boostKey.querySelector('span');
+const rearRadar=new window.KartRearRadar($('#rearRadar'),T);
 const secondsLeft=t=>(Math.ceil(t*10-1e-8)/10).toFixed(1)+' s';
 // The HUD only reads the current car's timers. The host/physics engine
 // decides when a slipstream opens, breaks or triggers the burst.
@@ -1186,10 +1190,10 @@ function updateHud(now){
   if(now-lastHud<32)return false;
   lastHud=now;
  }
- if(o){
-  const ranked=sync?.snapshot.cars||state.cars;
-  setText($('#rank'),ahead(ranked[player],ranked[1-player])?1:2)
- }
+ // Match the host's rank, then use the same visual positions as the renderer.
+ const ranked=sync?.snapshot.cars||state.cars;
+ const leading=o&&ahead(ranked[player],ranked[1-player]);
+ if(o)setText($('#rank'),leading?1:2);
  if(drill)updateSector(c);else raceClock(c,t,trial);
  setText($('#speed'),Math.round(Math.hypot(c.vx,c.vz)*3.6));
  setText($('#count'),t<0?Math.ceil(-t):t<.8?'GO!':'');
@@ -1199,7 +1203,12 @@ function updateHud(now){
  const wrong=Math.cos(c.angle-Sim.at(c.progress).angle)<-.15;
  const onStrip=c.finish==null&&Sim.boostingInLane(c);
  if(cutCue.hidden===onStrip)cutCue.hidden=!onStrip;
- setText($('#alert'),raceMessage(c,o,t,wrong));
+ const message=raceMessage(c,o,t,wrong);
+ setText($('#alert'),message);
+ if(leading&&!message&&!raceOver&&!paused&&t>=0&&
+    (phase==='solo'||(phase==='online'&&now-lastPacket<=250))){
+  rearRadar.update(now,c,o)
+ }else rearRadar.hide();
  // Separate the two dots slightly when the cars run side by side.
  let dx=0,dz=0;
  if(o){
