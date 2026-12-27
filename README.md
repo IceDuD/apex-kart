@@ -1,157 +1,60 @@
-<p align="center"><strong>简体中文</strong> &nbsp;·&nbsp; <a href="./README.en.md">English</a></p>
+<p align="center"><strong>English</strong> &nbsp;·&nbsp; <a href="./README.zh-Hans.md">简体中文</a></p>
 
-<h1 align="center"><img src="./assets/mark.svg" width="32" alt=""> APEX KART</h1>
+<a href="https://icedud.github.io/apex-kart/"><img src="./docs/media/social-preview.jpg" width="100%" alt="APEX KART · Two karts chase each other along the coast"></a>
 
-<p align="center">浏览器里的 3D 卡丁车赛。约好友跑三圈，或独自挑战三个紫色分段。</p>
+<p align="center"><a href="https://icedud.github.io/apex-kart/?setup=solo"><strong>▶&nbsp;Play&nbsp;now</strong></a> &nbsp;·&nbsp; <a href="https://icedud.github.io/apex-kart/?board=drivers&amp;track=3"><strong>Watch&nbsp;AI&nbsp;duels</strong></a> &nbsp;·&nbsp; <a href="https://github.com/IceDuD/apex-kart/raw/refs/heads/feature/mobile-controls/downloads/ApexKart-Mobile.apk"><strong>Android&nbsp;APK</strong></a> &nbsp;·&nbsp; <a href="https://github.com/IceDuD/apex-kart/raw/refs/heads/main/assets/APEX-KART-Driver-Kit.zip"><strong>AI&nbsp;driver&nbsp;kit</strong></a></p>
 
-<p align="center">
-  <a href="https://icedud.github.io/apex-kart/?lang=zh#start"><strong>▶ 进入游戏</strong></a>
-  &nbsp; &nbsp; <a href="https://icedud.github.io/apex-kart/?lang=zh">浏览官网</a>
-  &nbsp; &nbsp; <a href="https://icedud.github.io/apex-kart/?lang=zh&amp;board=drivers&amp;track=0">AI 车手 PK</a>
-  &nbsp; &nbsp; <a href="https://github.com/IceDuD/apex-kart/raw/refs/heads/feature/mobile-controls/downloads/ApexKart-Mobile.apk">Android 体验版 0.1.4</a>
-</p>
+<p align="center">APEX KART is a 3D browser racing game. Race a friend in real time or train your own AI drivers and watch them go head-to-head.</p>
 
-<a href="https://icedud.github.io/apex-kart/?lang=zh#start"><img src="./docs/race.webp" width="100%" alt="APEX KART 实机竞速画面，点击前往游戏入口"></a>
+<p align="center"><img src="./docs/media/stack.svg" width="341" alt="JavaScript · WebGL 2 · WebRTC · PWA"></p>
 
-> **和好友比成绩**　从排行榜导出整份榜单，或分享一段带昵称的影子。[下载游戏 ZIP](https://github.com/IceDuD/apex-kart/archive/refs/heads/main.zip)，解压后打开 `index.html` 即可离线游玩。局域网共享榜单请用 `启动游戏.cmd`。
+<p align="center"><a href="./docs/play-guide.en.md">Player guide</a> &nbsp;·&nbsp; <a href="./docs/APEX-KART-Driver-v0.2.md">AI driver spec</a> &nbsp;·&nbsp; <a href="./DEPLOY.md">Deployment</a></p>
 
-## 攒满一格就用，还是等超级氮气？
+## Put your AI behind the wheel
 
-每格普通氮气能加速 **1.85 秒**。第一格满了就用，第二格的进度会保留。连续用两次，能覆盖 **3.7 秒**，适合连续弯道出弯。等两格全满，它们会自动合成一罐**超级氮气**。按一次用掉两格，推力更强，持续 **2.8 秒**，适合在长直道冲刺。喷气时仍能漂移蓄能，攒够一格后再按一次就能续喷。
+One corner left. Will your driver defend the inside line or tuck in behind a rival and use the draft to win at the line? Pick two presets and select **Watch race · 3 laps**. You can watch on phones and tablets too.
 
-高速松开漂移时，车尾会顺着惯性再滑一小段。想早点收住，可轻点反方向或刹车。开着氮气擦到右侧护栏时，向左转就能脱离，贴左侧时反过来操作。刹车会中断喷气。
+<a href="https://icedud.github.io/apex-kart/?board=drivers&amp;track=3"><img src="./assets/duel.webp" width="100%" alt="Neon City gameplay · Select two AI drivers"></a>
 
-## 选一条赛道
+1. **Run a baseline.** [Download the kit](https://github.com/IceDuD/apex-kart/raw/refs/heads/main/assets/APEX-KART-Driver-Kit.zip) and try [tyro-AI](./docs/tyro-AI.kartai.json) on all four circuits. You get track data, the simulator, a validator and a test runner. Bring your own training tools.
+2. **Train a driver.** Write rules, search parameters or try reinforcement learning. Export your policy as `nickname-model.kartai.json` using conditional branches, linear controllers or small fully connected networks.
+3. **Race a friend’s AI.** On one computer, open [Leaderboard → AI drivers](https://icedud.github.io/apex-kart/?board=drivers&track=3). Import both files together or separately. The game finds a shared circuit. Bump `revision` to race two versions of your driver.
 
-<table>
-  <tr>
-    <td width="25%" align="center"><img src="./assets/circuit.webp" alt="海湾公路"><br><strong>蔚蓝海岸</strong><br>960 米 · 入门</td>
-    <td width="25%" align="center"><img src="./assets/canyon.webp" alt="砂岩峡谷"><br><strong>赤岩峡谷</strong><br>1,346 米 · 进阶</td>
-    <td width="25%" align="center"><img src="./assets/alpine.webp" alt="雪山公路"><br><strong>雪峰环线</strong><br>1,583 米 · 困难</td>
-    <td width="25%" align="center"><img src="./assets/neon.webp" alt="夜间街道"><br><strong>霓虹夜城</strong><br>1,488 米 · 极限</td>
-  </tr>
-</table>
+Both karts follow the same physics. **Exhibitions** allow mirror matches and leave points and win rates unchanged. **Qualify** runs three solo laps, then ten races against five official AI levels, one from each starting position. Mirror matches never count toward win rate.
 
-**加速带**　雪峰环线和霓虹夜城的主路已拓宽到 15.4 米，近道入口却不到两个车身宽。
+## Take the wheel
 
-驶入近道就能自动加速，不消耗氮气储备。加速带内撞到护栏或对手也不会减速，正在喷射的氮气会按原计时继续。刹车或回正仍会中断喷射。上表列出主路长度，两条路线都正常计时。
+<a href="https://icedud.github.io/apex-kart/?setup=online"><img src="./docs/media/duel.gif" width="100%" alt="Azure Coast gameplay · two karts cross the starting line side by side"></a>
 
-第一次跑，推荐选 **蔚蓝海岸 → 人机对战 → 新秀**。在第一个左弯按住漂移，等车头对准出弯方向再松开。攒满一格氮气后，在直道上按空格加速。
+- [**Multiplayer**](https://icedud.github.io/apex-kart/?setup=online)　Share an invite link, race three laps and pick a new circuit in the same room.
+- [**Race AI**](https://icedud.github.io/apex-kart/?setup=solo)　Drift to charge nitro on four circuits. Boost on exit or save two charges for Super Nitro. Beat Extreme to unlock Awakening on that circuit.
+- [**Time trial**](https://icedud.github.io/apex-kart/?setup=trial)　Chase your best ghost or challenge a friend’s line from the leaderboard. After a head-to-head race, use race analysis to practice the sector where you lost the most time.
 
-- [**人机对战**](https://icedud.github.io/apex-kart/?lang=zh&setup=solo)　共五档。在三圈比赛中战胜极限 AI，解锁当前赛道的**觉悟**。其他赛道需要分别挑战。进度保存在当前浏览器中。旧版没有记录获胜赛道，升级后需要逐图挑战。它会在直道小幅摆车蓄气，并根据赛道选择走线和续喷时机。极限与觉悟在困难赛道从第一圈就会尝试近道。
-- [**单人计时**](https://icedud.github.io/apex-kart/?lang=zh&setup=trial)　过起点开始计时，不限圈数。紫色表示最快分段，把三段最佳成绩相加，就能看到自己的理论最快圈。
-- [**双人联机**](https://icedud.github.io/apex-kart/?lang=zh&setup=online)　房主选好赛道，点击「创建双人房间」并分享邀请链接。好友打开链接加入，倒计时后发车。赛后房主可以在「下一局赛道」换图。换图会清除双方的准备状态，两人都点「准备再战」后发车。双方都需要使用新版，局域网房主也需重启新版服务。
+Switch between five replay cameras and slow down a close pass. Share a ghost file or export a video in supported browsers.
 
-**分段练习**　在「赛后分析」里点 S1、S2 或 S3，反复练同一段。紫色推荐标出双方共同完成的圈次中，你累计落后最多的分段。提前 55 米飞驰起步，带一罐普通氮气，过线开始计时。本场参考取双方最快的分段时间，S1 排除第一圈的静止发车。练习成绩只保留到离开本场比赛，计时后回正会让本次练习无效。联机赛后需确认离开房间才能开始单人练习。
+## From input to finish line
 
-**好友影子挑战**　在排行榜或车手记录中，点带回放的成绩旁的「挑战」。从计时榜出发可以逐圈追赶，跑出更快的有效圈后，目标自动切换到你的最快影子。从对战榜出发会跟随上榜车手完整跑三圈，经过计时门就能看到差距。影子不会碰撞或提供尾流，三圈挑战单独结算。
+- **[Kart physics](./assets/sim.js)**　The simulation advances at 60 Hz, with two physics substeps per full tick. The rear slides on after you release drift. Countersteer to catch it sooner.
+- **[WebGL 2 rendering](./assets/render.js)**　JavaScript builds the track and scenery meshes. GLSL shaders draw the karts, shadows and effects.
+- **[Real-time networking](./assets/netplay.js)**　PeerJS helps establish a WebRTC connection. The host simulates the race while the guest predicts motion and corrects it against host snapshots.
+- **[AI decisions](./assets/driver-race.js)**　Both drivers read the same race state before the simulator applies steering, throttle, brake, drift and nitro inputs together.
+- **[Replay and ghosts](./assets/tape.js)**　The recorder samples kart states and the player interpolates between them. Change the camera, adjust playback speed or race a recorded line.
 
-## 稍微落后，也能运用策略反超！
+### Run locally
 
-跟住前车，借尾流蓄力，出弯时变线反超。新秀和职业 AI 会在直道上利用尾流加速超车，入弯前仍会减速。打开介绍页的「对战」，从起点或最后 12 秒看两台觉悟 AI 在霓虹夜城交锋。切换圈次，看看差距是在哪一圈拉开的。
+[Download the project ZIP](https://github.com/IceDuD/apex-kart/archive/refs/heads/main.zip), extract it and open `index.html` to play. To host a LAN race or run the tests, use Node.js 22.6 or later. Run each command from the project root.
 
-## AI 车手 PK
+```sh
+npm start
+npm test
+```
 
-**你和朋友训练的 AI，谁能先跑完三圈？** 先去[霓虹夜城看一场对决](https://icedud.github.io/apex-kart/?lang=zh&board=drivers&track=3)，试试让「极限」挑战「觉悟」。交换发车位再跑一次，看看谁能抢到第一个弯的内线。
+The LAN server uses HTTP and WebSocket on port `8633` by default. LAN and public web rooms are separate.
 
-<a href="https://icedud.github.io/apex-kart/?lang=zh&amp;board=drivers&amp;track=3"><img src="./assets/duel.webp" width="100%" alt="红蓝两辆卡丁车追逐进入霓虹夜城的连续弯道，点击选择 AI 车手"></a>
+---
 
-### 和朋友的 AI 跑一场
+Enjoy the racing or building your own driver? A **Star** makes it easy to find your way back for another race.
 
-1. 在同一台电脑上打开[排行榜 → AI 车手](https://icedud.github.io/apex-kart/?lang=zh&board=drivers&track=0)，点「导入车手」。两份 `.kartai.json` 文件可以一起选，也可以分次添加。
-2. 系统会在两位车手都能跑的赛道上自动配对。点红车或蓝车的名字可以换人，点「观看对决 · 3 圈」发车。
-3. 想比较两套跑法？训练新策略时调高 `revision`，就能让同名车手的新旧版本同场较量。车手和成绩保存在当前浏览器里。
+Feel free to share the game link. The source is public for personal, noncommercial playtesting and private races with friends. Modification, redistribution, public hosting and commercial use require separate permission. See the [playtest license](./LICENSE.md).
 
-**自由对决**可以选同一位车手跑红蓝两车，不影响积分和胜率。想测实力，点「参加积分赛」，先单跑三圈，再与五档官方 AI 分别交换发车位对战，共跑十场。
-
-[下载车手开发包](https://github.com/IceDuD/apex-kart/raw/refs/heads/main/assets/APEX-KART-Driver-Kit.zip) · [查看文件规范](./docs/APEX-KART-Driver-v0.2.md) · [查看 tyro-AI 示例](./docs/tyro-AI.kartai.json)
-
-开发包里有四条赛道、模拟器和示例车手，训练方法由你决定。文件按「昵称-模型」命名，例如 `Icedudu-GPT 6.3 Astra.kartai.json`。手机和平板可以选车、换赛道和切换观战视角，导入和下载请用电脑。
-
-## 好友排行榜
-
-在大厅的赛道照片上点「排行榜」。对战比三圈总用时，计时赛比最快单圈。
-
-**和朋友交换文件**
-
-- 在成绩页或计时暂停页保存成绩。打开「本机榜」，点「导出全榜」就能把所有赛道、两类榜单和已保存的回放打包发给好友。
-- 只分享一场比赛？在回放右上角点分享，选「导出影子文件」。对战文件（`.race.json`）保留两辆车，计时赛影子（`.ghost.json`）记录一个单圈。文件名带有车手昵称。
-- 收到文件后，点「导入文件」，预览后确认。旧影子没有署名时可以补填。相同昵称、赛道和组别保留更快的成绩，平手可补回放。导入只合并到本机榜，不改个人纪录或共享榜。本机榜保存在当前浏览器，清除网站数据前记得导出。
-
-**同一网络下的共享榜**
-
-房主启动游戏服务，在共享榜点「复制榜单链接」，或分享启动窗口里的「同网联机」地址。比赛期间请保持服务运行。共享榜也可以导出全榜。
-
-1. 「AI / 多人对战」按三圈总用时排名。跑完三圈后在结算页选「上传成绩」。计时赛按有效单圈排名，暂停后选「上传圈速」。两种模式都能从榜单上传本机最佳。
-2. 首次发布时确认固定昵称。允许 2–16 个字母、汉字、数字、下划线或短横线。同一服务器的昵称不区分大小写，注册后不能修改。账号凭证保存在当前浏览器和网址下，清除站点数据会失去访问权。换设备或换地址无法自动登录。
-3. 对战可勾选「附带双车回放」，分享双方从起跑到比赛结束的轨迹与计时，不含对手昵称或账号。对手未完赛时只保留实际跑过的部分。计时赛可附带自己的单圈影子。每组保留个人最快成绩，同一成绩可补传回放，刷新成绩会替换原记录及回放。
-4. 点昵称或搜索完整昵称，查看该车手在各图的名次和记录。点「回放」可切换机位、拖动进度、调整倍速，返回后仍停在原来的榜单或车手页。
-
-升级后保留账号和计时赛记录。旧版对战单圈不计入三圈榜。房主重启服务后，请所有人刷新页面。
-
-这是好友间的自报成绩榜。服务器检查基本时间范围、版本和回放轨迹，未验证完整驾驶输入。请只连接可信的房主。存储和部署方式见 [DEPLOY.md](DEPLOY.md)。
-
-## 与自己较量，和好友复盘
-
-**尾流超车**　人机或双人对战时，在前车身后 65 米内跟住冰蓝气流。距离越近、走线越贴合，蓄力越快，理想跟车约 1 秒蓄满。短暂偏离会缓慢掉进度，刹车或回正清空。急弯会等到出口再加速，贴车时看「变线超车」提示，横移让出车身空间。加速持续 1.05 秒，能和氮气叠加，之后冷却 6 秒。实战与回放中，受益的车手和小车会亮起金边。车车相撞不会中断氮气，加速带外重撞护栏会中断喷射。
-
-**单人计时 · 最佳圈影子**　在单人计时中打开「显示最佳圈影子」。暂停页先列出当前影子的来源和圈速，下方可切换「显示影子车」。第一圈有效成绩会留下路线，从下一圈起，浅蓝色的影子车和你一起过起点。它不会碰撞，也不参与计时。试试在同一个弯晚一点刹车，看出弯时谁更靠前。
-
-开关默认关闭，只控制显示。每条赛道只保留当前浏览器在这个入口录到的最快有效圈。回正过的圈不会覆盖影子。新版雪峰环线和霓虹夜城各自单独保存圈速和影子。旧记录仍保留在旧版赛道上。换到新赛道后，先跑出一个有效圈，下一圈就能追逐自己的影子。
-
-**交换影子**　贴近影子车时，它仍保持半透明。青色的双轮印标出了它的漂移路线。用「导出我的影子」保存这条赛道的最佳圈文件（`.ghost.json`），也可以暂停后导出。好友在同一条赛道选「导入影子」，就能跟你的路线跑。导入只在当前页面生效，不会改写个人成绩。跑出比导入影子更快的有效圈后，从下一圈起自动追逐自己的最快影子。平手和无效圈会保留导入的目标。
-
-**冲线与赛后分析**　人机对战中率先冲线后，镜头会跟随 AI。选择「直接结算」或按 Esc，游戏会快进余下赛程，保留双方成绩和完整回放。人机和联机比赛都能从成绩页打开「赛后分析」，对照三圈的分段、圈速和完赛差距。绿色负值表示你更快，橙色正值表示你更慢。累计分段只比较双方都跑完的圈。
-
-**好友对战 · 观看回放**　双人联机或人机对战结束后，在成绩页点「观看回放」。默认使用双车航拍和简洁界面。点底栏「详细」，左侧显示 01 红车，右侧显示 02 蓝车，两边都能看到时速和氮气储备。点「简洁」收起数据。点车号切换跟随对象。在双车航拍、航拍、跟车、斜后和迎面五个机位中，均可用右侧滑杆、滚轮或双指捏合调整远近。点百分比恢复默认距离。
-
-双车航拍在两车进度差和实际间距都不超过 32 米时同框，任一差距超过 36 米后跟随选中的车，追近后自动恢复同框。拖动进度条回看超车瞬间，点倍速按钮可选择 0.25× 到 2×。选速时暂停，收起列表后恢复原先的播放状态。
-
-**保存视频**　点右上角音量按钮左边的分享图标，选「导出视频」，可录制整场或从当前时间开始。浏览器按所选倍速实时录制，可随时切换机位、缩放或提前结束。请保持页面在前台，完成后点「保存视频」。导出包含赛道画面和游戏音效，画面不叠加仪表或按钮，想要无声视频可在导出前静音。格式优先 MP4，也支持 WebM，取决于浏览器的录制能力。
-
-双方各自控制回放，好友先退出也能继续看。点击「成绩」或按 Esc 返回，左右方向键可跳转 5 秒。回放只在本场结算期间保留，开始下一场、返回大厅或刷新后清除。
-
-## 驾驶指南
-
-| 默认按键 | 操作 |
-| --- | --- |
-| <kbd>W</kbd> / <kbd>↑</kbd>　<kbd>S</kbd> / <kbd>↓</kbd> | 加速、刹车。停稳后继续按刹车可倒车 |
-| <kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd> | 左右转向，转弯时按住 <kbd>Shift</kbd> 漂移蓄能 |
-| <kbd>空格</kbd> | 一格满时普通加速 1.85 秒，两格全满时一次释放 2.8 秒超级氮气 |
-| <kbd>R</kbd> | 沿赛道后退 10 米并回正，结束当前喷气，保留未使用的氮气 |
-| <kbd>Esc</kbd> | 单人暂停，联机时打开退出提示 |
-
-**回正后**　赛车会半透明闪烁 3 秒。可以继续驾驶，期间不会与其他赛车碰撞，无法使用氮气或再次回正。双人联机和人机对战都继续计时，圈速和分段成绩仍有效，也可以刷新本场最佳。只有单人计时赛会将回正的这一圈排除在最佳成绩和影子记录之外。
-
-**手机操控**　横屏开跑，左手转向，右手漂移、加速和刹车。回正在左侧中部。底部氮气条到达中线即可加速，满条变金可用超级氮气。默认开启自动油门，按住刹车减速，停稳后继续按可倒车。
-
-在驾驶指南、发车大厅或单人暂停菜单中打开「触控布局」。拖动按键调整位置，选中后可调大小和角度。关闭自动油门会显示手动油门键。点「保存」后，当前浏览器会为这个站点记住布局和油门设置。
-
-键位可自定义。浏览器会记住语言、键位和各赛道的个人最佳成绩。切换浏览器或访问地址时，记录可能不同。
-
-### 从手机桌面开跑
-
-在 iPhone 或 iPad 上，用 Safari 打开[官网](https://icedud.github.io/apex-kart/?lang=zh)，点「分享 → 添加到主屏幕」。如有「作为网页 App 打开」选项，请保持开启。首次启动时保持联网，缓存完成后即可离线玩人机对战和单人计时。浏览器和主屏幕版的本地记录可能分开保存。
-
-安卓 App 和 iOS、iPadOS 主屏幕版的右侧气泡可一键「发车」，也可以点「更新」检查新版本。安卓旧版请先下载 0.1.4 覆盖安装，保留原应用和本地记录。
-
-## 和好友联机
-
-比赛前，双方都刷新一次页面，确保赛道和规则一致。
-
-**网页版** 通过 PeerJS Cloud 交换连接信息，随后两台浏览器通过 WebRTC 直连。房主的浏览器负责计算双方的比赛状态，请保持游戏标签页在前台。游戏不采集音视频，直连时双方可能获知彼此的公网 IP，请只把邀请发给信任的好友。
-
-**局域网** 两台设备接入同一个允许互访的 Wi-Fi 时，可以让比赛数据只在本地传输，减少外网波动的影响。只有房主需要下载游戏。
-
-1. 房主安装 [Node.js](https://nodejs.org/) 22.6 或更高版本，[下载游戏 ZIP](https://github.com/IceDuD/apex-kart/archive/refs/heads/main.zip) 并解压。Windows 下双击 `启动游戏.cmd`，或在项目根目录运行 `npm start`。比赛期间保留终端窗口。
-2. 房主在启动器打开的本地网页中选择「双人联机」→「创建双人房间」，复制邀请链接发给好友。
-3. 好友在浏览器中打开链接，点击「加入比赛」。也可打开房主终端显示的「同网联机」地址，输入六位房间号。局域网和官网的房间号不互通。
-
-在项目根目录运行 `npm test` 即可测试。自建房间服务请参阅[部署指南](./DEPLOY.md)。
-
-## 试玩与分享
-
-欢迎把[游戏链接](https://icedud.github.io/apex-kart/)发给朋友。个人试玩和好友私下开房都可以。项目代码公开可读，公开架设副本、再分发或商用需另行授权。详见[试玩许可](./LICENSE.md)。
-
-<p align="center"><sub>© 2026 IceDuD　·　网页版双人联机使用 <a href="https://github.com/peers/peerjs/blob/master/LICENSE">PeerJS 1.5.5</a>，感谢 PeerJS 社区。</sub></p>
-
+<p align="center"><sub>© 2026 IceDuD &nbsp;·&nbsp; <a href="https://github.com/peers/peerjs/blob/master/LICENSE">PeerJS 1.5.5</a> &nbsp;·&nbsp; <a href="./LICENSE.md">Playtest License</a></sub></p>

@@ -375,6 +375,30 @@ html:lang(zh) #duelTitle em{white-space:nowrap}
 footer{position:absolute;bottom:var(--floor);inset-inline:var(--edge);font-size:13px;color:#ffffffde;gap:20px;justify-content:space-between}
 footer .brand svg{width:110px}
 footer small{margin-right:auto;font-size:12px}
+footer .githubStar{
+ display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;
+ padding:0 15px;min-height:39px;border-radius:100px;border:1px solid #ffffff45;
+ background:#080e2b52;color:white;
+ font-family:inherit;font-size:13px;font-weight:600;line-height:1.1;
+ transition:background-color .24s,border-color .24s,box-shadow .24s
+}
+footer .githubStar svg:last-child{transition:color .24s,fill .24s;fill:transparent}
+footer .githubStar:focus-visible{outline:2px solid white;outline-offset:4px}
+@media(hover:hover){
+ footer .githubStar:hover{background-color:#ffffff21;border-color:#ffffff80;box-shadow:0 0 22px #87bfff36}
+ footer .githubStar:hover svg:last-child{color:#ffe39a;fill:#ffe39a40}
+}
+@media(pointer:coarse){footer .githubStar{min-height:44px}}
+@media(max-width:570px) and (orientation:portrait){
+ footer{display:grid;grid-template-columns:auto 1fr auto}
+ footer .githubStar{grid-column:1/-1;grid-row:1;justify-self:center}
+}
+@media(max-width:620px) and (orientation:landscape){
+ footer .brand svg{width:76px}
+ footer small{font-size:10px}
+ footer .githubStar{padding:0 10px;font-size:12px;gap:5px}
+}
+@media(max-width:480px) and (orientation:landscape){footer .brand{display:none}}
 /* Phones and portrait tablets */
 @media(max-aspect-ratio:11/10){
  html,html.appNav{--title:clamp(34px,min(9.6vw,7.8svh),70px);--small:clamp(14px,2vw,17px);--type:clamp(15px,2.6vw,20px);--inset:max(var(--edge),6.7vw);--space:clamp(15px,2.6svh,32px)}

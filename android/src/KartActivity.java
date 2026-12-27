@@ -27,6 +27,7 @@ public final class KartActivity extends Activity {
     private static final String ORIGIN = "https://" + HOST;
     private static final String VERSION_URL = "https://raw.githubusercontent.com/IceDuD/apex-kart/feature/mobile-controls/downloads/version.json";
     private static final Uri APK_URL = Uri.parse("https://github.com/IceDuD/apex-kart/raw/refs/heads/feature/mobile-controls/downloads/ApexKart-Mobile.apk");
+    private static final Uri REPOSITORY_URL = Uri.parse("https://github.com/IceDuD/apex-kart");
     private static final int PICK = 101, SAVE = 102;
     private WebView game;
     private ValueCallback<Uri[]> picker;
@@ -115,18 +116,22 @@ public final class KartActivity extends Activity {
 
     private final class LocalClient extends WebViewClient {
         @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
-            if ((ORIGIN + "/open-apk").equals(req.getUrl().toString())) {
+            boolean download = (ORIGIN + "/open-apk").equals(req.getUrl().toString());
+            if (download || (ORIGIN + "/open-github").equals(req.getUrl().toString())) {
                 // The page and version metadata cannot supply a destination or trigger an install.
                 String current = view.getUrl();
                 boolean opened = false;
                 if (req.isForMainFrame() && "GET".equals(req.getMethod()) && req.hasGesture()
                     && !req.isRedirect() && current != null && isGame(Uri.parse(current))) {
                     try {
-                        startActivity(new Intent(Intent.ACTION_VIEW, APK_URL).addCategory(Intent.CATEGORY_BROWSABLE));
+                        startActivity(new Intent(Intent.ACTION_VIEW, download ? APK_URL : REPOSITORY_URL)
+                            .addCategory(Intent.CATEGORY_BROWSABLE));
                         opened = true;
                     } catch (RuntimeException ignored) { /* e.g. no browser installed */ }
                 }
-                view.postWebMessage(new WebMessage(opened ? "apex-update:opened" : "apex-update:failed"), Uri.parse(ORIGIN));
+                if (download) {
+                    view.postWebMessage(new WebMessage(opened ? "apex-update:opened" : "apex-update:failed"), Uri.parse(ORIGIN));
+                }
                 return true;
             }
             return !req.isForMainFrame() || !isGame(req.getUrl());

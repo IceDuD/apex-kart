@@ -74,7 +74,7 @@ test('APK manifest limits permissions, uses hardware rendering and landscape',()
 test('APK upgrades the previous mobile build and allows the intro to start with sound',()=>{
  const gradle=read('build.gradle'),activity=read('src/KartActivity.java');
  assert.match(gradle,/applicationId\s+'io\.github\.icedud\.apexkart\.mobile'/);
- assert.ok(Number(gradle.match(/versionCode\s+(\d+)/)?.[1])>4,'upgrade from 0.1.3');
+ assert.ok(Number(gradle.match(/versionCode\s+(\d+)/)?.[1])>5,'upgrade from 0.1.4');
  assert.match(gradle,/inputs\.files\(.+'build.gradle'/);
  assert.match(activity,/loadUrl\(ORIGIN\s*\+\s*"\/index\.html\?launch=app"\)/);
  assert.match(activity,/setMediaPlaybackRequiresUserGesture\(false\)/);
@@ -93,8 +93,39 @@ test('APK updates use fixed HTTPS endpoints and require a real main-frame gestur
  assert.match(activity,/setReadTimeout\(5000\)/);
  assert.match(activity,/body\.size\(\) \+ count > 1024/);
  assert.match(activity,/X-Content-Type-Options", "nosniff"/);
- assert.match(activity,/\/open-apk"\)\.equals\(req\.getUrl\(\)\.toString\(\)\)[^]*req\.isForMainFrame\(\)[^]*req\.hasGesture\(\)[^]*!req\.isRedirect\(\)[^]*isGame\(Uri\.parse\(current\)\)[^]*Intent\.ACTION_VIEW, APK_URL/);
+ assert.match(activity,/\/open-apk"\)\.equals\(req\.getUrl\(\)\.toString\(\)\)[^]*\/open-github"\)\.equals\(req\.getUrl\(\)\.toString\(\)\)[^]*req\.isForMainFrame\(\)[^]*"GET"\.equals\(req\.getMethod\(\)\)[^]*req\.hasGesture\(\)[^]*!req\.isRedirect\(\)[^]*isGame\(Uri\.parse\(current\)\)[^]*Intent\.ACTION_VIEW, download \? APK_URL : REPOSITORY_URL/);
+ assert.ok(activity.includes('REPOSITORY_URL = Uri.parse("https://github.com/IceDuD/apex-kart");'));
+ assert.match(activity,/if \(download\) \{\s*view\.postWebMessage\(new WebMessage\(opened/);
  assert.doesNotMatch(activity,/addJavascriptInterface|ACTION_INSTALL_PACKAGE/);
+});
+
+test('only a direct tap on the exact GitHub footer link gets a native browser handoff',async()=>{
+ const events={},navigations=[],activation={isActive:true};
+ const root={
+  document:{getElementById:()=>({}),addEventListener:(name,f)=>{events[name]=f}},
+  window:{addEventListener(){},navigator:{userActivation:activation}},
+  location:{origin:'https://appassets.androidplatform.net',assign:path=>navigations.push(path)}
+ };
+ vm.runInNewContext(read('native.js'),root);
+ const url='https://github.com/IceDuD/apex-kart';
+ async function click({href=url,isTrusted=true,defaultPrevented=false,footer=true}={}){
+  let blocked=false;
+  const target={closest:s=>footer&&s==='a.githubStar[target="_blank"]'?{href}:null};
+  await events.click({target,isTrusted,defaultPrevented,preventDefault(){blocked=true}});
+  return blocked
+ }
+ assert.equal(await click({isTrusted:false}),true);
+ assert.equal(await click({defaultPrevented:true}),false);
+ assert.equal(await click({footer:false}),false);
+ for(const href of [url+'/issues',url+'?next=example',url+'#anything','https://example.com/']){
+  assert.equal(await click({href}),false)
+ }
+ activation.isActive=false;
+ assert.equal(await click(),true);
+ assert.deepEqual(navigations,[]);
+ activation.isActive=true;
+ assert.equal(await click(),true);
+ assert.deepEqual(navigations,['/open-github']);
 });
 
 test('APK version checks reject failures and open only the local download action after user confirmation',async()=>{
@@ -156,7 +187,7 @@ test('APK packs the web intro, homepage, race and room protocol alongside the na
  assert.equal(html.match(/<html\b[^>]*data-android-version="([^"]+)"/)[1],gradle.match(/versionName\s+'([^']+)'/)[1]);
  assert.equal(html.match(/<html\b[^>]*data-android-code="(\d+)"/)[1],gradle.match(/versionCode\s+(\d+)/)[1]);
  assert.doesNotMatch(html,/rel="manifest"/);
- for(const id of ['appDock','dockCheck','dockPlay','releasePanel'])assert.ok(html.includes('id="'+id+'"'));
+ for(const id of ['appDock','dockCheck','dockPlay','dockDismiss','dockTip','releasePanel'])assert.ok(html.includes('id="'+id+'"'));
  assert.match(html,/assets\/launch-art\.js[^]*assets\/launch-sound\.js[^]*assets\/launch\.js/);
  assert.match(html,/<script src="native\.js"/);
  assert.equal(packed('native.js').toString(),read('native.js'));

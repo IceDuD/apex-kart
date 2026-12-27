@@ -124,6 +124,15 @@ window.addEventListener('message',event=>{
  }
 });
 document.addEventListener('click',async event=>{
+ // This WebView never creates popup windows. Keep the desktop link intact
+ // and route just this exact footer link through the native browser handoff.
+ const star=event.target.closest?.('a.githubStar[target="_blank"]');
+ if(star?.href==='https://github.com/IceDuD/apex-kart'){
+  if(event.defaultPrevented)return;
+  event.preventDefault();
+  if(event.isTrusted&&window.navigator?.userActivation?.isActive!==false)location.assign('/open-github');
+  return
+ }
  const a=event.target.closest?.('a[download]');
  if(!a?.href.startsWith('blob:'+location.origin+'/'))return;
  event.preventDefault();

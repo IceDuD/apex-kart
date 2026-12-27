@@ -4,9 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>APEX KART · 双人卡丁车竞速</title>
-<meta name="description" content="APEX KART 双人在线卡丁车竞速。四条赛道，五档 AI，从尾流超车到三圈对战榜。观看双车回放，或在单人计时赛挑战自己的影子。">
+<meta name="description" content="APEX KART 是一款浏览器 3D 卡丁车竞速游戏。与好友实时联机，挑战四条赛道和五档 AI，或训练自己的 AI 车手，来一场三圈对决。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="APEX KART · 双人卡丁车竞速">
+<meta property="og:description" content="和好友实时联机，或训练自己的 AI 车手，三圈同场对决。">
+<meta property="og:url" content="https://icedud.github.io/apex-kart/">
+<meta property="og:image" content="https://icedud.github.io/apex-kart/docs/media/social-preview.jpg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="APEX KART · 红蓝双车沿海岸公路追逐">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#072e66">
-<meta name="apex-build" content="20261227.3">
+<meta name="apex-build" content="20261227.4">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="APEX KART">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -20,9 +29,9 @@
 <link rel="stylesheet" href="assets/driver-board.css?v=4">
 <link rel="stylesheet" href="assets/driver-brands.css?v=1">
 <link rel="stylesheet" href="assets/touch.css?v=1">
-<link rel="stylesheet" href="assets/pwa.css?v=5">
+<link rel="stylesheet" href="assets/pwa.css?v=6">
 <link rel="stylesheet" href="assets/launch.css?v=2">
-<link rel="stylesheet" href="assets/story.css?v=5">
+<link rel="stylesheet" href="assets/story.css?v=6">
 </head>
 <body>
 <button type="button" id="homeUpdate" class="releaseUpdate" hidden data-en="Update ready · Reload">新版已就绪，点击刷新</button>
@@ -284,6 +293,34 @@
  <footer class="beat">
  <a class="brand" href="#overview" aria-label="APEX KART"><svg><use href="#logo"/></svg></a>
  <small>© 2026 IceDuD</small>
+ <a class="githubStar" href="https://github.com/IceDuD/apex-kart" target="_blank" rel="noopener noreferrer">
+  <!-- GitHub mark only · https://github.com/primer/octicons
+MIT License
+
+Copyright (c) 2026 GitHub Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+  -->
+  <svg aria-hidden="true" fill="currentColor" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><path d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"/></svg>
+  Star on GitHub
+  <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 2.8 2.9 5.9 6.5.95-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.95Z"/></svg>
+ </a>
  <a href="#overview" data-en="Back to top ↑">回到顶部 ↑</a>
 </footer>
   </div></div>
@@ -496,7 +533,11 @@
  <button type="button" id="dockCheck" aria-label="检查更新" data-en-label="Check for updates" aria-controls="releasePanel">
   <svg class="ico" aria-hidden="true"><use href="#refreshBoard"/></svg><span data-en="Update">更新</span>
  </button>
+ <button type="button" id="dockDismiss" aria-label="本次浏览隐藏快捷按钮" data-en-label="Hide shortcuts for this visit">
+  <svg class="ico" aria-hidden="true"><use href="#exit"/></svg>
+ </button>
 </div>
+<div id="dockTip" role="status" aria-live="polite" aria-atomic="true"></div>
 <dialog id="releasePanel" aria-labelledby="releaseTitle" aria-describedby="releaseText">
  <form method="dialog"><button class="close round" aria-label="关闭" data-en-label="Close"><svg class="ico"><use href="#exit"/></svg></button></form>
  <div class="appHeading">
@@ -524,7 +565,7 @@
 <script src="assets/driver-league.js?v=2"></script>
 <script src="assets/driver-board.js?v=4"></script>
 <script src="assets/board.js?v=7"></script><script src="assets/exhibition.js?v=1"></script><script src="assets/duel.js?v=2"></script><script src="assets/app.js?v=28"></script>
-<script src="assets/pwa.js?v=6"></script>
+<script src="assets/pwa.js?v=7"></script>
 <script src="assets/app-nav.js?v=2"></script>
 <script src="assets/story.js?v=4"></script>
 </body></html>
