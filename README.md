@@ -32,6 +32,8 @@ Both karts follow the same physics. **Exhibitions** allow mirror matches and lea
 - [**Race AI**](https://icedud.github.io/apex-kart/?setup=solo)　Drift to charge nitro on four circuits. Boost on exit or save two charges for Super Nitro. Beat Extreme to unlock Awakening on that circuit.
 - [**Time trial**](https://icedud.github.io/apex-kart/?setup=trial)　Chase your best ghost or challenge a friend’s line from the leaderboard. After a head-to-head race, use race analysis to practice the sector where you lost the most time.
 
+**0.2.4 · Rear radar**　When you lead in AI or multiplayer races, check the gap in meters and see if your rival is closing from the left, right or directly behind. The marker stands out more as the gap narrows.
+
 Choose from seven languages with the globe icon. **Automatic** follows your device’s language preferences. Your friend can race in the same room in a different language.
 
 Switch between five replay cameras and slow down a close pass. Share a ghost file or export a video in supported browsers.

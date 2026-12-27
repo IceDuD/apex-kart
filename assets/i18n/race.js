@@ -1,4 +1,7 @@
 globalThis.KartLocales.add('race', [
+  ["Behind on the left, {gap} m", "左後方，{gap} 公尺", "左後方、{gap} m", "왼쪽 뒤 {gap} m", "Detrás a la izquierda, a {gap} m", "Atrás à esquerda, a {gap} m"],
+  ["Directly behind, {gap} m", "正後方，{gap} 公尺", "真後ろ、{gap} m", "바로 뒤 {gap} m", "Justo detrás, a {gap} m", "Logo atrás, a {gap} m"],
+  ["Behind on the right, {gap} m", "右後方，{gap} 公尺", "右後方、{gap} m", "오른쪽 뒤 {gap} m", "Detrás a la derecha, a {gap} m", "Atrás à direita, a {gap} m"],
   // Karts and tracks
   ["02　Ocean Blue", "02　深海藍", "02　オーシャンブルー", "02　오션 블루", "02　Azul océano", "02　Azul oceano"],
   ["01　Flame Red", "01　赤焰紅", "01　フレイムレッド", "01　플레임 레드", "01　Rojo fuego", "01　Vermelho fogo"],

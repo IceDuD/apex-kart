@@ -75,6 +75,48 @@
 #sectorStrip i:not([class]),#sectorStrip i[class=""]{color:#a1a7b7;border-color:#ffffff43}#sectorStrip .current{color:white}
 #splitStatus{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#101123e8;padding:5px 15px;border-radius:30px;white-space:pre;font-size:16px}
 #splitStatus:empty{display:none}
+/* The meter shares the clock's centre line. Keep the road, thumbs, nitro
+   gauge and map clear, even when the game rotates inside a portrait page. */
+.timingHUD{--rear-h:34px;--rear-gap:6px}
+#rearRadar{
+ position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + var(--rear-gap));
+ display:flex;align-items:center;justify-content:center;gap:.68em;height:var(--rear-h);padding:0 .9em;
+ background:#081328e8;border-radius:40px;box-shadow:inset 0 0 0 1px #ffffff26,0 2px 8px #07173226;
+ font-size:clamp(14px,1.05vw,18px);line-height:1;color:#bce5ff;white-space:nowrap;pointer-events:none
+}
+#rearRadar:not([hidden])~#splitStatus{top:calc(100% + var(--rear-gap) * 2 + var(--rear-h))}
+.rearScale{position:relative;width:6em;height:1.42em;color:#c0d5efaa}
+.rearScale>svg{position:absolute;inset:0;width:100%;height:100%}
+.rearPointer{position:absolute;inset:0;display:flex;justify-content:center;color:#bce5ff}
+.rearPointer svg{width:1.42em;height:1.42em;fill:currentColor;stroke:currentColor;stroke-width:1.8}
+.rearGap{border-left:1px solid #ffffff38;padding-left:.68em;font-size:.91em;font-weight:600;min-width:4.1em}
+.rearGap b{font-size:1.19em;color:white;font-weight:750;font-variant-numeric:tabular-nums}
+#rearRadar[data-range=closing],#rearRadar[data-range=closing] .rearPointer{color:#ffcf73}
+#rearRadar[data-range=near]{color:#ff9b87;background:#32151ef0;box-shadow:inset 0 0 0 1px #ff957699,0 2px 10px #38120f38}
+#rearRadar[data-range=near] .rearPointer{color:#ff816b}
+#rearRadar[data-range=near] .rearPointer svg{transform:scale(1.15)}
+@media(prefers-reduced-motion:no-preference){
+ #rearRadar,.rearPointer{transition:color .16s,background-color .16s}
+ .rearPointer svg{transition:transform .16s}
+}
+@media(max-height:540px),(max-width:680px),(pointer:coarse) and (max-width:540px){
+ .timingHUD{--rear-h:25px;--rear-gap:4px}
+ #rearRadar{font-size:12px;padding-inline:.7em;gap:.55em}
+}
+/* On short landscape displays the horizon sits just below the split.
+   Share the first row with the clock instead of adding a third line. */
+@media(max-height:450px) and (orientation:landscape),(pointer:coarse) and (max-width:450px) and (orientation:portrait){
+ #race .timingHUD{min-width:216px}
+ #rearRadar{
+  top:5px;right:7px;left:auto;transform:none;font-size:11px;height:21px;
+  width:106px;gap:.35em;padding:0 4px;background:#374667a6
+ }
+ #rearRadar .rearScale{width:4.6em}
+ #rearRadar .rearGap{padding-left:.35em;min-width:3.8em}
+ #rearRadar[data-range=near]{background:#661f27bd}
+ #rearRadar:not([hidden])+#timer{transform:translateX(-54px)}
+ #rearRadar:not([hidden])~#splitStatus{top:calc(100% + 4px)}
+}
 #alert{top:clamp(144px,20%,190px);background:#0515329c}
 #count{top:40%}
 #race .pad:has(#result){width:min(520px,94vw);padding:32px}
