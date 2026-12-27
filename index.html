@@ -6,7 +6,7 @@
 <title>APEX KART · 双人卡丁车竞速</title>
 <meta name="description" content="APEX KART 双人在线卡丁车竞速。四条赛道，五档 AI，从尾流超车到三圈对战榜。观看双车回放，或在单人计时赛挑战自己的影子。">
 <meta name="theme-color" content="#072e66">
-<meta name="apex-build" content="20261227-drivers-1">
+<meta name="apex-build" content="20261227-drivers-2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="APEX KART">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -20,11 +20,12 @@
 <link rel="stylesheet" href="assets/driver-board.css?v=3">
 <link rel="stylesheet" href="assets/driver-brands.css?v=1">
 <link rel="stylesheet" href="assets/touch.css?v=1">
-<link rel="stylesheet" href="assets/pwa.css?v=3">
+<link rel="stylesheet" href="assets/pwa.css?v=4">
 <link rel="stylesheet" href="assets/launch.css?v=2">
 <link rel="stylesheet" href="assets/story.css?v=5">
 </head>
 <body>
+<button type="button" id="homeUpdate" class="releaseUpdate" hidden data-en="Update ready · Reload">新版已就绪，点击刷新</button>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
  <defs>
  <symbol id="logo" preserveAspectRatio="none" viewBox="0 0 1192 110">
@@ -483,6 +484,7 @@
   <button id="boardClose" data-en-label="Close" aria-label="关闭"><svg class="ico"><use href="#exit"/></svg></button>
  </div>
  <div id="boardScroll">
+  <button type="button" id="boardUpdate" class="releaseUpdate" hidden data-en="Update ready · Reload">新版已就绪，点击刷新</button>
   <div id="boardBody"></div>
   <p id="boardMsg" role="status"></p>
  </div>
@@ -504,8 +506,8 @@
 <script src="assets/driver-race.js?v=1"></script>
 <script src="assets/driver-league.js?v=2"></script>
 <script src="assets/driver-board.js?v=3"></script>
-<script src="assets/board.js?v=7"></script><script src="assets/exhibition.js?v=1"></script><script src="assets/duel.js?v=2"></script><script src="assets/app.js?v=27"></script>
-<script src="assets/pwa.js?v=4"></script>
+<script src="assets/board.js?v=7"></script><script src="assets/exhibition.js?v=1"></script><script src="assets/duel.js?v=2"></script><script src="assets/app.js?v=28"></script>
+<script src="assets/pwa.js?v=5"></script>
 <script src="assets/app-nav.js?v=1"></script>
 <script src="assets/story.js?v=4"></script>
 </body></html>

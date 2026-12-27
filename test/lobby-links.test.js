@@ -63,6 +63,15 @@ test('a shared board opens once and switching language restores the current lobb
  assert.match(second.meta.content,/Race a friend/);
 });
 
+test('the AI driver deep link opens the requested track without entering a race',()=>{
+ const p=page('?lang=zh&board=drivers&track=2');
+ assert.equal(p.board,'drivers');
+ assert.equal(p.map,2);
+ assert.equal(p.selected.dataset.mode,'solo');
+ assert.equal(p.location.search,'?lang=zh');
+ assert.equal(page('?board=drivers&track=9').board,undefined);
+});
+
 test('language switches drop stale actions when history replacement is unavailable',()=>{
  const p=page('?board=race&track=3&setup=trial&launch=app#ranking',true);
  assert.equal(p.board,'race');

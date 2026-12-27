@@ -41,14 +41,16 @@ function simulate({standalone=false,app=false,query='',dialogOpen=false,complete
  let launches=0,workerChecks=0;
  const messages=[];
  $('#enter').click=()=>{launches++;$('#lobby').open=true};
- const worker={postMessage(msg,[port]){
+ $('meta[name="apex-build"]').content='current';
+ const worker={build:'current',postMessage(msg,[port]){
   messages.push(msg.type);
   if(msg.type==='REPAIR_OFFLINE'&&navigator.onLine)complete=true;
-  port.postMessage({ready:complete})
+  port.postMessage({ready:complete,build:this.build})
  }};
  const reg={scope,active:worker,addEventListener(){},async update(){}};
  const navigator={standalone,platform,maxTouchPoints,userAgent,onLine:!offline};
- if(enabled)navigator.serviceWorker={getRegistration:async()=>{workerChecks++;return reg},ready:Promise.resolve(reg)};
+ if(enabled)navigator.serviceWorker={controller:worker,addEventListener:(k,fn)=>events[k]=fn,
+  getRegistration:async()=>{workerChecks++;return reg},ready:Promise.resolve(reg)};
  const localStorage={getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)};
  const addEventListener=(k,fn)=>events[k]=fn;
  const scrolls=[];
@@ -61,6 +63,7 @@ function simulate({standalone=false,app=false,query='',dialogOpen=false,complete
   createElementNS:(namespaceURI,tag)=>Object.assign(element(tag),{namespaceURI})
  },location:new URL(scope+query),URL,MessageChannel,navigator,setTimeout,clearTimeout,
  matchMedia:q=>({matches:app&&q==='(display-mode: standalone)'})};
+ ctx.location.reload=()=>events.reload?.();
  vm.runInNewContext(code,ctx);
  events.DOMContentLoaded?.();
  return {events,$,messages,navigator,scrolls,window:ctx.window,get launches(){return launches},get workerChecks(){return workerChecks}}
@@ -73,6 +76,26 @@ async function settle($){
   await new Promise(resolve=>setTimeout(resolve,5))
  }
 }
+test('a new release offers a refresh, never reloads a running race or interrupts playback',async()=>{
+ const {events,$,navigator}=simulate({standalone:true});
+ let reloads=0;events.reload=()=>reloads++;
+ await settle($);
+ assert.equal($('#homeUpdate').hidden,true);
+ const sw=navigator.serviceWorker;
+ $('#race').hidden=false;
+ sw.controller={...sw.controller,build:'next'};
+ events.controllerchange();
+ const deadline=Date.now()+2000;
+ while($('#homeUpdate').hidden&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,5));
+ assert.equal($('#boardUpdate').hidden,false);
+ assert.equal(reloads,0);
+ $('#boardUpdate').onclick();
+ assert.equal(reloads,0);
+ $('#race').hidden=true;
+ $('#homeUpdate').onclick();
+ assert.equal(reloads,1);
+});
+
 const atTop=[{left:0,top:0,behavior:'instant'}];
 test('fresh installed launches show the home hero and never open setup',()=>{
  for(const options of [{standalone:true},{app:true,query:'?launch=app'},{apk:true}]){

@@ -1,3 +1,8 @@
+.releaseUpdate{border-radius:24px;padding:10px 18px;font-size:14px;font-weight:600;line-height:1.4}
+#homeUpdate{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom));z-index:80;
+ white-space:nowrap;color:white;background:#006ace;box-shadow:0 4px 18px #04152e38}
+#boardUpdate{display:block;background:#e5f2ff;color:#0057b8;margin:0 auto 12px}
+body:has(dialog[open]) #homeUpdate,body:has(#race:not([hidden])) .releaseUpdate,#leaderboard.compactBoard #boardUpdate{display:none}
 /* Keep the install suggestion in the document flow, away from the race. */
 #iosHint{background:#f5f5f7;color:#19191c;border-bottom:1px solid #090a1012}
 .hintInner{display:flex;align-items:center;gap:11px;width:min(92%,1110px);min-height:70px;margin:auto;padding:9px 0}

@@ -91,6 +91,22 @@ function updateHint(){
 }
 window.addEventListener('appinstalled',()=>{running=true;dismiss()});
 
+// A new controller can serve the next visit without restarting this session.
+// Only offer a refresh after confirming a complete, different release.
+const build=$('meta[name="apex-build"]')?.content;
+function offerRefresh(worker,data){
+ if(!build||!data?.ready||!data.build||worker!==navigator.serviceWorker.controller)return;
+ for(const id of ['#homeUpdate','#boardUpdate']){
+  const button=$(id);
+  button.hidden=data.build===build;
+  button.onclick=()=>{if($('#race').hidden&&!button.hidden)location.reload()}
+ }
+}
+if(supported&&!androidApp)navigator.serviceWorker.addEventListener('controllerchange',()=>{
+ const worker=navigator.serviceWorker.controller;
+ if(worker)check(worker,false).catch(()=>{})
+});
+
 // Confirm the actual cache on every launch. A home-screen app may have a
 // different storage container from the Safari tab it was installed from.
 function check(worker,retry){
@@ -101,7 +117,10 @@ function check(worker,retry){
    if(ok)resolve();else reject(Error('Incomplete offline cache'))
   };
   const timer=setTimeout(()=>finish(false),retry?50000:15000);
-  channel.port1.onmessage=e=>finish(e.data?.ready===true);
+  channel.port1.onmessage=e=>{
+   offerRefresh(worker,e.data);
+   finish(e.data?.ready===true)
+  };
   worker.postMessage({type:retry?'REPAIR_OFFLINE':'CHECK_OFFLINE'},[channel.port2])
  })
 }
