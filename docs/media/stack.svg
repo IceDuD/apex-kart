@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 341 26" width="341" height="26" role="img" aria-labelledby="title">
+  <title id="title">JavaScript · WebGL 2 · WebRTC · PWA</title>
+  <g fill="#101a31" stroke="#344364">
+    <rect x=".5" y=".5" width="98" height="25" rx="6"/>
+    <rect x="105.5" y=".5" width="90" height="25" rx="6"/>
+    <rect x="202.5" y=".5" width="82" height="25" rx="6"/>
+    <rect x="291.5" y=".5" width="49" height="25" rx="6"/>
+  </g>
+  <g transform="skewX(-18)">
+    <path fill="#ffda70" d="M17 8h4v10h-4z"/>
+    <path fill="#52dfff" d="M122 8h4v10h-4z"/>
+    <path fill="#68ecc3" d="M218 8h4v10h-4z"/>
+  </g>
+  <g fill="#f5f8ff" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" text-anchor="middle">
+    <text x="55" y="17">JavaScript</text>
+    <text x="157" y="17">WebGL 2</text>
+    <text x="250" y="17">WebRTC</text>
+    <text x="316" y="17" fill="#c7b7ff">PWA</text>
+  </g>
+</svg>

@@ -188,8 +188,18 @@ function mountDock(){
  const dock=$('#appDock'),button=$('#dockCheck'),panel=$('#releasePanel'),action=$('#releaseAction');
  dock.hidden=!(androidApp||apple&&standalone);
  if(dock.hidden)return;
- const idle=()=>$('#race').hidden&&!root.classList.contains('kartStarting')&&!$('dialog[open]');
+ const idle=()=>!dock.hidden&&$('#race').hidden&&!root.classList.contains('kartStarting')&&!$('dialog[open]');
  $('#dockPlay').onclick=()=>{if(idle())$('#enter').click()};
+ $('#dockDismiss').onclick=()=>{
+  if(!idle())return;
+  // Keep this choice in the current page only. A fresh launch restores the dock.
+  dock.hidden=true;
+  const tip=$('#dockTip');
+  tip.textContent=T('滑到介绍页底部，也能进入游戏哦。','You can also start the game at the bottom of this page.');
+  const clear=()=>{tip.textContent=''};
+  const timer=setTimeout(clear,3200);
+  window.addEventListener('pagehide',()=>{clearTimeout(timer);clear()},{once:true})
+ };
  const version=androidApp?root.dataset.androidVersion:build;
  const local=T('当前版本 ','Current version ')+version;
  const close=()=>panel.close();

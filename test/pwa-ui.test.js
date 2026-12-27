@@ -24,7 +24,7 @@ test('install metadata resolves under both the preview origin and a project subp
  assert.ok(html.indexOf('assets/pwa.js')>html.indexOf('assets/app.js'))
 });
 
-function simulate({standalone=false,app=false,query='',dialogOpen=false,complete=true,offline=false,enabled=true,intro,english=false,navType='navigate',
+function simulate({standalone=false,app=false,query='',dialogOpen=false,complete=true,offline=false,enabled=true,intro,english=false,navType='navigate',setTimer=setTimeout,
  userAgent='Safari',platform='MacIntel',maxTouchPoints=5,secure=true,apk=false,storage=new Map(),fetch,build='current'}={}){
  const scope='https://example.test/track/',events={},els={};
  const element=(tag='')=>({
@@ -61,7 +61,7 @@ function simulate({standalone=false,app=false,query='',dialogOpen=false,complete
   querySelector:s=>s==='dialog[open]'?Object.values(els).find(el=>el.open)||null:$(s),
   addEventListener,documentElement:$('html'),createElement:element,
   createElementNS:(namespaceURI,tag)=>Object.assign(element(tag),{namespaceURI})
- },location:new URL(scope+query),URL,MessageChannel,navigator,setTimeout,clearTimeout,fetch,AbortController,
+ },location:new URL(scope+query),URL,MessageChannel,navigator,setTimeout:setTimer,clearTimeout,fetch,AbortController,
  matchMedia:q=>({matches:app&&q==='(display-mode: standalone)'})};
  ctx.location.reload=()=>events.reload?.();
  vm.runInNewContext(code,ctx);
@@ -195,6 +195,33 @@ test('the dock is restricted to the native app and installed Apple devices and r
   $('#appPanel').close();$('#dockPlay').onclick();$('#dockPlay').onclick();
   assert.equal(page.launches,1);
   assert.ok($('#lobby').open)
+ }
+});
+test('the dock can be dismissed for one visit and gives a brief, localized way back to the game',()=>{
+ assert.match(html,/id="dockDismiss" aria-label="[^"]+" data-en-label="[^"]+"/);
+ assert.match(html,/id="dockTip" role="status" aria-live="polite"/);
+ for(const device of [{...iphone,standalone:true},{...ipad,app:true,english:true},{...android,apk:true}]){
+  let expire;
+  const options={...device,enabled:false,storage:new Map(),setTimer(fn,ms){
+   assert.ok(ms>=2000&&ms<=5000);expire=fn
+  }};
+  const page=simulate(options),{$,events}=page;
+  const before=[...options.storage.entries()];
+  $('#race').hidden=false;$('#dockDismiss').onclick();$('#race').hidden=true;
+  $('#lobby').showModal();$('#dockDismiss').onclick();$('#lobby').close();
+  assert.equal($('#appDock').hidden,false);
+  $('#dockDismiss').onclick();
+  assert.ok($('#appDock').hidden);
+  assert.match($('#dockTip').textContent,device.english?/bottom of this page/:/介绍页底部/);
+  assert.deepEqual([...options.storage.entries()],before);
+  $('#dockPlay').onclick();$('#dockCheck').onclick();
+  assert.equal(page.launches,0);assert.ok(!$('#releasePanel').open);
+  if(device.apk)events.pagehide();else expire();
+  assert.equal($('#dockTip').textContent,'');
+  events.pageshow({persisted:true});
+  assert.ok($('#appDock').hidden);
+  $('#enter').click();assert.equal(page.launches,1);
+  assert.equal(simulate(options).$('#appDock').hidden,false)
  }
 });
 test('manual web check bypasses the shell, rejects offline and invalid pages and retries without a downgrade',async()=>{
