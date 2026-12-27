@@ -961,7 +961,7 @@ function finish(){
  watchingAI=false;$('#aiWatch').hidden=true;$('#hud').hidden=false;
  cancelAnimationFrame(anim);paused=false;raceOver=true;replayTape.finish(state);updateHud();
  const c=state.cars[player],o=state.cars[1-player],win=ahead(c,o);
- KartBoard.keepRace(Sim,phase,replayTape,player,state);
+ KartBoard.keepRace(Sim,phase,replayTape,player,state,phase==='solo'&&level===AWAKENING&&win);
  const fastest=Number.isFinite(chronos.pb)?T('\n个人最快圈　','\nBest lap　')+duration(chronos.pb):'';
  const vs=opponentName(),other=o.finish===null?T('未完赛','DNF'):duration(o.finish);
  modal(win?T('率先冲线！','You win!'):T('第 2 名','2nd place'),T('你的用时　','Your time　')+(c.finish===null?T('未完赛','DNF'):duration(c.finish))+'\n'+T('{vs}用时　','{vs} time　',{vs})+other+fastest,T('再来一局','Race Again'),()=>{

@@ -146,7 +146,7 @@ test('mobile offline installs keep race playback without fetching desktop downlo
     await sw.dispatch('install');
     await sw.dispatch('activate');
     assert.equal(await sw.check(),true);
-    assert.ok(!sw.fetched.some(url=>/\.(zip|md)$/.test(url)));
+    assert.ok(!sw.fetched.some(url=>/\.(zip|md)(?:\?|$)/.test(url)));
     assert.ok(sw.fetched.some(url=>url.includes('driver-race.js')));
   }
 });
@@ -159,6 +159,10 @@ test('offline launch, language switches and every local script, style and circui
     await sw.dispatch('activate');
     assert.equal(sw.claimed(),true);
     assert.equal(sw.fetched.length,new Set(sw.fetched).size);
+    const build=page.match(/name="apex-build" content="([^"]+)"/)[1];
+    for(const file of ['assets/APEX-KART-Driver-Kit.zip','docs/APEX-KART-Driver-v0.2.md','docs/APEX-KART-Driver-v0.2.en.md']){
+      assert.ok(sw.fetched.includes(scope+file+'?v='+build));
+    }
     assert.ok(!sw.fetched.some(url=>/board-store|server\.js|\/info|\/api\/|login|callback/.test(url)));
     sw.disableNetwork();
     assert.equal(sw.request('?lang=unknown','navigate'),undefined);

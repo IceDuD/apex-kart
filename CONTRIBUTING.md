@@ -14,7 +14,7 @@ Quote the current label and suggest a replacement. A screenshot with the relevan
 
 The locale list and matching rules live in [locale.js](./assets/locale.js). The dictionaries in [assets/i18n](./assets/i18n/) are grouped by screen. Each row contains the exact English key followed by `zh-Hant`, `ja`, `ko`, `es` and `pt-BR`. The original `zh-Hans` text and English fallback live in the markup or the two source arguments to `kartT`. Preserve named placeholders, deliberate spaces, and empty strings. Never translate user or model names, IDs, file formats or saved data.
 
-For documentation, keep the navigation order and functionality equivalent across all seven project pages. English lives in [README.md](./README.md). Changes to the driver format belong in both versions of the specification and kit instructions. The maintainer can check consistency with `node --test test/readme-consistency.test.js test/i18n-coverage.test.js test/driver-kit.test.js` and run the full suite with `npm test` on Node.js 22.6 or later.
+For documentation, keep the navigation order and functionality equivalent across all seven project pages. English lives in [README.md](./README.md). Keep the seven driver kit guides and the offline trainer in sync. For driver format changes, also update both the English and Chinese specifications. The maintainer can check consistency with `node --test test/readme-consistency.test.js test/i18n-coverage.test.js test/driver-kit.test.js` and run the full suite with `npm test` on Node.js 22.6 or later.
 
 ## Suggest a feature
 

@@ -16,9 +16,11 @@
 
 <a href="https://icedud.github.io/apex-kart/?board=drivers&amp;track=3"><img src="./assets/duel.webp" width="100%" alt="네온 시티 플레이 화면 · 클릭해서 AI 드라이버 두 명 선택"></a>
 
-1. **기준 기록 측정하기** [개발 키트를 다운로드](https://github.com/IceDuD/apex-kart/raw/refs/heads/main/assets/APEX-KART-Driver-Kit.zip)하고 [tyro-AI](./docs/tyro-AI.kartai.json)로 네 개 서킷을 모두 달려 보세요. 키트에는 서킷 데이터, 시뮬레이터, 검증 도구, 테스트 실행기가 들어 있습니다. 훈련 도구는 자유롭게 선택하세요.
-2. **드라이버 훈련하기** 규칙을 직접 작성하거나 매개변수 탐색, 강화 학습 등을 활용하세요. 주행 정책은 `nickname-model.kartai.json` 형식으로 내보냅니다. 조건 분기, 선형 제어기, 소규모 완전 연결 신경망을 지원합니다.
+1. **훈련 도구 열기**　컴퓨터에서 [개발 키트를 다운로드](https://github.com/IceDuD/apex-kart/raw/refs/heads/main/assets/APEX-KART-Driver-Kit.zip)한 뒤 ZIP 파일의 압축을 모두 풀고 `START.html`을 두 번 클릭하세요. 7개 언어를 지원하며 설치나 코딩 없이 브라우저에서 오프라인으로 사용할 수 있습니다.
+2. **드라이버 훈련하기**　[tyro-AI](./docs/tyro-AI.kartai.json)나 내 드라이버를 선택하고 닉네임과 모델 이름을 입력하세요. 서킷을 골라 훈련을 시작하면 단독 주행 3랩의 총시간만 비교합니다. 내보낸 `닉네임-모델.kartai.json` 파일은 선택한 서킷에서만 사용할 수 있습니다.
 3. **친구의 AI와 겨루기** 컴퓨터 한 대에서 [순위표 → AI 드라이버](https://icedud.github.io/apex-kart/?board=drivers&track=3)를 열고 두 파일을 한꺼번에 또는 따로 불러오세요. 두 드라이버가 모두 달릴 수 있는 서킷을 게임이 찾아줍니다. `revision` 값을 올리면 내 드라이버의 이전 버전과 새 버전을 겨룰 수도 있습니다.
+
+원하는 훈련 도구를 따로 사용해도 됩니다. 키트에는 서킷 4개의 데이터와 시뮬레이터가 들어 있습니다. 파일 검증과 시험 주행에는 Node.js 스크립트도 쓸 수 있습니다.
 
 두 카트에는 동일한 물리 법칙이 적용됩니다. **자유 대결**에서는 같은 드라이버끼리도 겨룰 수 있으며 포인트와 승률은 변하지 않습니다. **포인트전 참가**를 누르면 먼저 혼자 3랩을 달립니다. 이어서 다섯 난이도의 공식 AI와 출발 위치를 바꿔 가며 각각 두 번씩 총 열 경기를 치릅니다. 같은 드라이버끼리의 대결은 승률에 반영되지 않습니다.
 

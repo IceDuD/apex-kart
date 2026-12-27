@@ -2,7 +2,7 @@
 
 // Bump for every release, including changes to unversioned art or scripts.
 // Activate only after the complete shell is stored. Never navigate a running tab.
-const BUILD='20261227.7';
+const BUILD='20261227.8';
 const root=new URL(self.registration.scope);
 const prefix='apex-kart:shell:'+root.pathname+':';
 const release=prefix+BUILD;
@@ -82,7 +82,8 @@ async function install(){
     // A missing ZIP or an unrecognized Markdown MIME type must not pin the old UI.
     await Promise.allSettled(Array.from(downloads,async file=>{
       const url=new URL(file,root).href;
-      await cache.put(url,await readStatic(url))
+      // Bypass stale CDN copies while preserving the public offline download URL.
+      await cache.put(url,await readStatic(url+'?v='+BUILD))
     }));
     await cache.put(root.href,page)
   }catch(error){

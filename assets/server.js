@@ -42,8 +42,9 @@ function localLauncher(req) {
 }
 const rooms = new Map();
 const peers = new Set();
+require('./first-win.js');
 const leaderboard = require('./board-store.js')({
-  directory: process.env.APEX_DATA_DIR, root: ROOT, allowedOrigin
+  directory: process.env.APEX_DATA_DIR, root: ROOT, allowedOrigin, firstWin:globalThis.KartFirstWin
 });
 
 // Do not suggest virtual machine adapters or proxy tunnel IPs for invitations.

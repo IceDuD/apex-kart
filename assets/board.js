@@ -28,11 +28,12 @@ function laps(car,source){
   .filter(lap=>lap.timeMs>0&&!car.invalidLaps.includes(lap.index+1))
   .sort((a,b)=>a.timeMs-b.timeMs)
 }
-function keepRace(sim,source,replay,player,state){
+function keepRace(sim,source,replay,player,state,awakeningWin=false){
  if(!['solo','online'].includes(source))return;
  const car=state.cars[player];
  if(!Number.isFinite(car.finish)||car.lapTimes.length!==sim.laps)return;
  const race={source,timeMs:ms(car.finish),lapsMs:car.lapTimes.map(ms),ghost:null};
+ if(source==='solo'&&awakeningWin)race.awakeningWin=true;
  // The result button always refers to this run, even if the local best is faster.
  try{race.ghost=KartTape.raceFilm(sim,replay,player,state)}catch{}
  runs.set(replay,race);
@@ -252,9 +253,11 @@ function post(sim,source,car,replay,trial){
  if(best&&best.timeMs<options[0].timeMs)options.push(best);
  open(sim,'trial',options)
 }
-const sequence=row=>'#'+String(row.seq??1).padStart(2,'0');
+const firstWin=row=>row.id==='!0811-first-win';
+const sequence=row=>firstWin(row)?T('首位战胜觉悟 AI','First to beat Awakening AI'):'#'+String(row.seq??1).padStart(2,'0');
 function driverRow(row,leader,profileView){
- const item=make('div','leaderRow'+(session?.name===row.name?' mine':''));
+ const special=firstWin(row)||row.awakeningWin===true;
+ const item=make('div','leaderRow'+(session?.name===row.name?' mine':'')+(special?' awakeningWin':''));
  const rank=make('b','boardRank',row.rank);
  if(row.rank<=3)rank.dataset.place=row.rank;
  const who=make('div','lapOwner');
@@ -265,8 +268,10 @@ function driverRow(row,leader,profileView){
   who.append(openDriver)
  }
  const detail=make('div','boardSource');
- const badge=make('span','boardSeq',sequence(row));badge.title=badge.textContent;
- detail.append(make('small','',sourceName(row.source)),badge);
+ const badge=make('span',firstWin(row)?'boardFirstWin':'boardSeq',sequence(row));badge.title=badge.textContent;
+ if(firstWin(row))badge.prepend(icon('trophy'));
+ else detail.append(make('small','',special?T('战胜觉悟 AI','Beat Awakening AI'):sourceName(row.source)));
+ detail.append(badge);
  who.append(detail);
  const t=make('div','lapClock');
  t.append(make('strong','',clock(row.timeMs)));
@@ -334,7 +339,7 @@ function recordTools(row,onRemove){
  for(const b of [save,remove])b.setAttribute('aria-label',b.textContent+' · '+label);
  function reset(){
   tools.replaceChildren(save);
-  if(localOnly||session?.name===row.name)tools.append(remove)
+  if(!firstWin(row)&&(localOnly||session?.name===row.name))tools.append(remove)
  }
  function confirm(){
   if(busy)return;
@@ -740,6 +745,7 @@ function upload(options){
   if(!/^[\p{L}\p{Nd}_-]{2,16}$/u.test(name)){notify(Error('name'));identity.focus();return}
   const token=++requestId;
   const payload={rules:sim.rules,mode,source:lap.source,timeMs:lap.timeMs,track};
+  if(lap.awakeningWin)payload.awakeningWin=true;
   if(mode==='race')payload.lapsMs=lap.lapsMs;
   if(check.checked&&ghost)payload.ghost=ghost;
   msg.textContent='';

@@ -28,14 +28,19 @@ function scratch(t) {
   return dir;
 }
 
-function host(directory) {
+function host(directory,withFirstWin=false) {
   let server;
   const mockHTTP = {...http,createServer(handler){
     server = http.createServer(handler);
     server.listen = ()=>server;
     return server;
   }};
-  boot(name => name === 'node:http' ? mockHTTP : load(name),path.dirname(entry),
+  // Keep empty-store fixtures independent of the bundled exhibition race.
+  boot(name => {
+    if (name === 'node:http') return mockHTTP;
+    if (!withFirstWin && name === './board-store.js') return options=>load(name)({...options,firstWin:null});
+    return load(name);
+  },path.dirname(entry),
     {env:{APEX_DATA_DIR:directory},argv:[]},()=>({unref(){}}),{log(){}});
   function request(url, data, token, overrides={}) {
     const agent = new http.Agent();
@@ -71,6 +76,62 @@ function host(directory) {
   },token);
   return {request,register,publish};
 }
+
+test('the community win ranks and plays without claiming the nickname or a serial',async t=>{
+  const dir=scratch(t), {request,register,publish}=host(dir,true);
+  const board='/api/board?track=0&mode=race', profile='/api/player?name=0811';
+  const id='!0811-first-win', replay='/api/replay?id='+encodeURIComponent(id);
+  const [win]=(await request(profile)).body.records;
+  assert.deepEqual(win,{id,name:'0811',track:0,mode:'race',source:'solo',seq:0,rank:1,
+    timeMs:65945,lapsMs:[23175,23024,19746],hasGhost:true});
+  assert.deepEqual((await request(board)).body,{rows:[win],leaderMs:65945,total:1});
+  assert.equal((await request('/api/board?track=0&mode=trial')).body.total,0);
+  assert.equal((await request('/api/board?track=1&mode=race')).body.total,0);
+  const {ghost}=(await request(replay)).body;
+  assert.equal(Portable.read(ghost,'0811')[0].timeMs,win.timeMs);
+  const {token}=(await register('0811')).body;
+  assert.equal((await request('/api/remove',{id},token)).status,403);
+  const clip=JSON.parse(ghost), same={...win,keepAll:true};
+  clip.comment='ignored';
+  const retry=await publish(token,{...same,ghost:JSON.stringify(clip)});
+  assert.deepEqual(retry.body,{status:'skipped',record:win});
+  const tie=(await publish(token,same)).body.record;
+  assert.notEqual(tie.id,id);
+  assert.equal(tie.seq,1);
+  clip.frames[15][3]++;
+  const diff=(await publish(token,{...same,ghost:JSON.stringify(clip)})).body.record;
+  assert.deepEqual(diff,{...tie,hasGhost:true});
+  assert.deepEqual((await request(profile)).body.records,[win,diff]);
+  assert.equal((await request('/api/remove',{id:diff.id},token)).status,200);
+  assert.equal((await request('/api/board-export')).body.records.length,0);
+  const other=(await register('Rival')).body.token;
+  const better=(await publish(other,{...raceTimes(23000,21000,21000),awakeningWin:true})).body.record;
+  assert.equal(better.awakeningWin,true);
+  assert.equal((await request('/api/board-export')).body.records[0].awakeningWin,true);
+  assert.equal(better.rank,1);
+  assert.deepEqual((await request(board+'&limit=1&offset=1')).body,
+    {rows:[{...win,rank:2}],total:2,leaderMs:65000});
+  assert.equal((await host(dir,true).request(replay)).body.ghost,ghost);
+  for (const [owner,source] of [[token,'online'],[other,'solo']]) {
+    const row=(await publish(owner,{...same,ghost,source})).body.record;
+    assert.notEqual(row.id,id);
+    assert.equal((await request('/api/remove',{id:row.id},owner)).status,200);
+  }
+});
+
+test('an existing copy of the exact film is counted once and cannot be erased via its old id',async t=>{
+  const dir=scratch(t), old=host(dir);
+  const {token}=(await old.register('0811')).body;
+  const [data]=Portable.read(globalThis.KartFirstWin.text,'0811');
+  const {id}=(await old.publish(token,data)).body.record;
+  const index=path.join(dir,'board-v1.json'), raw=JSON.parse(fs.readFileSync(index,'utf8'));
+  delete raw.laps[0].filmHash;
+  fs.writeFileSync(index,JSON.stringify(raw));
+  const {request}=host(dir,true);
+  const {records}=(await request('/api/player?name=0811')).body;
+  assert.deepEqual(records.map(r=>r.id),['!0811-first-win']);
+  assert.equal((await request('/api/remove',{id},token)).status,403);
+});
 
 test('the board is opt-in on /info, durable, private on disk and outside the web root', async t=>{
   const dir = scratch(t), a = host(dir);

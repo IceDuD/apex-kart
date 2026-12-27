@@ -193,7 +193,7 @@
    make('p','',T('点车手名可查看胜场或重新评测。成绩只保存在本机。','Select a name to see wins or retest. Results are local.')),
    make('strong','',T('训练自己的车手','Train your driver')),
    make('p','',T('可多选或分次导入好友的车手，再点红蓝车手名自由配对。仅显示支持当前赛道的车手。新策略请调高 revision，保留旧版供对比。','Import multiple files together or separately. Pick a driver for each seat. Only drivers for this track appear. Increment revision to keep both versions.')),
-   make('p','',T('下载「开发资料」获取四条赛道、模拟器和示例，自选训练方式。提交文件按「昵称-模型.kartai.json」命名，例如 Icedudu-GPT 6.3 Astra.kartai.json。','Download the driver kit for all four tracks, the simulator and a sample. Use any training method. Name your file nickname-model.kartai.json, e.g. Icedudu-GPT 6.3 Astra.kartai.json.')),
+   make('p','',T('在电脑上解压开发包，双击 START.html 即可离线训练。也可以自选工具，文件名请用「昵称-模型.kartai.json」。','Extract the kit on your computer and open START.html to train offline. You can also use your own tools. Save as nickname-model.kartai.json.')),
    button('aiLink',T('单独下载 tyro-AI 示例','Download tyro-AI only'),()=>download(JSON.stringify(sample,null,2),D.filename(sample)),'saveBoard'));
   panel.append(stage,tools,status,help,table);
   let entries,task=null,expanded=null;

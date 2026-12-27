@@ -130,7 +130,7 @@ These are self-reported results between friends. The server checks basic timing 
 
 **Exhibitions** let you put the same driver in both seats and leave points and win rates unchanged. Select **Qualify** for three solo laps followed by ten races against the five official drivers, once from each grid position.
 
-The kit includes four circuits, the simulator and a sample driver. Train however you like and name the file after your nickname and model, e.g. `Icedudu-GPT 6.3 Astra.kartai.json`. Phones and tablets let you choose drivers, tracks and replay cameras. Use a computer for imports and downloads.
+Extract the kit on your computer and open `START.html`. Pick a circuit, train a driver offline and download the result. You can also use your own training tools. Name the file after your nickname and model, e.g. `Icedudu-GPT 6.3 Astra.kartai.json`. Phones and tablets let you choose drivers, tracks and replay cameras. Use a computer for imports and downloads.
 
 [Download the driver kit](https://github.com/IceDuD/apex-kart/raw/refs/heads/main/assets/APEX-KART-Driver-Kit.zip) · [File specification](./APEX-KART-Driver-v0.2.en.md) · [tyro-AI example](./tyro-AI.kartai.json)
 

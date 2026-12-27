@@ -87,6 +87,46 @@ function ghost() {
 }
 
 for (const storage of [fallback,indexed]) {
+  test(storage.name+': the bundled first win is a single, ranked, read-only replay, independent of names and ties',async()=>{
+    const context={};
+    vm.runInNewContext(fs.readFileSync(require.resolve('../assets/first-win.js'),'utf8'),context);
+    const win=context.KartFirstWin;
+    const [original]=KartPortable.read(win.text,win.name);
+    const database=storage(), api=device({...database,KartFirstWin:win});
+    const featured=(await api.list(0,'race')).rows[0];
+    assert.equal(featured.id,'!0811-first-win');
+    assert.equal(featured.timeMs,65945);
+    assert.equal(await api.replay(featured.id),win.text);
+    assert.equal((await api.list(1,'race')).total,0);
+    assert.equal((await api.list(0,'trial')).total,0);
+    await assert.rejects(api.remove(featured.id),/missing/);
+    assert.deepEqual(await api.commit([original]),counts(0,0,0,1));
+    assert.equal(KartPortable.read(await api.exportAll()).length,0);
+    const faster={...original,ghost:undefined,timeMs:65000,lapsMs:[23000,23000,19000]};
+    const {record}=await api.commit([faster]);
+    assert.equal(record.seq,1);
+    assert.equal(record.rank,1);
+    const lap=JSON.parse(win.text);
+    lap.frames[15][3]++;
+    const tied=KartPortable.row({...original,ghost:JSON.stringify(lap),awakeningWin:true});
+    const tie=await api.commit([tied]);
+    assert.equal(tie.record.rank,2);
+    assert.notEqual(tie.record.id,featured.id);
+    assert.equal(tie.record.awakeningWin,true);
+    assert.equal((await api.list(0,'race',1,1)).rows[0].id,featured.id);
+    assert.equal((await api.profile('0811')).records.length,3);
+    assert.equal(KartPortable.read(await api.exportAll()).find(r=>r.ghost).awakeningWin,true);
+    await api.remove(tie.record.id);
+    await api.remove(record.id);
+    assert.deepEqual((await api.profile('0811')).records,[featured]);
+
+    // Older installations may already contain the same film.
+    const old=storage(), oldId=(await device(old).commit([original])).record.id;
+    const updated=device({...old,KartFirstWin:win});
+    assert.deepEqual((await updated.list(0,'race')).rows,[featured]);
+    await assert.rejects(updated.remove(oldId),/missing/);
+  });
+
   test(storage.name+': preview is read-only, a later commit rechecks scores, ranks and profiles include ties',async ()=>{
     const database = storage(), api = device(database);
     const slow = [trial('Blaze',30000)];

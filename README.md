@@ -16,9 +16,11 @@ One corner left. Will your driver defend the inside line or tuck in behind a riv
 
 <a href="https://icedud.github.io/apex-kart/?board=drivers&amp;track=3"><img src="./assets/duel.webp" width="100%" alt="Neon City gameplay · Select two AI drivers"></a>
 
-1. **Run a baseline.** [Download the kit](https://github.com/IceDuD/apex-kart/raw/refs/heads/main/assets/APEX-KART-Driver-Kit.zip) and try [tyro-AI](./docs/tyro-AI.kartai.json) on all four circuits. You get track data, the simulator, a validator and a test runner. Bring your own training tools.
-2. **Train a driver.** Write rules, search parameters or try reinforcement learning. Export your policy as `nickname-model.kartai.json` using conditional branches, linear controllers or small fully connected networks.
+1. **Open the trainer.** [Download the kit](https://github.com/IceDuD/apex-kart/raw/refs/heads/main/assets/APEX-KART-Driver-Kit.zip), extract the ZIP on your computer and double-click `START.html`. The trainer supports seven languages and runs offline in your browser. No coding or installation needed.
+2. **Train a driver.** Start with [tyro-AI](./docs/tyro-AI.kartai.json) or your own driver. Enter a nickname and model name, pick a circuit and start training. The trainer compares only three-lap solo times. The exported `nickname-model.kartai.json` works on the selected circuit only.
 3. **Race a friend’s AI.** On one computer, open [Leaderboard → AI drivers](https://icedud.github.io/apex-kart/?board=drivers&track=3). Import both files together or separately. The game finds a shared circuit. Bump `revision` to race two versions of your driver.
+
+Prefer your own training tools? The kit includes data for all four circuits, the simulator and an optional Node.js script for validation and test runs.
 
 Both karts follow the same physics. **Exhibitions** allow mirror matches and leave points and win rates unchanged. **Qualify** runs three solo laps, then ten races against five official AI levels, one from each starting position. Mirror matches never count toward win rate.
 
